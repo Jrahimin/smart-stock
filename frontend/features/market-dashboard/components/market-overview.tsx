@@ -1,3 +1,4 @@
+import { WealthPreviewLink } from "./wealth-preview-link";
 import { DashboardInfoPanel } from "./dashboard-info-panel";
 import Link from "next/link";
 import { getPremiumCopy } from "../premium-copy";
@@ -140,14 +141,14 @@ export function MarketOverview({ model, copy, locale, freshness, loading, leader
         </span>
         <Image className="sw-pulse-art" alt="" sizes="(max-width: 640px) 98px, 150px" height={230} src="/dashboard/market-pulse-ceramic.webp" width={420} />
       </Link>
-      <Link className="sw-wealth-card" href="/wealth" prefetch={false} aria-labelledby="sw-wealth-title" aria-describedby="sw-wealth-preview">
+      <WealthPreviewLink locale={locale}>
         <div className="sw-wealth-content">
           <span className="sw-wealth-label">{locale === "bn" ? "সম্পদের পরিকল্পনা" : "Wealth Workspace"}</span>
           <strong id="sw-wealth-title">{locale === "bn" ? "সঞ্চয় ও সম্পদের পরিকল্পনা করুন" : "Plan savings. Estimate tax."} <span aria-hidden="true">↗</span></strong>
           <span id="sw-wealth-preview">{locale === "bn" ? "ট্যাক্স প্ল্যানার · সঞ্চয়পত্র · যাকাত · DPS · FDR" : "Tax Planner · Sanchayapatra · Zakat · DPS · FDR"}</span>
         </div>
         <Image className="sw-wealth-card-art" alt="" sizes="(max-width: 640px) 76px, 120px" height={320} width={480} src="/dashboard/wealth-workspace-trio-v2.webp" />
-      </Link>
+      </WealthPreviewLink>
     </div>
   </section>;
 }

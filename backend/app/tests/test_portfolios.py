@@ -1,8 +1,11 @@
 import asyncio
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
+
+import pytest
 
 from app.core.enums import (
     DataQualityFlag,
@@ -18,10 +21,118 @@ from app.core.enums import (
     TrendDirection,
 )
 from app.core.security_config import UserContext
-from app.modules.market_universe.market_universe_service import UniverseCacheUnavailableError
-from app.modules.portfolios.portfolios_repository import PortfolioItemRecord
+from app.modules.market_data.published_generation import PublishedMarketGeneration
+from app.modules.market_universe.market_universe_service import (
+    MarketUniverseService,
+    UniverseCacheUnavailableError,
+)
+from app.modules.portfolios.portfolios_repository import PortfolioItemRecord, PortfoliosRepository
 from app.modules.portfolios.portfolios_schemas import PortfolioHoldingRead
 from app.modules.portfolios.portfolios_service import PortfoliosService, _what_next_code
+
+
+@pytest.mark.parametrize("change", ["none", "payload", "decision", "quote", "withdrawn"])
+def test_portfolio_market_read_rechecks_publication_before_reusing_validation(monkeypatch, change):
+    from dataclasses import replace
+    from unittest.mock import Mock
+
+    from app.modules.market_universe import market_universe_service as universe_module
+
+    now = datetime(2026, 11, 10, tzinfo=UTC)
+    decision = PublishedMarketGeneration(now.date(), "decision", MarketDataState.FINALIZED, now, now)
+    quote = replace(decision, sync_id="quote")
+    universe = MarketUniverseService(
+        None, SimpleNamespace(count_stocks=AsyncMock(return_value=1)),
+        SimpleNamespace(is_available=True), None,
+    )
+    universe.resolve_generation_context = AsyncMock(
+        side_effect=[decision, replace(decision, sync_id="next") if change == "decision" else decision],
+    )
+    universe.resolve_quote_context = AsyncMock(
+        return_value=replace(quote, sync_id="next-quote") if change == "quote" else quote,
+    )
+
+    async def project(snapshot, **_):
+        return replace(snapshot, quote_generation=quote)
+
+    # Booleans and numbers are distinct inputs to validation even when Python compares them equal.
+    universe._cache_get = AsyncMock(side_effect=[{"value": 1}, {"value": True if change == "payload" else 1}])
+    universe._parse_cache_payload = Mock(return_value=SimpleNamespace(rows=[], source_last_synced_at=now))
+    universe._cache_matches_identity = Mock(return_value=True)
+    universe.project_current_entries = project
+    if change == "withdrawn":
+        withdrawn = SimpleNamespace(
+            generation_id=decision.sync_id, invalidated_at=now, session_date=now.date(),
+            observed_at=now, result_payload={"value": 1},
+        )
+        universe.decision_snapshot_repository = SimpleNamespace(
+            latest_publication=AsyncMock(side_effect=[
+                SimpleNamespace(generation_id=decision.sync_id, invalidated_at=None), withdrawn,
+            ]),
+            get_publication=AsyncMock(return_value=withdrawn),
+        )
+    revision = Mock()
+    monkeypatch.setattr(universe_module, "compute_universe_payload_revision", revision)
+
+    if change in {"decision", "quote", "withdrawn"}:
+        with pytest.raises(UniverseCacheUnavailableError, match="generation changed"):
+            asyncio.run(universe.get_universe_rows(exchange=ExchangeCode.DSE, for_portfolio=True))
+    else:
+        result = asyncio.run(universe.get_universe_rows(exchange=ExchangeCode.DSE, for_portfolio=True))
+        assert result.meta.decision_generation_id == "decision"
+        assert result.meta.quote_generation_id == "quote"
+        assert result.meta.payload_revision is None
+    assert universe._cache_get.await_count == (1 if change == "withdrawn" else 2)
+    assert universe._cache_matches_identity.call_count == (
+        2 if change in {"payload", "decision", "withdrawn"} else 1
+    )
+    revision.assert_not_called()
+
+
+def test_liquidity_keeps_confirmed_zero_separate_from_missing_volume_and_trades():
+    observed, zero, missing, only_trades = [uuid4() for _ in range(4)]
+    query_result = SimpleNamespace(all=lambda: [
+        (observed, 101, None, None),
+        (observed, 100, 10, None),
+        (zero, 0, 0, Decimal(0)),
+        (missing, 0, None, None),
+        (only_trades, 0, 2, None),
+    ])
+    session = SimpleNamespace(execute=AsyncMock(return_value=query_result))
+    rows = asyncio.run(PortfoliosRepository(session).get_liquidity_rows(
+        user_id=uuid4(), exchange=ExchangeCode.DSE, session_dates=[date(2026, 7, 21), date(2026, 7, 20)],
+    ))
+    assert rows[observed].median_volume == Decimal("100.5")
+    assert rows[observed].traded_sessions == 2
+    assert rows[zero].median_volume == 0
+    assert rows[zero].traded_sessions == 0
+    assert rows[zero].trading_observations == 1
+    assert missing not in rows
+    assert rows[only_trades].median_volume is None
+    assert rows[only_trades].volume_observations == 0
+    assert rows[only_trades].traded_sessions == 1
+    session.execute.assert_awaited_once()
+
+
+def test_liquidity_uses_the_exchange_finalized_dates_with_a_twenty_session_window():
+    user_id = uuid4()
+    end = date(2026, 7, 21)
+    dates = [end, end - timedelta(days=1)]
+    recent = AsyncMock(return_value=dates)
+    rows = AsyncMock(return_value={})
+    service = PortfoliosService(
+        repository=SimpleNamespace(get_liquidity_rows=rows),
+        user_context=SimpleNamespace(user_id=str(user_id)),
+        universe_service=MissingUniverse(),
+        market_data_service=SimpleNamespace(list_recent_finalized_session_dates=recent),
+    )
+    liquidity = asyncio.run(service.get_liquidity(exchange=ExchangeCode.DSE))
+    assert liquidity.window_size == 20
+    assert liquidity.available_sessions == 2
+    assert liquidity.session_date == end
+    assert recent.call_args.kwargs["limit"] == 20
+    assert recent.call_args.kwargs["exchange"] == ExchangeCode.DSE
+    rows.assert_awaited_once_with(user_id=user_id, exchange=ExchangeCode.DSE, session_dates=dates)
 
 
 class FakePortfolioRepository:
@@ -44,7 +155,7 @@ class FakePortfolioRepository:
 
 
 class MissingUniverse:
-    async def get_universe_rows(self, *, exchange):
+    async def get_universe_rows(self, *, exchange, for_portfolio):
         raise UniverseCacheUnavailableError()
 
 
@@ -52,7 +163,7 @@ class ZeroCloseUniverse:
     def __init__(self, stock_id):
         self.stock_id = stock_id
 
-    async def get_universe_rows(self, *, exchange):
+    async def get_universe_rows(self, *, exchange, for_portfolio):
         return SimpleNamespace(
             rows=[
                 SimpleNamespace(

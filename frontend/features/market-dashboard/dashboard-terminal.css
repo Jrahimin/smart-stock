@@ -378,7 +378,6 @@
 .sw-hero-actions:has(.sw-pulse-entry) { padding-inline-end: 110px; }
 .sw-detail-body { margin-inline-end: -110px; }
 @media (min-width: 1024px) {
-  body:has(.product-guide-root[data-dashboard-tour][data-guide-step="smart-signals"]) .sw-dashboard { padding-block-end: 340px; }
 }
 @media (max-width: 1050px) {
   .sw-map { padding-inline-end: 12px; }
@@ -460,5 +459,3 @@
 }
 
 /* Keep measured guide geometry stable while the sidebar or drawer changes. */
-body:has(.product-guide-root[data-dashboard-tour]) .terminal-shell { transition: none; }
-body:has(.guide-mobile-root[data-dashboard-tour]) .mobile-nav-drawer-panel { animation: none; }

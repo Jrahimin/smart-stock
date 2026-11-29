@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { DashboardDesktopGuide } from "@/features/guide/components/dashboard-desktop-guide";
-import { DashboardMobileGuide } from "@/features/guide/components/dashboard-mobile-guide";
+import { WorkspaceDesktopGuide } from "@/features/guide/components/workspace-desktop-guide";
+import { WorkspaceMobileGuide } from "@/features/guide/components/workspace-mobile-guide";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { DEFAULT_LOCALE } from "@/lib/locale/app-locale";
 
@@ -24,6 +24,6 @@ export function WealthOverviewGuide({ locale = DEFAULT_LOCALE }: { locale?: AppL
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
-  if (isMobile) return <DashboardMobileGuide journey="wealth" locale={locale} onMobileNavigationOpenChange={() => undefined} />;
-  return <DashboardDesktopGuide journey="wealth" locale={locale} />;
+  if (isMobile) return <WorkspaceMobileGuide journey="wealth" locale={locale} />;
+  return <WorkspaceDesktopGuide journey="wealth" locale={locale} />;
 }

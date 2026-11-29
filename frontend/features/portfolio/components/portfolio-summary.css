@@ -1,0 +1,184 @@
+.portfolio-summary-rows {
+  --portfolio-summary-border: color-mix(in srgb, var(--primary) 24%, var(--border));
+  --portfolio-summary-card: linear-gradient(125deg, var(--panel), color-mix(in srgb, var(--panel) 94%, var(--primary)));
+  --portfolio-summary-track: color-mix(in srgb, var(--primary) 11%, var(--panel-strong));
+  --portfolio-summary-teal: #12aa9b;
+  --portfolio-summary-violet: #7655f5;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+:root[data-theme="light"] .portfolio-summary-rows {
+  --portfolio-summary-teal: #009d8e;
+  --portfolio-summary-violet: #5a32ed;
+}
+
+.portfolio-allocation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portfolio-allocation-card {
+  min-width: 0;
+  background: var(--portfolio-summary-card);
+  border: 1px solid var(--portfolio-summary-border);
+  border-radius: 17px;
+  box-shadow: 0 5px 14px rgb(29 25 83 / 11%), var(--card-inner-highlight);
+  color: var(--foreground);
+}
+
+.portfolio-allocation-card { padding: 15px 16px 16px; }
+.portfolio-allocation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  margin-bottom: 12px;
+}
+
+.portfolio-allocation-heading h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.1cqi, 26px);
+  font-weight: 800;
+  line-height: 1.24;
+}
+
+.portfolio-allocation-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portfolio-allocation-heading svg { flex: none; color: var(--primary); }
+.portfolio-allocation-top-three {
+  border-radius: 9px;
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.portfolio-allocation-body {
+  display: grid;
+  grid-template-columns: minmax(0, 22%) minmax(0, 1fr);
+  align-items: start;
+  gap: 13px;
+}
+
+.portfolio-allocation-art {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  border-inline-end: 1px solid var(--portfolio-summary-border);
+  padding-inline-end: 10px;
+}
+
+.portfolio-allocation-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 120px;
+  object-fit: contain;
+}
+
+.portfolio-allocation-list {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portfolio-allocation-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 4.45rem;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.2;
+  min-height: 23px;
+}
+
+.portfolio-allocation-label {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+[data-kind="positions"] .portfolio-allocation-label { font-weight: 750; }
+.portfolio-allocation-list strong {
+  text-align: end;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-allocation-track {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--portfolio-summary-track);
+}
+
+.portfolio-allocation-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--portfolio-summary-teal);
+}
+
+[data-kind="positions"] .portfolio-allocation-track > span { background: var(--portfolio-summary-violet); }
+.portfolio-allocation-caption {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.portfolio-allocation-caption {
+  grid-column: 1 / -1;
+  margin: -6px 2px 0;
+}
+
+.portfolio-allocation-empty {
+  display: grid;
+  align-content: center;
+  min-height: 75px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@container (max-width: 930px) {
+  .portfolio-allocation-art { display: none; }
+  .portfolio-allocation-body { display: block; }
+}
+
+@container (max-width: 710px) {
+  .portfolio-allocation-grid { grid-template-columns: minmax(0, 1fr); }
+  .portfolio-allocation-list li {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) 4rem;
+  }
+}
+
+@container (max-width: 460px) {
+  .portfolio-allocation-card { padding: 12px; }
+}
+
+@container (max-width: 345px) {
+  .portfolio-allocation-list li {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 3.65rem;
+    gap: 6px;
+  }
+  .portfolio-allocation-label { font-size: 13px; }
+  .portfolio-allocation-list strong { font-size: 14px; }
+}

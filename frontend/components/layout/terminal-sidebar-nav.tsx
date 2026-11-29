@@ -16,12 +16,13 @@ import {
 type TerminalSidebarNavProps = {
   locale?: string;
   collapsed: boolean;
+  onNavigate?: (href: string) => void;
   pathname: string;
 };
 
 const TRADING_WORKSPACE_HREFS = new Set(["/stocks", "/scanner", "/signals", "/portfolio"]);
 
-export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: TerminalSidebarNavProps) {
+export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "en" }: TerminalSidebarNavProps) {
   const { user, isLoading } = useAuth();
   const [mounted, setMounted] = useState(false);
   const isWealthActive = isNavigationItemActive(pathname, "/wealth");
@@ -40,6 +41,26 @@ export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: Termi
     }
   }, [isAdminSection]);
 
+  function renderMarketLink(item: (typeof marketNavigationItems)[number]) {
+    const Icon = item.icon;
+    const isActive = isNavigationItemActive(pathname, item.href);
+    const label = navigationLabel(item.label, locale);
+    return (
+      <Link
+        aria-current={isActive ? "page" : undefined}
+        className={isActive ? `active terminal-nav-link-${item.tone}` : `terminal-nav-link-${item.tone}`}
+        data-guide={item.guideId}
+        href={item.href}
+        key={item.href}
+        onNavigate={onNavigate ? () => onNavigate(item.href) : undefined}
+        title={label}
+      >
+        <Icon aria-hidden="true" className={`terminal-nav-icon terminal-nav-icon-${item.tone}`} size={18} />
+        <span>{label}</span>
+      </Link>
+    );
+  }
+
   return (
     <nav aria-label="Primary navigation" data-guide="primary-navigation">
       {canAccessAdmin ? (
@@ -50,6 +71,7 @@ export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: Termi
               aria-current={isAdminSection ? "page" : undefined}
               className={isAdminSection ? "active terminal-nav-link-ops" : "terminal-nav-link-ops"}
               href="/admin"
+              onNavigate={onNavigate ? () => onNavigate("/admin") : undefined}
               title="Operations"
             >
               <ShieldCheck aria-hidden="true" className="terminal-nav-icon terminal-nav-icon-blue" size={18} />
@@ -62,6 +84,7 @@ export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: Termi
                   aria-current={pathname === "/admin" ? "page" : undefined}
                   className={isAdminSection ? "active terminal-nav-link-ops" : "terminal-nav-link-ops"}
                   href="/admin"
+                  onNavigate={onNavigate ? () => onNavigate("/admin") : undefined}
                   title="Operations"
                 >
                   <ShieldCheck aria-hidden="true" className="terminal-nav-icon terminal-nav-icon-blue" size={18} />
@@ -88,6 +111,7 @@ export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: Termi
                         className={isActive ? "terminal-nav-sub-link active" : "terminal-nav-sub-link"}
                         href={item.href}
                         key={item.href}
+                        onNavigate={onNavigate ? () => onNavigate(item.href) : undefined}
                       >
                         <Icon aria-hidden="true" size={14} />
                         <span>{navigationLabel(item.label, locale)}</span>
@@ -102,55 +126,32 @@ export function TerminalSidebarNav({ collapsed, pathname, locale = "en" }: Termi
         </>
       ) : null}
 
-      {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-wealth">{locale === "bn" ? "সম্পদ" : "Wealth"}</p> : null}
+      <div data-dashboard-guide-groups>
+        <div data-dashboard-guide-group="wealth">
+          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-wealth">{locale === "bn" ? "সম্পদ" : "Wealth"}</p> : null}
 
-      <WealthWorkspaceNavPill collapsed={collapsed} isActive={isWealthActive} locale={locale} />
+          <WealthWorkspaceNavPill
+            collapsed={collapsed}
+            isActive={isWealthActive}
+            locale={locale}
+            onNavigate={onNavigate ? () => onNavigate("/wealth") : undefined}
+          />
+        </div>
 
-      <div aria-hidden="true" className="terminal-nav-divider" />
+        <div aria-hidden="true" className="terminal-nav-divider" />
 
-      {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-market">Smart Stock</p> : null}
+        <div data-dashboard-guide-group="stock">
+          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-market">Smart Stock</p> : null}
 
-      {marketNavigationItems
-        .filter((item) => !TRADING_WORKSPACE_HREFS.has(item.href))
-        .map((item) => {
-          const Icon = item.icon;
-          const isActive = isNavigationItemActive(pathname, item.href);
-
-          return (
-            <Link
-              aria-current={isActive ? "page" : undefined}
-              className={isActive ? `active terminal-nav-link-${item.tone}` : `terminal-nav-link-${item.tone}`}
-              data-guide={item.guideId}
-              href={item.href}
-              key={item.href}
-              title={navigationLabel(item.label, locale)}
-            >
-              <Icon aria-hidden="true" className={`terminal-nav-icon terminal-nav-icon-${item.tone}`} size={18} />
-              <span>{navigationLabel(item.label, locale)}</span>
-            </Link>
-          );
-        })}
-      <div className="terminal-nav-trading-workspace-guide" data-guide="trading-workspace">
-        {marketNavigationItems
-          .filter((item) => TRADING_WORKSPACE_HREFS.has(item.href))
-          .map((item) => {
-            const Icon = item.icon;
-            const isActive = isNavigationItemActive(pathname, item.href);
-
-            return (
-              <Link
-                aria-current={isActive ? "page" : undefined}
-                className={isActive ? `active terminal-nav-link-${item.tone}` : `terminal-nav-link-${item.tone}`}
-                data-guide={item.guideId}
-                href={item.href}
-                key={item.href}
-                title={navigationLabel(item.label, locale)}
-              >
-                <Icon aria-hidden="true" className={`terminal-nav-icon terminal-nav-icon-${item.tone}`} size={18} />
-                <span>{navigationLabel(item.label, locale)}</span>
-              </Link>
-            );
-          })}
+          {marketNavigationItems
+            .filter((item) => !TRADING_WORKSPACE_HREFS.has(item.href))
+            .map(renderMarketLink)}
+          <div className="terminal-nav-trading-workspace-guide" data-guide="trading-workspace">
+            {marketNavigationItems
+              .filter((item) => TRADING_WORKSPACE_HREFS.has(item.href))
+              .map(renderMarketLink)}
+          </div>
+        </div>
       </div>
     </nav>
   );

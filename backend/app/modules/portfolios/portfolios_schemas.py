@@ -20,6 +20,7 @@ from app.core.enums import (
     TrendDirection,
 )
 from app.modules.market_universe.market_universe_schemas import DisplayQuoteRead
+from app.modules.portfolios.portfolio_event_dates import EventKind
 from app.modules.stock_details.decision.comparison import HolderDecisionComparisonRead, PublicDecisionComparisonRead
 
 
@@ -186,6 +187,39 @@ class PortfolioWorkspaceRead(BaseModel):
     watchlist_items: list[PortfolioHoldingRead] = Field(default_factory=list)
     shape: PortfolioShapeRead = Field(default_factory=PortfolioShapeRead)
     watchlist_to_review: list[PortfolioWatchlistSuggestionRead] = Field(default_factory=list)
+
+
+class PortfolioLiquidityRowRead(BaseModel):
+    median_volume: Decimal | None
+    volume_observations: int
+    traded_sessions: int
+    trading_observations: int
+
+
+class PortfolioUpcomingEventRead(BaseModel):
+    stock_id: UUID
+    symbol: str
+    kind: EventKind
+    date: date
+    source_url: str | None
+    title: str | None
+    announcement: str | None
+    notice_id: str | None = None
+    notice_basis: Literal["PUBLICATION", "RECORDED_DATE"] | None = None
+    notice_date: date | None = None
+
+
+class PortfolioUpcomingEventsRead(BaseModel):
+    status: Literal["AVAILABLE", "UNAVAILABLE", "NO_HOLDINGS"]
+    events: list[PortfolioUpcomingEventRead] = Field(default_factory=list)
+    latest_recorded_date: date | None = None
+
+
+class PortfolioLiquidityRead(BaseModel):
+    window_size: int
+    available_sessions: int
+    session_date: date | None
+    rows: dict[UUID, PortfolioLiquidityRowRead]
 
 
 class PortfolioEmailPreferenceRead(BaseModel):

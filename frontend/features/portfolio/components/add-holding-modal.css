@@ -1,0 +1,57 @@
+.portfolio-holding-sheet {
+  position: fixed;
+  width: min(520px, calc(100vw - 28px));
+  max-height: min(84dvh, var(--holding-sheet-height, 84dvh));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--foreground);
+  overflow: hidden;
+}
+.portfolio-holding-sheet::backdrop { background: rgb(13 21 39 / 45%); }
+html:has(.portfolio-holding-sheet[open]) { overflow: hidden; }
+.portfolio-holding-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.portfolio-holding-sheet h2 { margin: 0; font-size: 18px; }
+.portfolio-holding-sheet header button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.portfolio-holding-sheet .add-holding-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: calc(min(84dvh, var(--holding-sheet-height, 84dvh)) - 62px);
+}
+.portfolio-holding-sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px; }
+.portfolio-holding-sheet .add-holding-search-menu { position: static; margin-top: 5px; }
+.portfolio-holding-sheet .add-holding-search-option { min-height: 44px; }
+.portfolio-holding-sheet .add-holding-search-option small { display: block; color: var(--primary); }
+.portfolio-holding-sheet .add-holding-grid { margin-top: 12px; }
+.portfolio-holding-sheet-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 14px max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.portfolio-holding-sheet-actions button { min-height: 44px; }
+.portfolio-holding-sheet-actions .holding-details-later { margin-inline-end: auto; }
+@media (max-width: 640px) {
+  .portfolio-holding-sheet { inset: auto 0 var(--holding-sheet-bottom, 0px); width: 100%; max-width: none; margin: 0; border-radius: 18px 18px 0 0; }
+  .portfolio-holding-sheet :is(input,textarea) { font-size: 16px; }
+}

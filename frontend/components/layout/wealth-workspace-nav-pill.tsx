@@ -25,7 +25,7 @@ export function WealthWorkspaceNavPill({ collapsed, isActive, onNavigate, locale
         className={isActive ? "wealth-workspace-nav-tile is-active" : "wealth-workspace-nav-tile"}
         data-guide="nav-wealth-workspace"
         href="/wealth"
-        onClick={onNavigate}
+        onNavigate={onNavigate}
         title={collapsed ? "Wealth Workspace" : undefined}
       >
         <span className="wealth-workspace-nav-tile-icon-wrap">

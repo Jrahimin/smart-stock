@@ -27,6 +27,8 @@ export function StockHoldingAutocomplete({
     setQuery,
     selectedStock,
     stockLocked,
+    stockPickerLocked,
+    ownedStockIds,
     clearSelectedStock,
     selectSearchResult,
     searchResults,
@@ -88,6 +90,7 @@ export function StockHoldingAutocomplete({
           <input
             aria-autocomplete="list"
             aria-controls={listboxId}
+            aria-describedby={showValidation && validation.stock ? `${listboxId}-error` : undefined}
             aria-expanded={showMenu}
             aria-invalid={showValidation && Boolean(validation.stock)}
             autoComplete="off"
@@ -105,9 +108,9 @@ export function StockHoldingAutocomplete({
             type="search"
             value={query}
           />
-          {stockLocked && selectedStock && !disabled ? (
+          {stockLocked && selectedStock && !stockPickerLocked && !disabled ? (
             <button className="add-holding-clear-stock" onClick={clearSelectedStock} type="button">
-              {t.edit}
+              {t.changeSelectedStock}
             </button>
           ) : null}
         </div>
@@ -143,7 +146,7 @@ export function StockHoldingAutocomplete({
                   type="button"
                 >
                   <strong>{stock.symbol}</strong>
-                  <span>{stock.name}</span>
+                  <span>{stock.name}{ownedStockIds.has(stock.id) && <small>{t.ownedStockEdit}</small>}</span>
                 </button>
               ))
               : null}
@@ -152,7 +155,7 @@ export function StockHoldingAutocomplete({
       </div>
 
       {showValidation && validation.stock ? (
-        <p className="add-holding-field-error">{t.stockRequired}</p>
+        <p id={`${listboxId}-error`} className="add-holding-field-error" role="alert">{t.stockRequired}</p>
       ) : null}
 
       {selectedStock && stockLocked ? (

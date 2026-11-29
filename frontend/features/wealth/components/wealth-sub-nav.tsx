@@ -154,7 +154,11 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
       setIsOpen(open);
     };
     window.addEventListener("wealth-overview-guide:calculators", handleGuideMenu);
-    return () => window.removeEventListener("wealth-overview-guide:calculators", handleGuideMenu);
+    window.addEventListener("tax-planner-guide:open", handleGuideMenu);
+    return () => {
+      window.removeEventListener("tax-planner-guide:open", handleGuideMenu);
+      window.removeEventListener("wealth-overview-guide:calculators", handleGuideMenu);
+    };
   }, []);
 
   return (

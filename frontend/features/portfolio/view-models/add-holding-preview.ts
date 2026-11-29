@@ -59,7 +59,7 @@ export function roundPercent(value: number) {
 
 export function parsePositiveDecimal(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return parsed;

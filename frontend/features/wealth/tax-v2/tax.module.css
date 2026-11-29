@@ -581,7 +581,7 @@
 .template :global(.wealth-tax-story-pay){box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 8px 16px rgb(20 30 60 / 8%)}
 .template :global(.wealth-tax-story-pay) strong{font-size:clamp(1.55rem,2.4vw,2.05rem)}
 .template :global(.wealth-tax-story-label){font-size:.8125rem;line-height:1.35;letter-spacing:0}
-.template :global(.wealth-tax-story-max){background:var(--panel);box-shadow:none}
+.template :global(.wealth-tax-story-max){background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 13%,var(--panel)),color-mix(in srgb,var(--primary) 4%,var(--panel)));border-color:color-mix(in srgb,var(--primary) 23%,var(--border));box-shadow:none}
 .template :global(.wealth-tax-story-max) strong{font-size:1.2rem;font-weight:650}
 .template :global(.wealth-tax-stat-pill)>span{font-size:.75rem;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--foreground) 74%,var(--muted))}
 .template :global(.wealth-tax-stat-pill) strong{font-size:.8125rem}
@@ -623,3 +623,10 @@
  .simulatorNumber{animation:none}
  .calculateButton:hover:not(:disabled),.simulatorSetMax:hover:not(:disabled),.amountTile:hover{transform:none}
 }
+
+.readingButton[data-guide="tax-planner-help"] {
+  background:linear-gradient(115deg,color-mix(in srgb,var(--primary) 18%,var(--panel)),var(--panel) 80%);
+  border-color:color-mix(in srgb,var(--primary) 34%,var(--border));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 2px 0 color-mix(in srgb,var(--primary) 24%,var(--border)),0 6px 14px rgb(30 35 80 / 12%);
+}
+.readingButton[data-guide="tax-planner-help"]:is(:hover,:focus-visible) { border-color:var(--primary); }

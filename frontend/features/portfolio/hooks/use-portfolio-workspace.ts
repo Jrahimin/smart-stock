@@ -19,8 +19,9 @@ export function usePortfolioWorkspace(exchange: ExchangeCode = "DSE") {
   return useQuery({
     queryKey: ["portfolio", "workspace", userId, exchange, generation],
     queryFn: () => { assertBackendAuthSession(sessionVersion); return getPortfolioWorkspace(exchange); },
-    // ProtectedRoute renders children while auth boots; keep the query idle until then.
-    enabled: isAuthenticated,
+    // Use the first resolved freshness result before starting an authenticated read.
+    // If freshness fails, Portfolio can still load under the unknown generation.
+    enabled: isAuthenticated && !freshness.isPending,
     staleTime: 30_000,
     refetchInterval: Math.max(30_000, (freshness.data?.dashboard_cache_ttl_seconds ?? 120) * 1000),
     // Soften refresh blips without masking real failures.

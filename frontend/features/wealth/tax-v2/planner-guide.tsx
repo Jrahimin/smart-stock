@@ -9,7 +9,7 @@ export function PlannerGuide({ rules, identity, locale, onStartTour }: { rules: 
   const t = translator(locale), m = (v: string) => bdt(v, locale);
   return <section className={css.panel + " " + css.stack} aria-labelledby="tax-v2-help-title">
     <div className={css.row}><h2 id="tax-v2-help-title">{t("Tax planner guide", "কর পরিকল্পনার নির্দেশিকা")}</h2>
-      <Button onClick={() => { onStartTour?.(); requestAnimationFrame(openTaxPlannerGuide); }}>{t("Start five-step tour", "পাঁচ ধাপের পরিচিতি শুরু করুন")}</Button></div>
+      <Button onClick={() => { onStartTour?.(); requestAnimationFrame(openTaxPlannerGuide); }}>{t("Start walkthrough", "গাইড শুরু করুন")}</Button></div>
     <div className={css.explainHero}><span aria-hidden="true">✧</span><div><h3>{t("A little clarity goes a long way", "সহজ করে জানুন, নিশ্চিন্তে পরিকল্পনা করুন")}</h3><p>{t("Explore a topic, check the official source, then return to your plan. Your numbers stay right where you left them.", "বিষয় বেছে জানুন, সরকারি উৎস মিলিয়ে নিন, তারপর হিসাবে ফিরুন। আপনার দেওয়া অঙ্ক আগের জায়গাতেই থাকবে।")}</p></div></div>
     <div className={css.explainMetrics}><div><small>{t("General threshold", "সাধারণ করমুক্ত সীমা")}</small><strong>{m(rules.thresholds.general)}</strong></div><div><small>{t("Investment rebate rate", "বিনিয়োগে রেয়াতের হার")}</small><strong>{rules.rebate.investment_rate}%</strong></div><div><small>{t("Ordinary minimum tax", "সাধারণ ন্যূনতম কর")}</small><strong>{m(rules.minimum_tax.ordinary)}</strong></div></div>
     <p className={css.muted}>{t("Rules reviewed on ", "নিয়ম যাচাইয়ের তারিখ ")}{dateLabel(rules.reviewed_on, locale)}</p>

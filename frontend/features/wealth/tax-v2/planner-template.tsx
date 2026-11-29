@@ -140,8 +140,9 @@ export function TaxHero({ locale, identity, base, rules, policies, provenance }:
   </header>;
 }
 
-export function TaxSnapshot({ result, locale, conditional = false, rules, presentation, onExploreSavings, state }: { result?: TaxResult; locale: AppLocale; conditional?: boolean; rules?: RulePack; presentation?: EstimatePresentation; onExploreSavings?: () => void; state?: "idle"|"pending"|"unavailable"|"restored" }) {
+export function TaxSnapshot({ result, locale, conditional: hasDefaults = false, rules, presentation, onExploreSavings, state }: { result?: TaxResult; locale: AppLocale; conditional?: boolean; rules?: RulePack; presentation?: EstimatePresentation; onExploreSavings?: () => void; state?: "idle"|"pending"|"unavailable"|"restored" }) {
   const t = translator(locale), base = result?.base;
+  const conditional = hasDefaults || !!base?.assumptions.length;
   const available = usableBase(base);
   const amount = (value: string | null | undefined) => available && value != null ? bdt(value, locale) : "—";
   const total = base ? sumMoney([base.ordinary_income, base.special_rate_income]) : null;
@@ -165,14 +166,14 @@ export function TaxSnapshot({ result, locale, conditional = false, rules, presen
         ["income", t("Before allowance", "করমুক্ত সীমার আগে"), amount(total)],
         ["rebate", t("Usable tax reduction", "ব্যবহারযোগ্য কর হ্রাস"), amount(base?.rebate.effective_tax_reduction)],
       ].map(([key, label, value]) => <span className="wealth-tax-stat-pill" role="listitem" key={key}><span className="wealth-tax-stat-pill-label">{label}
+        {key === "status" && conditional && <TaxInfoTooltip ariaLabel={t("Assumptions behind this estimate", "এই হিসাবের ধারণা")}>
+      {result && <AssumptionNotes result={result} locale={locale} defaults={presentation?.defaults} />}
+    </TaxInfoTooltip>}
         {key === "rate" && <TaxInfoTooltip ariaLabel={t("How effective tax rate is calculated", "কার্যকর করহার কীভাবে হিসাব হয়")}>{t("Annual liability divided by normalized income before the personal threshold. Filing credits and timing adjustments are separate.", "ব্যক্তিগত করমুক্ত সীমার আগের নির্ধারিত আয়ের সঙ্গে বার্ষিক করদায়ের অনুপাত। কর সমন্বয় ও দাখিলকালীন সমন্বয় আলাদা।")}</TaxInfoTooltip>}
         {key === "income" && <TaxInfoTooltip ariaLabel={t("What income before allowance means", "করমুক্ত সীমার আগের আয় কী")}>{t("Income after allowed source exclusions and deductions. The ordinary threshold and separate-rate income follow their own rules.", "উৎসের অনুমোদিত অব্যাহতি ও বিয়োজনের পর আয়। সাধারণ করমুক্ত সীমা ও বিশেষ হারের আয় নিজ নিজ নিয়ম অনুসরণ করে।")}{base && <p>{t("Ordinary income ", "সাধারণ আয় ")}{bdt(base.ordinary_income, locale)}{" · "}{t("Special-rate income ", "বিশেষ হারের আয় ")}{bdt(base.special_rate_income, locale)}</p>}</TaxInfoTooltip>}
         {key === "rebate" && base && <RebateDetails base={base} rules={rules} locale={locale} />}
       </span><strong>{value}</strong></span>)}
     </div>
-    {conditional && <p className="wealth-tax-footer-disclaimer">{t("Conditional planning estimate", "শর্তসাপেক্ষ পরিকল্পনার হিসাব")} <TaxInfoTooltip ariaLabel={t("Assumptions behind this estimate", "এই হিসাবের ধারণা")}>
-      {t("Unanswered special-case questions are assumed not to apply, and the regular taxpayer minimum is used. Your gross salary example assumes taxable noncash benefits are included. Category amounts assume eligible annual payments, after insurance, PF and donation conditions. These are planning assumptions, not saved confirmations. Explicit answers and category eligibility still apply. Filing balances require verified facts.", "উত্তর না দেওয়া বিশেষ পরিস্থিতি প্রযোজ্য নয় এবং সাধারণ ন্যূনতম কর ধরা হয়েছে। মোট বেতনের নমুনায় করযোগ্য নগদবহির্ভূত সুবিধা অন্তর্ভুক্ত ধরা হয়। শ্রেণির অঙ্কে বীমা, পিএফ ও অনুদানের শর্তের পর যোগ্য বার্ষিক পরিশোধ ধরা হয়। এগুলো পরিকল্পনার ধারণা, সংরক্ষিত নিশ্চয়তা নয়। আপনার দেওয়া উত্তর ও শ্রেণির যোগ্যতা প্রযোজ্য থাকবে। দাখিলের বাকি করের জন্য তথ্য যাচাই আবশ্যক।")}
-    </TaxInfoTooltip></p>}
   </section>;
 }
 

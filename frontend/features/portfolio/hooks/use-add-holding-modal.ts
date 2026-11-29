@@ -56,6 +56,7 @@ export function useAddHoldingModal({
   const [mode, setMode] = useState<AddHoldingMode>("create");
   const [selectedStock, setSelectedStock] = useState<AddHoldingSelectedStock | null>(null);
   const [stockLocked, setStockLocked] = useState(false);
+  const [stockPickerLocked, setStockPickerLocked] = useState(false);
   const [query, setQuery] = useState("");
   const [quantity, setQuantity] = useState("");
   const [averageBuyPrice, setAverageBuyPrice] = useState("");
@@ -108,6 +109,7 @@ export function useAddHoldingModal({
   const resetForm = useCallback(() => {
     setSelectedStock(null);
     setStockLocked(false);
+    setStockPickerLocked(false);
     setQuery("");
     setQuantity("");
     setAverageBuyPrice("");
@@ -121,12 +123,6 @@ export function useAddHoldingModal({
   const close = useCallback(() => {
     setIsOpen(false);
     resetForm();
-  }, [resetForm]);
-
-  const openCreate = useCallback(() => {
-    resetForm();
-    setMode("create");
-    setIsOpen(true);
   }, [resetForm]);
 
   const selectStock = useCallback((stock: AddHoldingSelectedStock, displayQuery?: string) => {
@@ -145,6 +141,8 @@ export function useAddHoldingModal({
     }
     if (existing.isWatched) {
       setMode("complete");
+      setNote(existing.existing?.note ?? "");
+      setNoteExpanded(Boolean(existing.existing?.note));
       return;
     }
     setMode("create");
@@ -153,6 +151,17 @@ export function useAddHoldingModal({
   const selectSearchResult = useCallback((stock: (typeof searchResults)[number]) => {
     selectStock(selectedStockFromSearchResult(stock, publishedMarketDate, dataState));
   }, [dataState, publishedMarketDate, selectStock]);
+
+  function openExisting(item: BackendPortfolioHoldingDto) {
+    saveMutation.reset();
+    resetForm();
+    selectStock({
+      stockId: item.stock_id, symbol: item.symbol, name: item.name, exchange: item.exchange,
+      latestPrice: null, latestTradeDate: null, dataQualityFlag: null, priceStatus: "UNAVAILABLE",
+    });
+    setStockPickerLocked(true);
+    setIsOpen(true);
+  }
 
   const clearSelectedStock = useCallback(() => {
     setSelectedStock(null);
@@ -205,27 +214,45 @@ export function useAddHoldingModal({
     },
   });
 
+  function openCreate() {
+    saveMutation.reset();
+    resetForm();
+    setIsOpen(true);
+  }
+
   const submit = useCallback(() => {
     setShowValidation(true);
     if (!isAddHoldingFormValid(validation)) return;
     if (!selectedStockWithQuote || quantityValue == null || averageBuyPriceValue == null) return;
     saveMutation.mutate({ stockId: selectedStockWithQuote.stockId, needsAdd: !existingState.isWatched,
-      payload: { is_holding: true, quantity: quantityValue, buy_price: averageBuyPriceValue, note: normalizeNote(note) } });
-  }, [saveMutation, validation, selectedStockWithQuote, quantityValue, averageBuyPriceValue, existingState.isWatched, note]);
+      payload: {
+        is_holding: true, quantity: quantityValue, note: normalizeNote(note),
+        ...(mode !== "edit" || averageBuyPrice.trim() !== existingState.existing?.average_buy_price ? { buy_price: averageBuyPrice.trim() } : {}),
+      } });
+  }, [saveMutation, validation, selectedStockWithQuote, quantityValue, averageBuyPriceValue, averageBuyPrice, existingState, mode, note]);
+
+  function saveDetailsLater() {
+    if (mode === "complete" && selectedStockWithQuote) {
+      saveMutation.mutate({ stockId: selectedStockWithQuote.stockId, needsAdd: false, payload: { is_holding: true } });
+    }
+  }
 
   return {
     isOpen,
     mode,
     openCreate,
+    openExisting,
+    saveDetailsLater,
     close,
     query,
     setQuery,
     selectedStock: selectedStockWithQuote,
     stockLocked,
-    stockPickerLocked: false,
+    stockPickerLocked,
     clearSelectedStock,
     selectSearchResult,
     searchResults,
+    ownedStockIds: new Set(watchlistItems.filter(item => item.is_holding).map(item => item.stock_id)),
     isSearching,
     isSearchEnabled,
     searchError,

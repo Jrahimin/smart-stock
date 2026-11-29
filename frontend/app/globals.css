@@ -1091,6 +1091,12 @@ button {
   padding: 12px 16px max(20px, env(safe-area-inset-bottom));
 }
 
+.mobile-nav-drawer-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .mobile-nav-drawer-section {
   display: grid;
   gap: 4px;

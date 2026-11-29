@@ -2,44 +2,36 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 
 import { GuideMobileSheet } from "@/features/guide/components/guide-mobile-sheet";
 import { GuideTourNudge } from "@/features/guide/components/guide-tour-nudge";
-import { getDashboardMobileGuideSteps } from "@/features/guide/config/mobile-intro-guide";
 import { getWealthMobileGuideSteps } from "@/features/guide/config/wealth-overview-guide";
 import { getTaxPlannerMobileGuideSteps } from "@/features/guide/config/tax-planner-guide";
-import { getGuideControls, getGuideNudgeCopy } from "@/features/guide/dialogs/dashboard-dialogs";
 import { getWealthGuideControls, getWealthGuideNudgeCopy } from "@/features/guide/dialogs/wealth-dialogs";
 import { getTaxPlannerGuideControls, getTaxPlannerGuideNudgeCopy } from "@/features/guide/dialogs/tax-planner-dialogs";
-import type { ProductGuideStepState } from "@/features/guide/components/dashboard-desktop-guide";
+import type { ProductGuideStepState } from "@/features/guide/components/workspace-desktop-guide";
 import { useMobileGuideController, type ProductGuideJourney } from "@/features/guide/hooks/use-dashboard-sidebar-guide-controller";
 import { getVisibleTarget, useGuideTargetLayout } from "@/features/guide/hooks/use-guide-target-layout";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { DEFAULT_LOCALE } from "@/lib/locale/app-locale";
 
-const DRAWER_OPEN_DELAY_MS = 150;
 const guideMotionEase = [0.22, 1, 0.36, 1] as const;
 
-type DashboardMobileGuideProps = {
+type WorkspaceMobileGuideProps = {
   locale?: AppLocale;
-  onMobileNavigationOpenChange: (isOpen: boolean) => void;
-  journey?: ProductGuideJourney;
+  journey: ProductGuideJourney;
   onGuideStepChange?: (state: ProductGuideStepState) => void;
 };
 
-export function DashboardMobileGuide({
+export function WorkspaceMobileGuide({
   locale = DEFAULT_LOCALE,
-  onMobileNavigationOpenChange,
-  journey = "dashboard",
+  journey,
   onGuideStepChange,
-}: DashboardMobileGuideProps) {
+}: WorkspaceMobileGuideProps) {
   const isWealthJourney = journey === "wealth";
   const isTaxPlannerJourney = journey === "tax-planner";
-  const isProductJourney = isWealthJourney || isTaxPlannerJourney;
   const reduceMotion = useReducedMotion();
-  const drawerTransitionTimeoutRef = useRef<number | null>(null);
-  const [isDrawerTransitioning, setIsDrawerTransitioning] = useState(false);
 
   const {
     acceptGuideNudge,
@@ -59,20 +51,18 @@ export function DashboardMobileGuide({
     suppressContextualPrompts,
   } = useMobileGuideController(journey);
 
-  const guideControls = useMemo(() => isTaxPlannerJourney ? getTaxPlannerGuideControls(locale) : isWealthJourney ? getWealthGuideControls(locale) : getGuideControls(locale), [isTaxPlannerJourney, isWealthJourney, locale]);
-  const guideNudgeCopy = useMemo(() => isTaxPlannerJourney ? getTaxPlannerGuideNudgeCopy(locale) : isWealthJourney ? getWealthGuideNudgeCopy(locale) : getGuideNudgeCopy(locale), [isTaxPlannerJourney, isWealthJourney, locale]);
-  const dashboardMobileGuideSteps = useMemo(() => isTaxPlannerJourney ? getTaxPlannerMobileGuideSteps(locale) : isWealthJourney ? getWealthMobileGuideSteps(locale) : getDashboardMobileGuideSteps(locale), [isTaxPlannerJourney, isWealthJourney, locale]);
+  const guideControls = useMemo(() => isTaxPlannerJourney ? getTaxPlannerGuideControls(locale) : getWealthGuideControls(locale), [isTaxPlannerJourney, locale]);
+  const guideNudgeCopy = useMemo(() => isTaxPlannerJourney ? getTaxPlannerGuideNudgeCopy(locale) : getWealthGuideNudgeCopy(locale), [isTaxPlannerJourney, locale]);
+  const steps = useMemo(() => isTaxPlannerJourney ? getTaxPlannerMobileGuideSteps(locale) : getWealthMobileGuideSteps(locale), [isTaxPlannerJourney, locale]);
 
-  const currentStep = dashboardMobileGuideSteps[stepIndex];
-  const isLastStep = stepIndex === dashboardMobileGuideSteps.length - 1;
+  const currentStep = steps[stepIndex];
+  const isLastStep = stepIndex === steps.length - 1;
   const isDimOnlyStep = !currentStep?.target;
   const preferSidebar = currentStep?.highlightStyle === "navigation";
   const targetSnapshot = useGuideTargetLayout(currentStep?.target ?? null, isGuideActive && !isDimOnlyStep, {
     preferSidebar,
-    alignDashboard: isProductJourney ? undefined : "mobile",
   });
   const spotlightRect = targetSnapshot?.spotlightRect ?? null;
-  const isNavigationStep = isProductJourney ? stepIndex > 0 : preferSidebar;
 
   // Reserve space only during this tour so the final help target can sit above
   // the sheet. Normal planner composition is unchanged after dismissal.
@@ -121,20 +111,6 @@ export function DashboardMobileGuide({
   }, [currentStep?.id, isGuideActive, onGuideStepChange]);
 
   useEffect(() => {
-    return () => {
-      if (drawerTransitionTimeoutRef.current !== null) {
-        window.clearTimeout(drawerTransitionTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isGuideActive && !isProductJourney) {
-      onMobileNavigationOpenChange(false);
-    }
-  }, [isGuideActive, isProductJourney, onMobileNavigationOpenChange]);
-
-  useEffect(() => {
     if (!isGuideActive) {
       return;
     }
@@ -142,7 +118,7 @@ export function DashboardMobileGuide({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSkipConfirmationOpen(true);
-      } else if (event.key === "ArrowRight" && !skipConfirmationOpen && !isDrawerTransitioning) {
+      } else if (event.key === "ArrowRight" && !skipConfirmationOpen) {
         event.preventDefault();
         moveNext();
       } else if (event.key === "ArrowLeft" && !skipConfirmationOpen && stepIndex > 0) {
@@ -153,15 +129,14 @@ export function DashboardMobileGuide({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDrawerTransitioning, isGuideActive, setSkipConfirmationOpen, skipConfirmationOpen, stepIndex]);
+  }, [isGuideActive, setSkipConfirmationOpen, skipConfirmationOpen, stepIndex]);
 
   function movePrevious() {
-    moveToStep(Math.max(0, stepIndex - 1));
+    setStepIndex((index) => Math.max(0, index - 1));
   }
 
   function moveNext() {
     if (isLastStep) {
-      if (!isProductJourney) onMobileNavigationOpenChange(false);
       finishGuide({
         status: suppressContextualPrompts ? "dismissed" : "completed",
         suppressContextualPrompts,
@@ -169,38 +144,10 @@ export function DashboardMobileGuide({
       return;
     }
 
-    moveToStep(stepIndex + 1);
+    setStepIndex((index) => index + 1);
   }
 
-  function moveToStep(nextIndex: number) {
-    if (isDrawerTransitioning) return;
-    const nextStep = dashboardMobileGuideSteps[nextIndex];
-    const nextDrawer = Boolean(nextStep && "openDrawer" in nextStep && nextStep.openDrawer);
-    const currentDrawer = Boolean(currentStep && "openDrawer" in currentStep && currentStep.openDrawer);
-    const drawerOpens = !isProductJourney && nextDrawer && !currentDrawer;
-    if (drawerOpens && !reduceMotion) {
-      setIsDrawerTransitioning(true);
-      drawerTransitionTimeoutRef.current = window.setTimeout(() => {
-        onMobileNavigationOpenChange(true);
-        setStepIndex(nextIndex);
-        setIsDrawerTransitioning(false);
-        drawerTransitionTimeoutRef.current = null;
-      }, DRAWER_OPEN_DELAY_MS);
-      return;
-    }
-
-    if (!isProductJourney && nextDrawer !== currentDrawer) {
-      onMobileNavigationOpenChange(nextDrawer);
-    }
-    setStepIndex(nextIndex);
-  }
-
-  function handleSkip() {
-    if (!isProductJourney) onMobileNavigationOpenChange(false);
-    skipGuide();
-  }
-
-  const motionDuration = !isProductJourney ? 0 : reduceMotion ? 0.01 : 0.42;
+  const motionDuration = reduceMotion ? 0.01 : 0.42;
   const canRenderGuide = Boolean(isGuideActive && guideRun && currentStep);
   const showSpotlight = Boolean(!isDimOnlyStep && spotlightRect);
 
@@ -236,14 +183,13 @@ export function DashboardMobileGuide({
           <motion.div
             animate={{ opacity: 1 }}
             className="guide-mobile-root"
-            data-dashboard-tour={isProductJourney ? undefined : ""}
             exit={{ opacity: 0 }}
             initial={{ opacity: 0 }}
             key={`guide-mobile-layer-${guideRun.id}`}
             transition={{ duration: reduceMotion ? 0.01 : 0.22, ease: guideMotionEase }}
           >
             <div aria-hidden="true" className="guide-mobile-interaction-layer" />
-            {isProductJourney || !showSpotlight ? <div aria-hidden="true" className="guide-mobile-dim" /> : null}
+            <div aria-hidden="true" className="guide-mobile-dim" />
             {showSpotlight && spotlightRect ? (
               <motion.div
                 animate={{
@@ -263,26 +209,22 @@ export function DashboardMobileGuide({
 
             <GuideMobileSheet
               characterPose={currentStep.characterPose}
-              compact={isNavigationStep}
+              compact={stepIndex > 0}
               controls={guideControls}
               dialog={currentStep.dialog}
-              isDrawerTransitioning={isDrawerTransitioning}
+              isDrawerTransitioning={false}
               isLastStep={isLastStep}
               isSkipConfirmationOpen={skipConfirmationOpen}
               isWelcomeStep={stepIndex === 0}
               locale={locale}
-              nextLabel={!isProductJourney && currentStep.id === "smart-signals" ? guideControls.startMenuTour : undefined}
-              phase={isProductJourney ? undefined : stepIndex < 5
-                ? { label: guideControls.dashboardPhase, index: stepIndex, count: 5 }
-                : { label: guideControls.menuPhase, index: stepIndex - 5, count: dashboardMobileGuideSteps.length - 5 }}
               onCancelSkip={() => setSkipConfirmationOpen(false)}
-              onClose={isTaxPlannerJourney ? handleSkip : () => setSkipConfirmationOpen(true)}
-              onConfirmSkip={handleSkip}
+              onClose={isTaxPlannerJourney ? skipGuide : () => setSkipConfirmationOpen(true)}
+              onConfirmSkip={skipGuide}
               onNext={moveNext}
               onPrevious={movePrevious}
-              onSkip={isTaxPlannerJourney ? handleSkip : () => setSkipConfirmationOpen(true)}
+              onSkip={isTaxPlannerJourney ? skipGuide : () => setSkipConfirmationOpen(true)}
               onSuppressContextualPromptsChange={setSuppressContextualPrompts}
-              stepCount={dashboardMobileGuideSteps.length}
+              stepCount={steps.length}
               stepIndex={stepIndex}
               suppressContextualPrompts={suppressContextualPrompts}
             />

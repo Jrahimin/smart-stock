@@ -5,8 +5,8 @@ import "./info-panel.css";
 import { createPortal } from "react-dom";
 
 /** Native modal focus containment with an anchored desktop surface and mobile sheet. */
-export function InfoPanel({ label, title = label, children, locale = "en", triggerContent, confirmation, disabled = false, triggerClassName = "" }: {
-  label: string; title?: string; children: ReactNode; locale?: string; triggerContent?: ReactNode; disabled?: boolean; triggerClassName?: string;
+export function InfoPanel({ label, title = label, children, locale = "en", triggerContent, triggerDescription, confirmation, disabled = false, triggerClassName = "" }: {
+  label: string; title?: string; children: ReactNode | ((close: () => void) => ReactNode); locale?: string; triggerContent?: ReactNode; triggerDescription?: string; disabled?: boolean; triggerClassName?: string;
   confirmation?: { label: string; cancelLabel: string; onConfirm: () => void };
 }) {
   const id = useId();
@@ -42,13 +42,13 @@ export function InfoPanel({ label, title = label, children, locale = "en", trigg
     trigger.current?.focus({ preventScroll: true });
   };
   return <>
-    <button ref={trigger} className={`sw-info-trigger ${triggerClassName}`} type="button" disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(true)}>{triggerContent ?? label}</button>
+    <button ref={trigger} className={`sw-info-trigger ${triggerClassName}`} type="button" disabled={disabled} aria-label={label} aria-description={triggerDescription} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(true)}>{triggerContent ?? label}</button>
     {open ? createPortal(<dialog ref={panel} lang={locale} id={id} className="sw-info-panel" role={confirmation ? "alertdialog" : undefined} aria-labelledby={id + "-title"} onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => {
       const rect = panel.current!.getBoundingClientRect();
       if (event.target === panel.current && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) close();
     }}>
       <header><h2 id={id + "-title"}>{title}</h2><button type="button" onClick={close} aria-label={locale === "bn" ? "বন্ধ করুন" : "Close"}>×</button></header>
-      <div className="sw-info-content">{children}</div>
+      <div className="sw-info-content">{typeof children === "function" ? children(close) : children}</div>
       {confirmation && <footer className="app-dialog-actions"><button type="button" data-cancel onClick={close}>{confirmation.cancelLabel}</button><button type="button" className="is-destructive" onClick={() => { close(); confirmation.onConfirm(); }}>{confirmation.label}</button></footer>}
     </dialog>, document.body) : null}
   </>;

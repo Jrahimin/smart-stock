@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from copy import deepcopy
 from dataclasses import dataclass, replace
@@ -110,6 +111,14 @@ class CanonicalUniverseSnapshot:
         return next((row for row in self.rows if row.stock.symbol.upper() == normalized), None)
 
 
+@dataclass(slots=True)
+class _ValidatedRedisRead:
+    """Retain one validated payload for the duration of a Portfolio workspace read."""
+
+    identity: tuple[str, PublishedMarketGeneration, bool, str] | None = None
+    payload: ScoredUniverseCacheRead | None = None
+
+
 class MarketUniverseService:
     def __init__(
         self,
@@ -182,6 +191,7 @@ class MarketUniverseService:
         exchange: ExchangeCode,
         generation: PublishedMarketGeneration | None = None,
         allow_rebuild: bool = True,
+        _redis_read: _ValidatedRedisRead | None = None,
     ) -> CanonicalUniverseSnapshot:
         context = generation or await self.resolve_generation_context(exchange=exchange)
         if context is None or context.data_state != MarketDataState.FINALIZED:
@@ -198,14 +208,24 @@ class MarketUniverseService:
         if self.redis.is_available and not (publication and publication.invalidated_at):
             cache_key = universe_cache_key("scored", exchange, context.sync_id)
             cached = await self._cache_get(cache_key)
+            allow_legacy = bool(publication and publication.generation_id == context.sync_id)
+            identity = None
+            if _redis_read is not None and cached is not None:
+                # Compare JSON values without equating booleans and numbers.
+                identity = (cache_key, context, allow_legacy, json.dumps(cached, separators=(",", ":")))
+                if _redis_read.identity == identity and _redis_read.payload is not None:
+                    return CanonicalUniverseSnapshot(generation=context, payload=_redis_read.payload)
             cached_payload = self._parse_cache_payload(cached) if cached is not None else None
             if cached_payload is not None and self._cache_matches_identity(
                 cached_payload,
                 context.trade_date,
                 context.source_last_synced_at,
                 context.sync_id,
-                allow_legacy=bool(publication and publication.generation_id == context.sync_id),
+                allow_legacy=allow_legacy,
             ):
+                if _redis_read is not None:
+                    _redis_read.identity = identity
+                    _redis_read.payload = cached_payload
                 return CanonicalUniverseSnapshot(generation=context, payload=cached_payload)
             await self._log_cache_rejection(
                 exchange=exchange,
@@ -458,9 +478,13 @@ class MarketUniverseService:
         current = await self.resolve_generation_context(exchange=exchange)
         return current is not None and current.sync_id == generation.sync_id
 
-    async def is_generation_current(self, generation, *, exchange: ExchangeCode, expected_status: tuple[bool, bool] | None = None) -> bool:
+    async def is_generation_current(
+        self, generation, *, exchange: ExchangeCode, expected_status: tuple[bool, bool] | None = None,
+        _redis_read: _ValidatedRedisRead | None = None,
+    ) -> bool:
         try:
-            selected = await self.get_canonical_universe(exchange=exchange, allow_rebuild=False)
+            options = {"_redis_read": _redis_read} if _redis_read is not None else {}
+            selected = await self.get_canonical_universe(exchange=exchange, allow_rebuild=False, **options)
         except UniverseCacheUnavailableError:
             return False
         return selected.generation.sync_id == generation.sync_id and (
@@ -805,8 +829,12 @@ class MarketUniverseService:
             logger.exception("Missing shadow receipt retry failed; canonical cache remains available")
             await session.rollback()
 
-    async def get_universe_rows(self, *, exchange: ExchangeCode) -> UniverseRowsRead:
-        snapshot = await self.get_canonical_universe(exchange=exchange)
+    async def get_universe_rows(self, *, exchange: ExchangeCode, for_portfolio: bool = False) -> UniverseRowsRead:
+        read_options = {"_redis_read": _ValidatedRedisRead()} if for_portfolio else {}
+        snapshot = await self.get_canonical_universe(exchange=exchange, **read_options)
+        recheck_options = (
+            {**read_options, "expected_status": (snapshot.updating, snapshot.withdrawn)} if for_portfolio else {}
+        )
         context = snapshot.generation
         session_trade_date = context.trade_date
         source_last_synced_at = context.source_last_synced_at
@@ -824,7 +852,7 @@ class MarketUniverseService:
             exchange=exchange,
             is_active=True,
         )
-        if not await self.is_generation_current(context, exchange=exchange):
+        if not await self.is_generation_current(context, exchange=exchange, **recheck_options):
             raise UniverseCacheUnavailableError(
                 "Decision generation changed while universe rows were loading"
             )
@@ -850,7 +878,7 @@ class MarketUniverseService:
                 decision_status="UPDATING" if snapshot.updating else "CURRENT",
                 decision_generation_id=market_sync_id,
                 quote_generation_id=quote_context.sync_id if quote_context else None,
-                payload_revision=compute_universe_payload_revision(rows),
+                payload_revision=None if for_portfolio else compute_universe_payload_revision(rows),
             ),
             rows=rows,
         )

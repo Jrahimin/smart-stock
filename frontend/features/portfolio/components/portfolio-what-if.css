@@ -1,0 +1,312 @@
+.portfolio-what-if {
+  --what-if-accent: var(--primary);
+  --what-if-track: color-mix(in srgb, var(--muted) 19%, var(--panel));
+  --what-if-surface: color-mix(in srgb, var(--panel) 91%, var(--what-if-accent));
+  min-width: 0;
+  color: var(--foreground);
+  background: radial-gradient(ellipse at 10% 0, color-mix(in srgb, var(--primary) 10%, transparent), transparent 65%), var(--portfolio-summary-card);
+  border: 1px solid var(--portfolio-summary-border);
+  border-radius: 17px;
+  box-shadow: 0 3px 5px rgb(26 23 72 / 6%), 0 12px 28px rgb(26 23 72 / 12%), var(--card-inner-highlight);
+}
+
+.portfolio-what-if-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 13px;
+  padding: 8px 14px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent 67%);
+  border-radius: 16px 16px 0 0;
+  border-bottom: 1px solid var(--portfolio-summary-border);
+}
+
+.portfolio-what-if h2,
+.portfolio-what-if h3,
+.portfolio-what-if p { margin: 0; }
+
+.portfolio-what-if-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.portfolio-what-if-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: linear-gradient(145deg, #806bf8, #4831bb 78%);
+  border: 1px solid rgb(92 71 210 / 80%);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%), inset 0 -2px 3px rgb(27 15 94 / 35%), 0 3px 7px rgb(51 33 135 / 25%);
+}
+.portfolio-what-if-icon svg { filter: drop-shadow(0 1px 1px rgb(30 17 100 / 45%)); }
+.portfolio-what-if-heading p {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--portfolio-summary-border);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.portfolio-what-if-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 15px;
+  padding: 11px 14px 13px;
+}
+
+.portfolio-what-if-controls {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+}
+
+.portfolio-what-if-selection {
+  display: flex;
+  align-items: end;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.portfolio-what-if-selection > p { padding-bottom: 8px; color: var(--muted); font-size: 12px; }
+.portfolio-what-if-selection > p strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.portfolio-what-if-select { flex: 1 1 180px; min-width: 0; max-width: 310px; }
+.portfolio-what-if-select label,
+.portfolio-what-if-move label { color: var(--muted); font-weight: 650; font-size: 13px; }
+.portfolio-what-if-select label { display: block; margin-bottom: 3px; }
+.portfolio-what-if-picker {
+  position: relative;
+  border: 1px solid var(--portfolio-summary-border);
+  border-radius: 9px;
+  background: linear-gradient(150deg, var(--what-if-surface), color-mix(in srgb, var(--panel-strong) 93%, var(--what-if-accent)));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 17%), 0 2px 4px rgb(45 28 94 / 10%);
+  color: var(--muted);
+}
+.portfolio-what-if-picker > svg {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 9px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.portfolio-what-if-picker > .portfolio-scenario-chevron { inset-inline-start: auto; inset-inline-end: 9px; }
+.portfolio-what-if-picker:focus-within { border-color: var(--what-if-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--what-if-accent) 22%, transparent); }
+.portfolio-what-if-picker > input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 35px;
+  padding-inline: 30px;
+  border-radius: inherit;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 700;
+  background: transparent;
+  outline: none;
+}
+.portfolio-what-if-picker > input::placeholder { color: var(--muted); font-weight: 500; }
+.portfolio-what-if-picker:has(input[aria-expanded="true"]) .portfolio-scenario-chevron { transform: translateY(-50%) rotate(180deg); }
+.portfolio-scenario-popup {
+  position: absolute;
+  z-index: 10;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  max-height: min(230px, 49dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 50%, transparent) transparent;
+  padding: 4px;
+  border: 1px solid var(--portfolio-summary-border);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: 0 8px 20px rgb(22 17 60 / 20%), var(--card-inner-highlight);
+}
+.portfolio-scenario-popup > p { padding: 9px; font-size: 13px; }
+.portfolio-scenario-group-label {
+  padding: 5px 7px 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.portfolio-scenario-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 31px;
+  padding: 4px 7px;
+  color: var(--foreground);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.portfolio-scenario-option > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; overflow-wrap: anywhere; }
+.portfolio-scenario-option strong { font-size: 13px; }
+.portfolio-scenario-option small { color: var(--muted); font-size: 11px; }
+.portfolio-scenario-option svg { flex: none; color: var(--what-if-accent); }
+.portfolio-scenario-option[aria-selected="true"] { background: color-mix(in srgb, var(--what-if-accent) 9%, transparent); }
+.portfolio-scenario-option:hover, .portfolio-scenario-option[data-active="true"] {
+  background: color-mix(in srgb, var(--what-if-accent) 17%, var(--panel));
+}
+
+.portfolio-what-if-move { display: flex; align-items: baseline; gap: 9px; }
+.portfolio-what-if-move strong { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.portfolio-what-if-range { position: relative; --what-if-fill-color: var(--what-if-accent); }
+.portfolio-what-if-range[data-tone="gain"] { --what-if-fill-color: var(--positive); }
+.portfolio-what-if-range[data-tone="loss"] { --what-if-fill-color: var(--negative); }
+.portfolio-what-if-rail {
+  position: absolute;
+  inset-inline: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 8px;
+  border-radius: 99px;
+  background: var(--what-if-track);
+  box-shadow: inset 0 2px 3px rgb(27 19 67 / 21%), 0 1px 0 rgb(255 255 255 / 26%);
+  pointer-events: none;
+}
+.portfolio-what-if-fill {
+  position: absolute;
+  inset-block: 0;
+  left: var(--what-if-start);
+  right: calc(100% - var(--what-if-end));
+  border-radius: inherit;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--what-if-fill-color) 72%, white), var(--what-if-fill-color));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 28%);
+}
+.portfolio-what-if-rail i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 72%, var(--panel));
+}
+.portfolio-what-if-rail i[data-center="true"] {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--panel);
+  background: var(--what-if-accent);
+}
+
+.portfolio-what-if-range input {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: grab;
+}
+.portfolio-what-if-range input:active { cursor: grabbing; }
+.portfolio-what-if-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 24%, color-mix(in srgb, var(--what-if-accent) 50%, white), var(--what-if-accent) 63%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--what-if-accent) 25%, transparent), 0 3px 7px rgb(0 0 0 / 25%);
+}
+.portfolio-what-if-range input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 24%, color-mix(in srgb, var(--what-if-accent) 50%, white), var(--what-if-accent) 63%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--what-if-accent) 25%, transparent), 0 3px 7px rgb(0 0 0 / 25%);
+}
+
+.portfolio-what-if-range input:focus-visible { outline: 2px solid var(--what-if-accent); outline-offset: -2px; }
+.portfolio-what-if-ticks {
+  position: relative;
+  height: 16px;
+  margin-inline: 11px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.portfolio-what-if-ticks > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.portfolio-what-if-ticks > [data-active="true"] { color: var(--foreground); font-weight: 800; }
+.portfolio-what-if-controls .portfolio-what-if-coverage { margin-top: 10px; color: var(--muted); font-size: 12px; }
+
+.portfolio-what-if-result {
+  min-width: 0;
+  padding: 9px 12px 8px;
+  background: linear-gradient(140deg, var(--what-if-surface), color-mix(in srgb, var(--panel-strong) 91%, var(--primary)));
+  border: 1px solid color-mix(in srgb, var(--portfolio-summary-border) 58%, transparent);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 21%), 0 3px 9px rgb(20 26 75 / 8%);
+}
+.portfolio-what-if-result h3 { font-size: 14px; font-weight: 700; }
+.portfolio-what-if-impact {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 13px;
+  margin: 2px 0 6px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.portfolio-what-if-impact[data-tone="gain"] { color: var(--positive); }
+.portfolio-what-if-impact[data-tone="loss"] { color: var(--negative); }
+.portfolio-what-if-impact strong { font-size: clamp(24px, 2.8cqi, 32px); font-weight: 800; line-height: 1.2; }
+.portfolio-what-if-impact span { font-size: 17px; font-weight: 750; }
+.portfolio-what-if-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--portfolio-summary-border);
+}
+.portfolio-what-if-values > div { display: grid; gap: 2px; min-width: 0; }
+.portfolio-what-if-values > div:last-child { text-align: end; }
+.portfolio-what-if-values span,
+.portfolio-what-if-values svg,
+.portfolio-what-if-result > p,
+.portfolio-what-if-empty { color: var(--muted); }
+.portfolio-what-if-values span, .portfolio-what-if-result > p, .portfolio-what-if-empty { font-size: 12px; }
+.portfolio-what-if-values strong { font-size: clamp(16px, 1.95cqi, 22px); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.portfolio-what-if-result > p { margin-top: 4px; }
+.portfolio-what-if .portfolio-what-if-empty { padding: 18px; }
+
+@container (max-width: 640px) {
+  .portfolio-what-if-body { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .portfolio-what-if-heading p { padding: 0; border: 0; }
+  .portfolio-what-if-range input { height: 44px; }
+  .portfolio-what-if-picker > input { min-height: 41px; font-size: 16px; }
+}
+
+@container (max-width: 420px) {
+  .portfolio-what-if-heading { padding: 8px 11px; }
+  .portfolio-what-if-body { padding: 8px 11px 10px; }
+  .portfolio-what-if-selection { margin-bottom: 6px; }
+  .portfolio-what-if-selection > p { padding: 0; }
+  .portfolio-what-if-select { flex-basis: 100%; max-width: none; }
+  .portfolio-what-if-result { padding-inline: 10px; }
+  .portfolio-what-if-ticks { font-size: 10px; }
+}
+
+@media (max-width: 360px) {
+  .portfolio-what-if-ticks > :nth-child(even),
+  .portfolio-what-if-rail i:nth-of-type(even) { display: none; }
+}

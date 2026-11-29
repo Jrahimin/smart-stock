@@ -1977,6 +1977,26 @@ do not gain portfolio amounts until they are marked as holdings.
 
 See `backend/docs/portfolio.md` for calculation, completeness, privacy, and scope rules.
 
+### GET /api/v1/portfolio/news-timeline
+
+Returns announcement history for the authenticated user's owned shares on the selected exchange. The server resolves `user_watchlist.is_holding`, reads `market_events`, selects the latest eligible notice revision, and deduplicates, searches, and filters before paginating. Watchlist-only rows are excluded. The shared query also supports single-stock and market scopes for future adapters.
+
+| Param | Default | Description |
+|-------|---------|-------------|
+| `exchange` | `DSE` | Exchange for holdings and notices |
+| `range` | `recent` | `recent` (30 calendar days), `90d`, or `all` |
+| `tag` | omitted | Comma-separated categories matched with OR: `q1`, `q2`, `q3`, `dividend`, `agm`, `record_date`, `meetings`, `trading`, `rating`, `nav`, or `other`. `record_date` matches explicitly titled Record Date notices and notices with a verified scheduled record date. A quarter selection searches all available dates. Omit to show the standard feed. |
+| `q` | omitted | Up to 80 characters, matched case-insensitively against ticker, headline, and stored notice text |
+| `ticker` | omitted | Exact symbol from the user's owned shares. Combines with date, category, and text search. |
+| `cursor` | omitted | Opaque `next_cursor` from the prior page for the same scope, date window, and filters. Start from the first page if the cursor is rejected with 422. |
+| `limit` | `12` | Page size from 1–30 |
+
+The response includes `status` (`AVAILABLE` or `NO_HOLDINGS`), `range_start`, `range_end`, `items`, and a nullable `next_cursor`. Results are newest first. Routine NAV updates are available through `tag=nav`. Each item contains `id`, stock and source identifiers, `title`, the nullable stored `body`, `category`, and nullable `quarter`. Dates use the Bangladesh calendar. `date_basis` distinguishes `PUBLICATION` from `RECORDED_DATE`. `published_at` is null unless supported by a verified source timestamp. `scheduled_events` contains any explicit event dates extracted from that notice, including multiple event types per notice. `source_url` is nullable and the page links to the exchange archive when the source has no direct link. Responses use `Cache-Control: private, no-store`.
+
+### GET /api/v1/portfolio/upcoming-events
+
+Returns announced events for owned shares from today through 13 calendar days ahead in Asia/Dhaka, ordered by date, ticker, and kind. Event dates come from typed corporate actions, dividends, or explicit dates parsed from canonical notices. Parsed events are projected on demand and can carry a notice ID, recorded or published date basis, original text, and source link. The response reports `latest_recorded_date` and differentiates an empty available schedule, no holdings, and unavailable coverage. Known events can still be returned with unavailable coverage when the bulletin is stale. Responses use `Cache-Control: private, no-store`.
+
 ---
 
 ## Preferences

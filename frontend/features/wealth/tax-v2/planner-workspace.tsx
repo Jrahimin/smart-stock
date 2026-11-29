@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/auth-context";
-import type { ProductGuideStepState } from "@/features/guide/components/dashboard-desktop-guide";
-import { TaxPlannerGuide } from "@/features/guide/components/tax-planner-guide";
+import { TaxPlannerGuide, useTaxPlannerGuide } from "@/features/guide/components/tax-planner-guide";
 import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { calculateWithRevisionRefresh, getTaxConfig, invalidatesTaxRules, issueFromError, issuesFromError } from "./api";
@@ -48,6 +47,7 @@ export function TaxPlannerV2Workspace({ locale }: { locale: AppLocale }) {
 function PlannerSession({ owner, locale }: { owner: string | null; locale: AppLocale }) {
   const t = translator(locale);
   const [session, setSession] = useState<Record<string, Facts>>({});
+  const guide = useTaxPlannerGuide();
   const query = usePublicTaxConfig();
   const data = query.data, selected = data?.selected;
   const draft = selected ? "current" : undefined;
@@ -55,13 +55,14 @@ function PlannerSession({ owner, locale }: { owner: string | null; locale: AppLo
   return <CompactFieldHelp.Provider value={true}><div className={css.template}>
     {!selected && <TaxHero locale={locale} />}
     {query.isPending && <p role="status" className={css.notice}>{t("Loading published tax rules…", "প্রকাশিত করের নিয়ম লোড হচ্ছে…")}</p>}
-    {query.isError && <div role="alert" className={css.notice + " " + css.stack}>
+    {query.isError && (selected || !guide.run) && <div role="alert" className={css.notice + " " + css.stack}>
       <p>{t("The published tax rules are unavailable. Try again before calculating.", "প্রকাশিত করের নিয়ম পাওয়া যাচ্ছে না। হিসাব করার আগে আবার চেষ্টা করুন।")}</p>
       <div className={css.row}><Button onClick={() => { void query.refetch(); }}>{t("Retry", "আবার চেষ্টা করুন")}</Button>
         </div>
     </div>}
     {data && !selected && !query.isError && <p className={css.notice}>{t("No active tax rules are available.", "সক্রিয় করের নিয়ম পাওয়া যাচ্ছে না।")}</p>}
-    {data && selected && draft && <CurrentPlanner key={draft} owner={owner} locale={locale} config={data} selected={selected}
+    {!selected && <TaxPlannerGuide locale={locale} controller={guide} retrying={query.isFetching} retryRules={() => void query.refetch()} unavailable />}
+    {data && selected && draft && <CurrentPlanner guide={guide} key={draft} owner={owner} locale={locale} config={data} selected={selected}
       configError={query.isError} facts={current}
       update={(f) => setSession((prev) => ({ ...prev, [draft]: f }))} />}
   </div></CompactFieldHelp.Provider>;
@@ -74,8 +75,8 @@ export function stepForPath(path: string) {
   return 0;
 }
 
-function CurrentPlanner({ owner, locale, config, selected, configError, facts, update }: {
-  owner: string | null; locale: AppLocale; config: PublicConfig; selected: SelectedYear;
+function CurrentPlanner({ guide, owner, locale, config, selected, configError, facts, update }: {
+  guide: ReturnType<typeof useTaxPlannerGuide>; owner: string | null; locale: AppLocale; config: PublicConfig; selected: SelectedYear;
   configError: boolean; facts: Facts; update: (facts: Facts) => void;
 }) {
   const t = translator(locale), queryClient = useQueryClient();
@@ -95,7 +96,7 @@ function CurrentPlanner({ owner, locale, config, selected, configError, facts, u
   const [savedRevision, setSavedRevision] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const reachedGuideFinish = useRef(false);
+
   const completed = useRef<string | undefined>(undefined);
   const immediateCalculation = useRef<string | undefined>(undefined);
   // Layout changes must not change the calculation or silently confirm saved facts.
@@ -213,15 +214,6 @@ function CurrentPlanner({ owner, locale, config, selected, configError, facts, u
     return () => restore.forEach((reset) => reset());
   }, [invalidPaths, step, mode, adjustmentsOpen]);
 
-  const guideStep = useCallback((state: ProductGuideStepState) => {
-    if (!state.active) {
-      if (reachedGuideFinish.current) { reachedGuideFinish.current = false; setHelpOpen(true); }
-      return;
-    }
-    if (state.stepId === "quick") setMode("quick");
-    if (state.stepId === "detailed") { setMode("detailed"); setStep(0); }
-    if (state.stepId === "finish") reachedGuideFinish.current = true;
-  }, []);
   const year = selected.identity.assessment_year, revision = selected.identity.revision_id;
   function saveBrowserDraft() {
     if (!owner) return;
@@ -286,6 +278,7 @@ function CurrentPlanner({ owner, locale, config, selected, configError, facts, u
       </div>
     </div>
     <p className={css.modeScope}>{mode === "quick" ? t("Quick: yearly totals for an initial estimate.", "দ্রুত হিসাব: বছরের মোট অঙ্ক দিয়ে প্রাথমিক ধারণা নিন।") : t("Detailed: check income sources, profile and Investment conditions.", "বিস্তারিত হিসাব: আয়ের উৎস, ব্যক্তিগত তথ্য ও Investment-এর শর্ত যাচাই করুন।")}</p>
+    <div id="tax-guide-quick-preview" className="tax-guide-slot" />
     <form noValidate className="wealth-tax-workspace-card wealth-panel" onSubmit={(event) => {
           event.preventDefault();
           runEstimate(true);
@@ -337,7 +330,16 @@ function CurrentPlanner({ owner, locale, config, selected, configError, facts, u
     <InfoDialog title={t("Official rules and help", "সরকারি নিয়ম ও সাহায্য")} subtitle={t("Your illustrated guide to this year’s tax rules", "এই বছরের করের নিয়ম সহজভাবে জানুন")} icon="✧" anchor="tax-planner-help" open={helpOpen} onOpenChange={setHelpOpen}>
       <PlannerGuide rules={selected.rules} identity={selected.identity} locale={locale} onStartTour={() => setHelpOpen(false)} />
     </InfoDialog>
-    <TaxPlannerGuide locale={locale} onGuideStepChange={guideStep} />
+    <TaxPlannerGuide controller={guide} locale={locale} detailed={mode === "detailed"} example={provenance === "example"}
+      base={current?.result && comparable ? comparable.base : undefined} request={normalizedBase} date={config.as_of < identity.income_period_start ? identity.income_period_start : config.as_of > identity.income_period_end ? identity.income_period_end : config.as_of}
+      onEstimate={() => {
+        if (mode !== "quick") chooseMode("quick");
+        requestAnimationFrame(() => {
+          const field = root.current?.querySelector<HTMLElement>(".wealth-tax-quick input");
+          field?.scrollIntoView({ block: "center", behavior: "instant" });
+          field?.focus({ preventScroll: true });
+        });
+      }} />
   </div>;
 }
 

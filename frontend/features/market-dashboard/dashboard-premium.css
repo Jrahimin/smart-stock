@@ -116,8 +116,6 @@
 .terminal-shell:has(.sw-dashboard) .terminal-sidebar nav a:not(.wealth-workspace-nav-tile) .terminal-nav-icon { color: var(--info); filter: none; }
 .terminal-shell:has(.sw-dashboard) .terminal-sidebar nav a.active:not(.wealth-workspace-nav-tile) { box-shadow: inset 3px 0 var(--info); background: color-mix(in srgb,var(--info) 10%,transparent); }
 .terminal-shell:has(.sw-dashboard) .terminal-sidebar nav a { transition: background 160ms ease; }
-body:has(.product-guide-root[data-dashboard-tour]) .terminal-sidebar,
-body:has(.product-guide-root[data-dashboard-tour]) .terminal-sidebar * { transition: none !important; }
 @media (max-width: 1100px) {
   .sw-pulse-entry, .sw-wealth-entry { grid-template-columns: minmax(0,1fr) 105px; padding: 16px; }
   .sw-pulse-art, .sw-wealth-art { width: 105px; height: 82px; }

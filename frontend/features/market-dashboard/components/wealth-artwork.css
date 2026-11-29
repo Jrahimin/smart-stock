@@ -1,0 +1,46 @@
+.wealth-artwork {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  list-style: none; margin: 0; padding: 6px; border-radius: 13px;
+  background: #122237; border: 1px solid #35485f;
+}
+.wealth-artwork li { overflow: hidden; border-radius: 8px; background: #132337; }
+.wealth-artwork img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.wealth-hover-panel {
+  position: fixed; inset: auto; z-index: 60; margin: 0; padding: 3px 4px 2px;
+  width: max-content; max-width: calc(100vw - 12px); overflow: visible; border: 0; background: transparent;
+}
+.wealth-hover-panel ul { display: flex; justify-content: center; align-items: end; gap: clamp(6px, 1vw, 16px); margin: 0; padding: 0; list-style: none; }
+.wealth-hover-panel::before {
+  content: ""; position: absolute; z-index: -1; inset: -3px -9px 0;
+  background: var(--sidebar); opacity: .94; pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent),
+    linear-gradient(to bottom, transparent, black 18%, black 95%, transparent);
+  mask-composite: intersect;
+}
+.wealth-hover-panel::after { content: ""; position: absolute; inset: 100% 0 -5px; }
+.wealth-hover-panel li:nth-child(2), .wealth-hover-panel li:nth-child(3) { padding-bottom: 8px; }
+.wealth-hover-panel a {
+  display: grid; justify-items: center; width: max-content; border-radius: 36px 36px 14px 14px;
+  color: white; text-decoration: none; filter: drop-shadow(0 2px 3px rgb(12 36 44 / 25%));
+}
+.wealth-hover-panel img { width: 64px; height: auto; display: block; transform-origin: center bottom; }
+.wealth-hover-panel a:is(:hover, :focus-visible) img { transform: scale(1.24); }
+.wealth-hover-panel span {
+  position: relative; margin-top: -2px; padding: 2px 8px; border-radius: 20px;
+  border: 1px solid #75bda9; background: linear-gradient(#233e50, #102330);
+  font: 650 12px/1.35 system-ui, sans-serif; white-space: nowrap;
+}
+.wealth-hover-panel a:is(:hover,:focus-visible) span { background: #27544e; border-color: #b0ffe1; }
+.wealth-hover-panel a:focus-visible { outline: 2px solid light-dark(#166954,#a5f9d9); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .wealth-hover-panel img { transition: transform 160ms ease-out; }
+  .wealth-hover-panel li { animation: wealth-bubble-rise 205ms cubic-bezier(.22,.74,.24,1) backwards; }
+  .wealth-hover-panel li:nth-child(2) { animation-delay: 30ms; }
+  .wealth-hover-panel li:nth-child(3) { animation-delay: 60ms; }
+  .wealth-hover-panel li:nth-child(4) { animation-delay: 90ms; }
+}
+@keyframes wealth-bubble-rise { from { opacity: 0; transform: translateY(26px) scale(.88); } }
+@media (max-width: 420px) {
+  .wealth-hover-panel ul { display: grid; grid-template-columns: repeat(2, 1fr); justify-items: center; gap: 4px; }
+  .wealth-hover-panel li:nth-child(n) { padding-bottom: 0; }
+}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { RefObject } from "react";
 
+import { focusWorkspaceSearch } from "@/components/command/focus-workspace-search";
 import { DashboardGuideLauncher } from "@/features/guide/components/dashboard-guide-launcher";
 import { WealthGuideLauncher } from "@/features/guide/components/wealth-guide-launcher";
 import { TaxPlannerGuideLauncher } from "@/features/guide/components/tax-planner-guide-launcher";
@@ -17,6 +18,7 @@ export const MOBILE_NAV_DRAWER_ID = "mobile-nav-drawer";
 
 type MobileAppHeaderProps = {
   guideLocale?: AppLocale;
+  inert?: boolean;
   isMenuOpen: boolean;
   menuButtonRef?: RefObject<HTMLButtonElement | null>;
   onMenuToggle: () => void;
@@ -25,6 +27,7 @@ type MobileAppHeaderProps = {
 
 export function MobileAppHeader({
   guideLocale = DEFAULT_LOCALE,
+  inert,
   isMenuOpen,
   menuButtonRef,
   onMenuToggle,
@@ -35,18 +38,11 @@ export function MobileAppHeader({
   const bn = dashboard && guideLocale === "bn";
 
   function handleSearchShortcut() {
-    const searchInput = document.querySelector<HTMLInputElement>(".explorer-command-search input");
-    if (searchInput) {
-      searchInput.focus({ preventScroll: true });
-      searchInput.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
-      return;
-    }
-
-    router.push("/stocks");
+    if (!focusWorkspaceSearch()) router.push("/stocks");
   }
 
   return (
-    <header className="mobile-app-header">
+    <header className="mobile-app-header" inert={inert}>
       <button
         ref={menuButtonRef}
         aria-controls={MOBILE_NAV_DRAWER_ID}

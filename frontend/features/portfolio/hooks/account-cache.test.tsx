@@ -19,9 +19,9 @@ import { invalidateMarketTanStackQueries } from "@/lib/market/market-cache-coord
 import { setBackendAccessToken, setStoredRefreshToken, clearStoredAuthTokens, getBackendAuthSessionVersion, rotateBackendAccessToken } from "@/lib/api/backend-api-client";
 import type { BackendPortfolioWorkspaceDto } from "@/lib/api/backend-api-types";
 
-const state = vi.hoisted(() => ({ user: "user-a", freshness: {} as Record<string, unknown>, get: vi.fn(), list: vi.fn(), summary: vi.fn(), preference: vi.fn(), savePreference: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn(), toggle: vi.fn() }));
+const state = vi.hoisted(() => ({ user: "user-a", freshnessPending: false, freshness: undefined as Record<string, unknown> | undefined, get: vi.fn(), list: vi.fn(), summary: vi.fn(), preference: vi.fn(), savePreference: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn(), toggle: vi.fn() }));
 vi.mock("@/features/auth/context/auth-context", () => ({ useAuth: () => ({ user: { id: state.user }, isAuthenticated: true }) }));
-vi.mock("@/hooks/market/use-market-data-freshness", () => ({ useMarketDataFreshness: () => ({ data: state.freshness }) }));
+vi.mock("@/hooks/market/use-market-data-freshness", () => ({ useMarketDataFreshness: () => ({ data: state.freshness, isPending: state.freshnessPending }) }));
 vi.mock("@/lib/api/portfolio-api", () => ({ getPortfolioWorkspace: () => state.get(), getPortfolioEmailPreference: () => state.preference(), savePortfolioEmailPreference: (payload: unknown) => state.savePreference(payload) }));
 vi.mock("@/lib/api/watchlist-api", () => ({ listWatchlistItems: () => state.list(), getWatchlistSummary: () => state.summary(), addWatchlistItem: (...args: unknown[]) => state.add(...args), updateWatchlistItem: (...args: unknown[]) => state.update(...args), removeWatchlistItem: (...args: unknown[]) => state.remove(...args), toggleWatchlistItem: (...args: unknown[]) => state.toggle(...args) }));
 
@@ -34,8 +34,37 @@ function harness() {
   const key = (user = state.user) => ["portfolio", "workspace", user, "DSE", freshnessGenerationToken(state.freshness)] as const;
   return { client, wrapper, key };
 }
-beforeEach(() => { onlineManager.setOnline(true); setBackendAccessToken("token-A"); setStoredRefreshToken("refresh-A"); state.user = "user-a"; state.freshness = entryFreshness() as unknown as Record<string, unknown>; state.get.mockResolvedValue(accountWorkspace()); state.list.mockResolvedValue([accountWatchItem()]); state.summary.mockResolvedValue({ total_watchlisted: 1, total_holdings: 1 }); state.preference.mockResolvedValue({ enabled: false, locale: "en" }); });
+beforeEach(() => { onlineManager.setOnline(true); setBackendAccessToken("token-A"); setStoredRefreshToken("refresh-A"); state.user = "user-a"; state.freshnessPending = false; state.freshness = entryFreshness() as unknown as Record<string, unknown>; state.get.mockResolvedValue(accountWorkspace()); state.list.mockResolvedValue([accountWatchItem()]); state.summary.mockResolvedValue({ total_watchlisted: 1, total_holdings: 1 }); state.preference.mockResolvedValue({ enabled: false, locale: "en" }); });
 afterEach(() => { cleanup(); clearStoredAuthTokens(); onlineManager.setOnline(true); vi.resetAllMocks(); });
+
+it.each(["published", "unavailable"])("starts one workspace request after %s freshness settles", async (outcome) => {
+  const { wrapper } = harness();
+  const published = state.freshness;
+  state.freshness = undefined;
+  state.freshnessPending = true;
+  const hook = renderHook(() => usePortfolioWorkspace(), { wrapper });
+  expect(hook.result.current.fetchStatus).toBe("idle");
+  expect(state.get).not.toHaveBeenCalled();
+  state.freshness = outcome === "published" ? published : undefined;
+  state.freshnessPending = false;
+  hook.rerender();
+  await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+  expect(state.get).toHaveBeenCalledTimes(1);
+});
+
+it("loads one workspace for a new publication and still refetches on refresh", async () => {
+  const { client, wrapper } = harness();
+  const hook = renderHook(() => usePortfolioWorkspace(), { wrapper });
+  await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+  const next = accountWorkspace(accountRow({ symbol: "NEXT" }));
+  state.get.mockResolvedValue(next);
+  state.freshness = { ...state.freshness, market_sync_id: "new-quote", quote_generation_id: "new-quote", decision_generation_id: "new-decision" };
+  hook.rerender();
+  await waitFor(() => expect(hook.result.current.data).toEqual(next));
+  expect(state.get).toHaveBeenCalledTimes(2);
+  await act(async () => { await invalidateMarketTanStackQueries(client); });
+  expect(state.get).toHaveBeenCalledTimes(3);
+});
 
 it("does not show account A as placeholder during account B's pending read", async () => {
   const { client, wrapper, key } = harness(); client.setQueryData(key(), accountWorkspace());
@@ -180,7 +209,7 @@ it("addholding preserves its submitted form through same-account rotation before
   const hook = renderHook(() => useAddHoldingModal({ watchlistItems: [], publishedMarketDate: "2026-11-10", dataState: "FINALIZED" }), { wrapper }); selectNewHolding(hook); act(() => hook.result.current.submit());
   await waitFor(() => expect(state.add).toHaveBeenCalled()); act(() => hook.result.current.setQuantity("99"));
   rotateBackendAccessToken("token-A2", getBackendAuthSessionVersion()); setStoredRefreshToken("refresh-A2"); await act(async () => { finish(accountWatchItem()); });
-  await waitFor(() => expect(state.update).toHaveBeenCalledWith("new-stock", { is_holding: true, quantity: 10, buy_price: 100, note: null }));
+  await waitFor(() => expect(state.update).toHaveBeenCalledWith("new-stock", { is_holding: true, quantity: 10, buy_price: "100", note: null }));
 });
 it.each(["pending", "failed"] as const)("known membership preserves holder REDUCE beside public SELL with a %s summary", async (summary) => {
   const { wrapper } = harness(); if (summary === "pending") state.summary.mockReturnValue(new Promise(() => {})); else state.summary.mockRejectedValue(new Error("summary unavailable"));

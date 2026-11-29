@@ -8,15 +8,7 @@ import {
   resolveMarketNarrativeKey,
 } from "@/features/market-dashboard/view-models/market-dashboard-view-model";
 import { mapUniverseRowsToSignalFeed } from "@/features/market-dashboard/view-models/dashboard-sections-mapper";
-import {
-  getDashboardGuideDialogs,
-  getGuideControls,
-  getGuideNudgeCopy,
-  getMobileIntroDialogs,
-  getSidebarGuideDialogs,
-} from "@/features/guide/dialogs/dashboard-dialogs";
-import { getDashboardMobileGuideSteps } from "@/features/guide/config/mobile-intro-guide";
-import { getDashboardSidebarGuideSteps } from "@/features/guide/config/dashboard-sidebar-guide";
+import { getDashboardTourCopy } from "@/features/guide/dialogs/dashboard-dialogs";
 import { DEFAULT_LOCALE, LOCALE_COOKIE_NAME, parseAppLocale } from "@/lib/locale/app-locale";
 
 describe("app locale", () => {
@@ -123,20 +115,13 @@ describe("market narrative keys", () => {
 });
 
 describe("dashboard guide dialogs", () => {
-  it("serves english mascot and sidebar copy in en mode", () => {
-    expect(getDashboardGuideDialogs("en").welcome.eyebrow).toContain("Welcome");
-    expect(getSidebarGuideDialogs("en").dashboard.eyebrow).toContain("Dashboard");
-    expect(getGuideControls("en").next).toBe("Next");
-    expect(getDashboardSidebarGuideSteps("en")[0]?.dialog.eyebrow).toContain("Welcome");
-    expect(getDashboardMobileGuideSteps("en")[0]?.dialog.eyebrow).toContain("Welcome");
-    expect(getGuideNudgeCopy("en").title).toMatch(/tour/i);
-  });
-
-  it("keeps shared Bangla guide controls consistent", () => {
-    expect(getDashboardGuideDialogs("bn").welcome.eyebrow).toBe("👋 স্বাগতম");
-    expect(getGuideControls("bn").next).toBe("পরেরটা");
-    expect(getMobileIntroDialogs("bn").welcome.eyebrow).toBe("👋 স্বাগতম");
-    expect(getGuideNudgeCopy("bn").accept).toBe("হ্যাঁ, শুরু করি");
+  it.each([
+    ["en", ["1 / 2", "2 / 2"], ["Market Pulse", "Scanner", "Portfolio"]],
+    ["bn", ["১ / ২", "২ / ২"], ["মার্কেট পালস", "স্ক্যানার", "পোর্টফোলিও"]],
+  ] as const)("localizes the two screens and menu journey in %s", (locale, progress, labels) => {
+    const copy = getDashboardTourCopy(locale);
+    expect(copy.progress).toEqual(progress);
+    expect(copy.destinations.map(([label]) => label)).toEqual(labels);
   });
 });
 

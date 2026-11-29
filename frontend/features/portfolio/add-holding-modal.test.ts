@@ -190,11 +190,11 @@ describe("watchlist to holding conversion and existing holding update", () => {
 
 describe("add holding localization", () => {
   it("renders Bangla and English add-holding copy", () => {
-    expect(portfolioLanguage.en.addHolding).toBe("Add in Portfolio");
-    expect(portfolioLanguage.bn.addHolding).toBe("পোর্টফোলিওতে যোগ করুন");
-    expect(portfolioLanguage.en.addToPortfolio).toBe("Add to portfolio");
-    expect(portfolioLanguage.bn.addToPortfolio).toBe("পোর্টফোলিওতে যোগ করুন");
-    expect(portfolioLanguage.en.alreadyOnWatchlist).toContain("watchlist");
-    expect(portfolioLanguage.bn.alreadyOnWatchlist).toContain("ওয়াচলিস্টে");
+    expect(portfolioLanguage.en.addHolding).toBe("Add shares");
+    expect(portfolioLanguage.bn.addHolding).toBe("কেনা শেয়ার যোগ করুন");
+    expect(portfolioLanguage.en.addToPortfolio).toBe("Save shares");
+    expect(portfolioLanguage.bn.addToPortfolio).toBe("শেয়ার সেভ করুন");
+    expect(portfolioLanguage.en.alreadyOnWatchlist).toContain("Watching");
+    expect(portfolioLanguage.bn.alreadyOnWatchlist).toContain("নজরে রাখা");
   });
 });

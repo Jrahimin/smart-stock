@@ -28,6 +28,7 @@ from app.core.enums import (
 )
 from app.core.security_config import UserContext
 from app.modules.market_data.market_data_service import MarketDataService, get_market_data_service
+from app.modules.market_data.news_timeline import NoticePageRead, NoticeTag, TimelineRange, timeline_start
 from app.modules.market_universe.market_universe_schemas import ScoredUniverseRow
 from app.modules.market_universe.market_universe_service import (
     MarketUniverseService,
@@ -48,6 +49,9 @@ from app.modules.portfolios.portfolios_schemas import (
     PortfolioEventRead,
     PortfolioExposureRead,
     PortfolioHoldingRead,
+    PortfolioLiquidityRead,
+    PortfolioUpcomingEventRead,
+    PortfolioUpcomingEventsRead,
     PortfolioHolderActionGroupRead,
     PortfolioPositionReferenceRead,
     PortfolioPulseRead,
@@ -168,6 +172,59 @@ class PortfoliosService:
     async def get_workspace(self, *, exchange: ExchangeCode) -> PortfolioWorkspaceRead:
         return await self.get_workspace_for_user(user_id=self._user_id(), exchange=exchange)
 
+    async def get_liquidity(self, *, exchange: ExchangeCode) -> PortfolioLiquidityRead:
+        window_size = 20
+        session_dates = await self.market_data_service.list_recent_finalized_session_dates(
+            exchange=exchange, end_date=datetime.now(DHAKA_TZ).date(), limit=window_size,
+        )
+        rows = await self.repository.get_liquidity_rows(
+            user_id=self._user_id(), exchange=exchange, session_dates=session_dates,
+        )
+        return PortfolioLiquidityRead(
+            window_size=window_size,
+            available_sessions=len(session_dates),
+            session_date=max(session_dates, default=None),
+            rows=rows,
+        )
+
+    async def get_upcoming_events(self, *, exchange: ExchangeCode) -> PortfolioUpcomingEventsRead:
+        items = await self.repository.list_items(user_id=self._user_id(), exchange=exchange)
+        symbols = {item.stock.id: item.stock.symbol for item in items if item.entry.is_holding}
+        if not symbols:
+            return PortfolioUpcomingEventsRead(status="NO_HOLDINGS")
+
+        today = datetime.now(DHAKA_TZ).date()
+        records, bulletin_date = await self.repository.list_scheduled_events(
+            exchange=exchange,
+            stock_ids=list(symbols),
+            start_date=today,
+            end_date=today + timedelta(days=13),
+        )
+        # This exchange feed updates on trading days. Allow for weekends and
+        # short holidays before reporting an empty archive as unavailable.
+        current = bulletin_date is not None and (today - bulletin_date).days <= 4
+        events = [
+            PortfolioUpcomingEventRead(
+                stock_id=event.stock_id, symbol=symbols[event.stock_id], kind=event.kind,
+                date=event.day, source_url=event.source_url, title=event.title, announcement=event.announcement,
+                notice_id=event.notice_id, notice_basis=event.notice_basis, notice_date=event.announced_on,
+            )
+            for event in sorted(records, key=lambda event: (event.day, symbols[event.stock_id], event.kind))
+        ]
+        return PortfolioUpcomingEventsRead(
+            status="AVAILABLE" if current else "UNAVAILABLE", events=events, latest_recorded_date=bulletin_date,
+        )
+
+    async def get_news_timeline(
+        self, *, exchange: ExchangeCode, selected_range: TimelineRange, tags: frozenset[NoticeTag],
+        query: str | None, cursor: str | None, limit: int, ticker: str | None = None,
+    ) -> NoticePageRead:
+        now = datetime.now(DHAKA_TZ)
+        return await self.repository.get_news_timeline(
+            user_id=self._user_id(), exchange=exchange, query=query, tags=tags, cursor=cursor, limit=limit,
+            known_at=now, start=timeline_start(now.date(), selected_range, tags), ticker=ticker,
+        )
+
     async def get_workspace_for_user(
         self,
         *,
@@ -198,7 +255,7 @@ class PortfoliosService:
         exchange: ExchangeCode,
     ) -> tuple[list[ScoredUniverseRow], PortfolioWorkspaceMetaRead]:
         try:
-            universe = await self.universe_service.get_universe_rows(exchange=exchange)
+            universe = await self.universe_service.get_universe_rows(exchange=exchange, for_portfolio=True)
             return (
                 universe.rows,
                 PortfolioWorkspaceMetaRead(

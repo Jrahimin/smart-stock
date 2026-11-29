@@ -216,7 +216,13 @@ export function portfolioRowAction(item: BackendPortfolioHoldingDto) {
 
 /** Dated holder evidence is independent of account setup and what-next tasks. */
 export function portfolioHolderReason(item: BackendPortfolioHoldingDto, locale: AppLocale) {
-  return item.is_holding && portfolioRowAction(item) ? holderReasonLabel(item.primary_reason_code, "", locale) : null;
+  if (!item.is_holding || !portfolioRowAction(item)) return null;
+  if (item.primary_reason_code === "entry_plan_not_valid") {
+    return locale === "bn"
+      ? "এই সেশনের তথ্যে নতুন করে কেনার শর্ত পূরণ হয়নি।"
+      : "This session’s data did not meet the conditions for a new purchase.";
+  }
+  return holderReasonLabel(item.primary_reason_code, "", locale);
 }
 
 export function portfolioRowComparison(item: BackendPortfolioHoldingDto) {

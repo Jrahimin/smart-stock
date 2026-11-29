@@ -1,13 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useReducer, useState } from "react";
+import { useLayoutEffect, useMemo, useReducer } from "react";
 
 import {
   clipRectToViewport,
   type GuideRect,
 } from "@/features/guide/lib/guide-positioning";
-
-export const DASHBOARD_GUIDE_DIALOG_HEIGHT = 320;
 
 export type GuideTargetSnapshot = {
   activeElement: HTMLElement | null;
@@ -18,8 +16,6 @@ export type GuideTargetSnapshot = {
 
 type GuideTargetOptions = {
   preferSidebar?: boolean;
-  requireReady?: boolean;
-  alignDashboard?: "desktop" | "mobile";
 };
 
 function isElementVisible(element: HTMLElement) {
@@ -28,23 +24,8 @@ function isElementVisible(element: HTMLElement) {
   return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
 }
 
-function isGuideReadyTarget(element: HTMLElement) {
-  return element.getAttribute("data-guide-ready") === "true";
-}
-
 export function getVisibleTarget(selector: string, options?: GuideTargetOptions): HTMLElement | null {
-  const matches = Array.from(document.querySelectorAll<HTMLElement>(selector));
-  const visible = matches.filter((element) => {
-    if (!isElementVisible(element)) {
-      return false;
-    }
-
-    if (options?.requireReady && !isGuideReadyTarget(element)) {
-      return false;
-    }
-
-    return true;
-  });
+  const visible = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(isElementVisible);
 
   if (options?.preferSidebar) {
     const sidebarTarget = visible.find((element) => element.closest(".terminal-sidebar-desktop"));
@@ -189,7 +170,6 @@ export function useGuideTargetLayout(
 ) {
   const [revision, bumpRevision] = useReducer((count: number) => count + 1, 0);
   const preferSidebar = options?.preferSidebar ?? false;
-  const alignDashboard = options?.alignDashboard;
 
   const snapshot = useMemo(() => {
     if (!enabled || !selector) {
@@ -228,36 +208,6 @@ export function useGuideTargetLayout(
       if (extent) targetObserver.observe(extent);
     };
 
-    // Measure the new anchor after scrolling, before the first frame of the step.
-    // Sidebar and drawer geometry is observed independently below.
-    if (alignDashboard) {
-      const target = getVisibleTarget(selector, { preferSidebar });
-      if (target && !preferSidebar) {
-        if (alignDashboard === "mobile") {
-          target.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
-        } else if (target.dataset.guideExtent) {
-          // Keep the whole example visible. Prefer the space above it; on a
-          // short viewport scroll it near the top and place the guide below.
-          const rect = getGuideAnchorRect(target);
-          const room = DASHBOARD_GUIDE_DIALOG_HEIGHT + 46;
-          const maxTop = window.innerHeight - rect.height - 30;
-          const top = maxTop >= room ? Math.min(maxTop, Math.max(room, window.innerHeight * 0.64)) : 76;
-          window.scrollBy({ top: rect.top - top, behavior: "instant" });
-        } else {
-          scrollGuideTargetIntoView(target, { navigation: false, tall: false, reduceMotion: true });
-          // A centered anchor can leave too little vertical room on either
-          // side of a wide target. Make room below it before placing the pair.
-          const rect = target.getBoundingClientRect();
-          // Allow for the viewport inset, cluster gap, and fractional layout pixels.
-          const room = DASHBOARD_GUIDE_DIALOG_HEIGHT + 46;
-          if (rect.top < room && window.innerHeight - rect.bottom < room) {
-            const scrollBy = rect.bottom - (window.innerHeight - room);
-            if (rect.top - scrollBy >= 64) window.scrollBy({ top: scrollBy, behavior: "instant" });
-          }
-        }
-      }
-      remeasure();
-    }
     attachTargetObserver();
 
     const scheduleUpdate = () => {
@@ -273,11 +223,6 @@ export function useGuideTargetLayout(
       sidebarObserver = new ResizeObserver(scheduleUpdate);
       sidebarObserver.observe(sidebar);
     }
-    const main = alignDashboard ? document.querySelector(".terminal-main") : null;
-    if (main) {
-      sidebarObserver ??= new ResizeObserver(scheduleUpdate);
-      sidebarObserver.observe(main);
-    }
 
     return () => {
       window.cancelAnimationFrame(frameId);
@@ -286,7 +231,7 @@ export function useGuideTargetLayout(
       window.removeEventListener("resize", scheduleUpdate);
       window.removeEventListener("scroll", scheduleUpdate, true);
     };
-  }, [alignDashboard, enabled, preferSidebar, selector]);
+  }, [enabled, preferSidebar, selector]);
 
   useLayoutEffect(() => {
     const activeElement = snapshot?.activeElement;
@@ -301,27 +246,4 @@ export function useGuideTargetLayout(
   }, [snapshot?.activeElement]);
 
   return snapshot;
-}
-
-export function useGuideTargetAvailable(selector: string, options?: GuideTargetOptions) {
-  const [available, setAvailable] = useState(false);
-  const preferSidebar = options?.preferSidebar ?? false;
-  const requireReady = options?.requireReady ?? false;
-
-  useLayoutEffect(() => {
-    const update = () =>
-      setAvailable(getVisibleTarget(selector, { preferSidebar, requireReady }) !== null);
-    update();
-
-    const observer = new MutationObserver(update);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-guide-ready"] });
-    window.addEventListener("resize", update);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, [preferSidebar, requireReady, selector]);
-
-  return available;
 }

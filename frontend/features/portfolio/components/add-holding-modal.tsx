@@ -1,6 +1,8 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 import { StockHoldingAutocomplete } from "@/features/portfolio/components/stock-holding-autocomplete";
 import type { AddHoldingModalController } from "@/features/portfolio/hooks/use-add-holding-modal";
@@ -10,8 +12,8 @@ import {
   formatPortfolioMoney,
   formatSignedPercent,
 } from "@/features/portfolio/view-models/portfolio-view-model";
-import { WorkspaceModal } from "@/components/ui/workspace-modal";
 import type { AppLocale } from "@/lib/locale/app-locale";
+import "./add-holding-modal.css";
 
 type AddHoldingModalProps = {
   locale: AppLocale;
@@ -25,6 +27,8 @@ function primaryLabel(locale: AppLocale, mode: AddHoldingModalController["mode"]
 
 export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
   const t = portfolioLanguage[locale];
+  const id = useId();
+  const sheet = useRef<HTMLDialogElement>(null);
   const {
     isOpen,
     mode,
@@ -45,7 +49,30 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
     submit,
     isSaving,
     saveError,
+    saveDetailsLater,
   } = controller;
+  useLayoutEffect(() => {
+    const dialog = sheet.current;
+    if (!isOpen || !dialog) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const viewport = window.visualViewport;
+    function fit() {
+      if (!viewport || !dialog) return;
+      dialog.style.setProperty("--holding-sheet-height", `${viewport.height}px`);
+      dialog.style.setProperty("--holding-sheet-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+    }
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    fit();
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      if (dialog.open && typeof dialog.close === "function") dialog.close();
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
 
   const showPreview =
     selectedStock != null
@@ -60,19 +87,24 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
     return null;
   })();
 
-  return (
-    <WorkspaceModal
-      isOpen={isOpen}
-      onClose={close}
-      title={mode === "edit" ? t.updateHoldingTitle : t.addHoldingTitle}
-    >
+  if (!isOpen) return null;
+  return createPortal(
+    <dialog ref={sheet} className="portfolio-holding-sheet" lang={locale} aria-labelledby={id}
+      onCancel={event => { event.preventDefault(); if (!isSaving) close(); }}
+      onClick={event => { if (event.target === event.currentTarget && !isSaving) close(); }}>
+      <header>
+        <h2 id={id}>{mode === "edit" ? t.updateHoldingTitle : t.addHoldingTitle}</h2>
+        <button type="button" disabled={isSaving} onClick={close} aria-label={t.closeHolding}>×</button>
+      </header>
       <form
         className="add-holding-modal"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
+        <div className="portfolio-holding-sheet-body">
         <StockHoldingAutocomplete controller={controller} locale={locale} />
 
         {existingState.isWatched && !existingState.isHolding && selectedStock ? (
@@ -80,10 +112,12 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
         ) : null}
 
         <div className="add-holding-grid">
-          <label className="add-holding-field">
-            <span className="add-holding-label">{t.quantity}</span>
+          <div className="add-holding-field">
+            <label htmlFor={`${id}-quantity`} className="add-holding-label">{t.quantity}</label>
             <input
+              id={`${id}-quantity`}
               aria-invalid={showValidation && Boolean(validation.quantity)}
+              aria-describedby={showValidation && validation.quantity ? `${id}-quantity-error` : undefined}
               className={showValidation && validation.quantity ? "has-error" : ""}
               inputMode="numeric"
               min="1"
@@ -93,14 +127,16 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
               value={quantity}
             />
             {showValidation && validation.quantity ? (
-              <small className="add-holding-field-error">{t.quantityRequired}</small>
+              <small id={`${id}-quantity-error`} className="add-holding-field-error" role="alert">{t.quantityRequired}</small>
             ) : null}
-          </label>
+          </div>
 
-          <label className="add-holding-field">
-            <span className="add-holding-label">{t.averagePrice}</span>
+          <div className="add-holding-field">
+            <label htmlFor={`${id}-average`} className="add-holding-label">{t.averagePrice}</label>
             <input
+              id={`${id}-average`}
               aria-invalid={showValidation && Boolean(validation.averageBuyPrice)}
+              aria-describedby={showValidation && validation.averageBuyPrice ? `${id}-average-error` : undefined}
               className={showValidation && validation.averageBuyPrice ? "has-error" : ""}
               inputMode="decimal"
               min="0.0001"
@@ -110,9 +146,9 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
               value={averageBuyPrice}
             />
             {showValidation && validation.averageBuyPrice ? (
-              <small className="add-holding-field-error">{t.averageBuyPriceRequired}</small>
+              <small id={`${id}-average-error`} className="add-holding-field-error" role="alert">{t.averageBuyPriceRequired}</small>
             ) : null}
-          </label>
+          </div>
         </div>
 
         <div className="add-holding-note-block">
@@ -162,8 +198,11 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
         {saveError ? (
           <p className="add-holding-field-error" role="alert">{t.error}</p>
         ) : null}
+        </div>
 
-        <div className="add-holding-actions">
+        <footer className="portfolio-holding-sheet-actions">
+          {mode === "complete" && <button className="add-holding-secondary holding-details-later" type="button"
+            disabled={isSaving} onClick={saveDetailsLater}>{t.holdingDetailsLater}</button>}
           <button className="add-holding-secondary" disabled={isSaving} onClick={close} type="button">
             {t.cancel}
           </button>
@@ -177,8 +216,8 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
               primaryLabel(locale, mode)
             )}
           </button>
-        </div>
+        </footer>
       </form>
-    </WorkspaceModal>
+    </dialog>, document.body
   );
 }

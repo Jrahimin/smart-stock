@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { DASHBOARD_SIDEBAR_GUIDE_VERSION } from "@/features/guide/config/dashboard-sidebar-guide";
-import { DASHBOARD_MOBILE_GUIDE_VERSION } from "@/features/guide/config/mobile-intro-guide";
 import {
   WEALTH_OVERVIEW_DESKTOP_GUIDE_VERSION,
   WEALTH_OVERVIEW_MOBILE_GUIDE_VERSION,
@@ -36,10 +34,6 @@ import {
   type GuideServerState,
 } from "@/features/guide/lib/guide-preference-storage";
 import {
-  getDashboardMobileGuidePreference,
-  getDashboardSidebarGuidePreference,
-  saveDashboardMobileGuidePreference,
-  saveDashboardSidebarGuidePreference,
   getWealthDesktopGuidePreference,
   getWealthMobileGuidePreference,
   saveWealthDesktopGuidePreference,
@@ -51,8 +45,7 @@ import {
 } from "@/features/guide/services/guide-preference-api";
 import type { GuideCompletion } from "@/features/guide/types/guide-types";
 import { useAuth } from "@/features/auth/context/auth-context";
-import { isDashboardGuideRoute, isTaxPlannerGuideRoute, isWealthOverviewGuideRoute } from "@/features/guide/lib/guide-route";
-import { useGuideTargetAvailable } from "@/features/guide/hooks/use-guide-target-layout";
+import { isTaxPlannerGuideRoute, isWealthOverviewGuideRoute } from "@/features/guide/lib/guide-route";
 
 export type GuideRunTrigger = "auto" | "manual" | "nudge";
 
@@ -70,15 +63,12 @@ type GuideGate = {
 
 type GuideControllerConfig = {
   scope: GuidePreferenceScope;
-  requirePulseTarget: boolean;
   isGuideRoute: (pathname: string) => boolean;
   openEvent: string;
   getServerPreference: () => Promise<{ state: GuideServerState | null }>;
   saveServerPreference: (state: GuideServerState) => Promise<unknown>;
 };
 
-const DESKTOP_GUIDE_SCOPE: GuidePreferenceScope = { surface: "desktop", version: DASHBOARD_SIDEBAR_GUIDE_VERSION };
-const MOBILE_GUIDE_SCOPE: GuidePreferenceScope = { surface: "mobile", version: DASHBOARD_MOBILE_GUIDE_VERSION };
 const WEALTH_DESKTOP_GUIDE_SCOPE: GuidePreferenceScope = {
   journey: "wealth",
   surface: "desktop",
@@ -134,13 +124,10 @@ function useIsMobileViewport() {
   return isMobile;
 }
 
-function useDashboardGuideController(config: GuideControllerConfig) {
-  const { scope, requirePulseTarget, getServerPreference, saveServerPreference, isGuideRoute, openEvent } = config;
+function useWorkspaceGuideController(config: GuideControllerConfig) {
+  const { scope, getServerPreference, saveServerPreference, isGuideRoute, openEvent } = config;
   const pathname = usePathname();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const pulseTargetReady = useGuideTargetAvailable('[data-guide="market-pulse"]', { requireReady: true });
-  const readinessTargetReady = requirePulseTarget ? pulseTargetReady : true;
-
   const autoStartTimerRef = useRef<number | null>(null);
   const autoStartPersistedRunIdRef = useRef<number | null>(null);
   const guideRunRef = useRef<GuideRun | null>(null);
@@ -265,7 +252,7 @@ function useDashboardGuideController(config: GuideControllerConfig) {
       !isDashboard ||
       !gate.ready ||
       !gate.autoStartEligible ||
-      !readinessTargetReady ||
+
       guideRun ||
       nudgeOpen
     ) {
@@ -303,7 +290,7 @@ function useDashboardGuideController(config: GuideControllerConfig) {
     isDashboard,
     nudgeOpen,
     pathname,
-    readinessTargetReady,
+
     scope,
     startGuideRun,
   ]);
@@ -328,7 +315,7 @@ function useDashboardGuideController(config: GuideControllerConfig) {
       !isDashboard ||
       !gate.ready ||
       !gate.nudgeEligible ||
-      !readinessTargetReady ||
+
       guideRun ||
       nudgeOpen ||
       nudgeScheduledRef.current
@@ -372,7 +359,7 @@ function useDashboardGuideController(config: GuideControllerConfig) {
       window.removeEventListener("keydown", markNudgeInteraction, true);
       nudgeScheduledRef.current = false;
     };
-  }, [gate.nudgeEligible, gate.ready, guideRun, isDashboard, nudgeOpen, readinessTargetReady, scope, syncGate]);
+  }, [gate.nudgeEligible, gate.ready, guideRun, isDashboard, nudgeOpen, scope, syncGate]);
 
   useEffect(() => {
     const openManualGuide = () => {
@@ -459,7 +446,7 @@ function useDashboardGuideController(config: GuideControllerConfig) {
     isGuideActive,
     launcherProminent: gate.launcherProminent,
     nudgeOpen,
-    pulseTargetReady: readinessTargetReady,
+
     setSkipConfirmationOpen,
     setStepIndex,
     setSuppressContextualPrompts,
@@ -471,110 +458,24 @@ function useDashboardGuideController(config: GuideControllerConfig) {
   };
 }
 
-export function useDashboardDesktopGuideController() {
-  return useDashboardGuideController({
-    scope: DESKTOP_GUIDE_SCOPE,
-    requirePulseTarget: false,
-    isGuideRoute: isDashboardGuideRoute,
-    openEvent: "dashboard-sidebar-guide:open",
-    getServerPreference: getDashboardSidebarGuidePreference,
-    saveServerPreference: saveDashboardSidebarGuidePreference,
-  });
+export type ProductGuideJourney = "wealth" | "tax-planner";
+
+const desktopGuide = {
+  wealth: { scope: WEALTH_DESKTOP_GUIDE_SCOPE, isGuideRoute: isWealthOverviewGuideRoute, openEvent: "wealth-overview-guide:open", getServerPreference: getWealthDesktopGuidePreference, saveServerPreference: saveWealthDesktopGuidePreference },
+  "tax-planner": { scope: TAX_PLANNER_DESKTOP_GUIDE_SCOPE, isGuideRoute: isTaxPlannerGuideRoute, openEvent: "tax-planner-guide:open", getServerPreference: getTaxPlannerDesktopGuidePreference, saveServerPreference: saveTaxPlannerDesktopGuidePreference },
+} satisfies Record<ProductGuideJourney, GuideControllerConfig>;
+
+const mobileGuide = {
+  wealth: { ...desktopGuide.wealth, scope: WEALTH_MOBILE_GUIDE_SCOPE, getServerPreference: getWealthMobileGuidePreference, saveServerPreference: saveWealthMobileGuidePreference },
+  "tax-planner": { ...desktopGuide["tax-planner"], scope: TAX_PLANNER_MOBILE_GUIDE_SCOPE, getServerPreference: getTaxPlannerMobileGuidePreference, saveServerPreference: saveTaxPlannerMobileGuidePreference },
+} satisfies Record<ProductGuideJourney, GuideControllerConfig>;
+
+export function useDesktopGuideController(journey: ProductGuideJourney) {
+  return useWorkspaceGuideController(desktopGuide[journey]);
 }
 
-export function useDashboardMobileGuideController() {
-  return useDashboardGuideController({
-    scope: MOBILE_GUIDE_SCOPE,
-    requirePulseTarget: false,
-    isGuideRoute: isDashboardGuideRoute,
-    openEvent: "dashboard-sidebar-guide:open",
-    getServerPreference: getDashboardMobileGuidePreference,
-    saveServerPreference: saveDashboardMobileGuidePreference,
-  });
-}
-
-export function useWealthDesktopGuideController() {
-  return useDesktopGuideController("wealth");
-}
-
-export function useWealthMobileGuideController() {
-  return useMobileGuideController("wealth");
-}
-
-export function useTaxPlannerDesktopGuideController() {
-  return useDesktopGuideController("tax-planner");
-}
-
-export function useTaxPlannerMobileGuideController() {
-  return useMobileGuideController("tax-planner");
-}
-
-export type ProductGuideJourney = "dashboard" | "wealth" | "tax-planner";
-
-export function useDesktopGuideController(journey: ProductGuideJourney = "dashboard") {
-  return useDashboardGuideController(
-    journey === "wealth"
-      ? { scope: WEALTH_DESKTOP_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isWealthOverviewGuideRoute, openEvent: "wealth-overview-guide:open", getServerPreference: getWealthDesktopGuidePreference, saveServerPreference: saveWealthDesktopGuidePreference }
-      : journey === "tax-planner"
-        ? { scope: TAX_PLANNER_DESKTOP_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isTaxPlannerGuideRoute, openEvent: "tax-planner-guide:open", getServerPreference: getTaxPlannerDesktopGuidePreference, saveServerPreference: saveTaxPlannerDesktopGuidePreference }
-        : { scope: DESKTOP_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isDashboardGuideRoute, openEvent: "dashboard-sidebar-guide:open", getServerPreference: getDashboardSidebarGuidePreference, saveServerPreference: saveDashboardSidebarGuidePreference },
-  );
-}
-
-export function useMobileGuideController(journey: ProductGuideJourney = "dashboard") {
-  return useDashboardGuideController(
-    journey === "wealth"
-      ? { scope: WEALTH_MOBILE_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isWealthOverviewGuideRoute, openEvent: "wealth-overview-guide:open", getServerPreference: getWealthMobileGuidePreference, saveServerPreference: saveWealthMobileGuidePreference }
-      : journey === "tax-planner"
-        ? { scope: TAX_PLANNER_MOBILE_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isTaxPlannerGuideRoute, openEvent: "tax-planner-guide:open", getServerPreference: getTaxPlannerMobileGuidePreference, saveServerPreference: saveTaxPlannerMobileGuidePreference }
-        : { scope: MOBILE_GUIDE_SCOPE, requirePulseTarget: false, isGuideRoute: isDashboardGuideRoute, openEvent: "dashboard-sidebar-guide:open", getServerPreference: getDashboardMobileGuidePreference, saveServerPreference: saveDashboardMobileGuidePreference },
-  );
-}
-
-export function useDashboardSidebarGuideController() {
-  return useDashboardDesktopGuideController();
-}
-
-export function useDashboardGuideLauncherProminent() {
-  const pathname = usePathname();
-  const isMobile = useIsMobileViewport();
-  const scope = isMobile ? MOBILE_GUIDE_SCOPE : DESKTOP_GUIDE_SCOPE;
-  const [prominent, setProminent] = useState(false);
-  const storageKey = getGuidePreferenceStorageKey(scope);
-
-  useEffect(() => {
-    if (!isDashboardGuideRoute(pathname)) {
-      setProminent(false);
-      return;
-    }
-
-    setProminent(isGuideLauncherProminent(scope));
-  }, [pathname, scope]);
-
-  useEffect(() => {
-    const refresh = () => {
-      if (!isDashboardGuideRoute(pathname)) {
-        return;
-      }
-
-      setProminent(isGuideLauncherProminent(scope));
-    };
-
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === storageKey) {
-        refresh();
-      }
-    };
-
-    window.addEventListener("dashboard-sidebar-guide:preference-changed", refresh);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("dashboard-sidebar-guide:preference-changed", refresh);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [pathname, scope, storageKey]);
-
-  return prominent;
+export function useMobileGuideController(journey: ProductGuideJourney) {
+  return useWorkspaceGuideController(mobileGuide[journey]);
 }
 
 export function useWealthGuideLauncherProminent() {

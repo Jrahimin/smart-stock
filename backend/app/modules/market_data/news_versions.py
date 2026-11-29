@@ -137,12 +137,12 @@ def _sql_unknown_publication(payload):
         func.upper(func.coalesce(func.trim(payload["publication_date_basis"].astext), "")).in_(["","UNKNOWN","UNAVAILABLE"]))
 
 
-def news_version_pool(*, exchange, start_date, end_date, known_at):
+def news_version_pool(*, exchange, start_date, end_date, known_at, stock_ids=None):
     """A normalized/deduplicated version CTE, before material/chrono limits."""
     metadata = MarketEvent.metadata_json
     main = func.jsonb_build_object("publication_date", metadata["publication_date"],
         "published_at", metadata["published_at"], "ingested_at", metadata["ingested_at"],
-        "effective_date", metadata["effective_date"], "material", metadata["material"],
+        "effective_date", metadata["effective_date"], "scheduled_date", metadata["scheduled_date"], "material", metadata["material"],
         "title", MarketEvent.title, "summary", MarketEvent.summary,
         "event_type", cast(MarketEvent.event_type, String), "source_url", MarketEvent.source_url)
     archives = case((func.jsonb_typeof(metadata["source_versions"]) == "array", metadata["source_versions"]),
@@ -165,12 +165,17 @@ def news_version_pool(*, exchange, start_date, end_date, known_at):
         Stock.symbol.label("symbol"), title.label("title"), payload["summary"].astext.label("summary"),
         func.coalesce(payload["event_type"].astext, "NEWS").label("event_type"),
         payload["source_url"].astext.label("source_url"), day.label("publication_date"), clock.label("published_at"),
-        receipt.label("ingested_at"), _sql_day(payload["effective_date"].astext).label("effective_date"),
+        receipt.label("ingested_at"), func.coalesce(receipt, MarketEvent.updated_at).label("revision_at"),
+        _sql_day(payload["effective_date"].astext).label("effective_date"),
+        _sql_day(payload["scheduled_date"].astext).label("scheduled_date"),
         (payload["material"].astext == "true").label("material"), key.label("version_key"),
         func.row_number().over(partition_by=key, order_by=(receipt.desc().nullslast(),
             versions.c.ordinality.asc(), MarketEvent.updated_at.desc(), MarketEvent.id)).label("revision_rank")
     ).select_from(MarketEvent).outerjoin(Stock, Stock.id == MarketEvent.stock_id).join(versions, true()).where(
-        MarketEvent.exchange == exchange, eligible).cte("normalized_news_versions")
+        MarketEvent.exchange == exchange, eligible)
+    if stock_ids is not None:
+        raw = raw.where(MarketEvent.stock_id.in_(stock_ids))
+    raw = raw.cte("normalized_news_versions")
     return select(raw).where(raw.c.revision_rank == 1).cte("eligible_news_versions")
 
 
@@ -186,7 +191,7 @@ async def read_session_news(session, *, exchange, start_date, end_date, known_at
     ordinary = list((await session.execute(rest.order_by(*ordering).limit(max(0, limit-len(priority))))).mappings())
     result = []
     for row in priority + ordinary:
-        values = {name: row[name] for name in NewsVersion.__dataclass_fields__ if name in row}
+        values = {name: row[name] for name in NewsVersion.__dataclass_fields__ if name in row and name != "revision_at"}
         values.update(published_at=aware_time(row["published_at"]), ingested_at=aware_time(row["ingested_at"]), material=row["material"] is True)
         value = NewsVersion(**values)
         result.append((value, value.symbol))
@@ -199,8 +204,7 @@ async def latest_verified_news_day(session, *, exchange, known_at):
     return await session.scalar(select(func.max(pool.c.publication_date)))
 
 
-async def read_latest_recorded_news(session, *, exchange, known_at, limit):
-    """Legacy news only, never a substitute publication claim or material pin."""
+def recorded_news_eligible(*, exchange, known_at):
     metadata=MarketEvent.metadata_json
     archive_type=func.jsonb_typeof(metadata["source_versions"])
     archives=case((archive_type=="array",metadata["source_versions"]),else_=cast(literal("[]"),JSONB))
@@ -212,7 +216,12 @@ async def read_latest_recorded_news(session, *, exchange, known_at, limit):
         or_(archive_type.is_(None),archive_type.in_(["null","array"])),~has_archive_evidence)
     genuine=or_(and_(MarketEvent.source=="AMARSTOCK_NEWS_API",metadata["source_api"].astext=="info/News"),
         and_(MarketEvent.source=="AMARSTOCK_API",metadata["news_index"].astext.op("~")(r"^[1-9][0-9]*$")))
-    eligible=and_(MarketEvent.exchange==exchange,MarketEvent.event_date<=known_at.astimezone(ZoneInfo("Asia/Dhaka")).date(),genuine,no_structured_evidence)
+    return and_(MarketEvent.exchange==exchange,MarketEvent.event_date<=known_at.astimezone(ZoneInfo("Asia/Dhaka")).date(),genuine,no_structured_evidence)
+
+
+async def read_latest_recorded_news(session, *, exchange, known_at, limit):
+    """Legacy news only, never a substitute publication claim or material pin."""
+    eligible = recorded_news_eligible(exchange=exchange, known_at=known_at)
     latest=select(func.max(MarketEvent.event_date)).where(eligible).scalar_subquery()
     key=(MarketEvent.source,MarketEvent.stock_id,MarketEvent.event_date,_sql_title(MarketEvent.title))
     rows=(await session.execute(select(MarketEvent,Stock.symbol).outerjoin(Stock,Stock.id==MarketEvent.stock_id)

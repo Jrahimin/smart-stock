@@ -13,5 +13,5 @@ export function openTaxPlannerGuide() {
 export function TaxPlannerGuideLauncher({ className = "market-dashboard-guide-button", locale = DEFAULT_LOCALE }: { className?: string; locale?: AppLocale }) {
   const prominent = useTaxPlannerGuideLauncherProminent();
   const copy = getTaxPlannerGuideLauncherCopy(locale);
-  return <button aria-label={copy.ariaLabel} className={`${className}${prominent ? " market-dashboard-guide-button--prominent" : ""}`} onClick={openTaxPlannerGuide} title={copy.title} type="button"><span aria-hidden="true" className="market-dashboard-guide-button-avatar"><img alt="" className="market-dashboard-guide-button-mascot" src={guideCharacterAssetByPose.welcome} /></span></button>;
+  return <button data-tax-guide-launcher aria-label={copy.ariaLabel} className={`${className}${prominent ? " market-dashboard-guide-button--prominent" : ""}`} onClick={openTaxPlannerGuide} title={copy.title} type="button"><span aria-hidden="true" className="market-dashboard-guide-button-avatar"><img alt="" className="market-dashboard-guide-button-mascot" src={guideCharacterAssetByPose.welcome} /></span></button>;
 }
