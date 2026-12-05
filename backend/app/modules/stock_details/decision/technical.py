@@ -11,7 +11,6 @@ from statistics import median
 from app.core.constants.trading_constants import (
     ATR_PERIOD,
     DEFAULT_LONG_MOVING_AVERAGE_PERIOD,
-    DEFAULT_RSI_PERIOD,
     DEFAULT_SHORT_MOVING_AVERAGE_PERIOD,
     ELIGIBILITY_ROBUST_BASELINE_WINDOW,
     GAP_RISK_THRESHOLD_PERCENT,
@@ -28,6 +27,7 @@ from app.core.constants.trading_constants import (
     VOLUME_THIN_RATIO,
 )
 from app.core.enums import DataQualityFlag, TrendDirection, TurnoverProvenance, VolumeBehavior
+from app.core.technical_math import average, calculate_rsi, calculate_sma
 from app.models import DailyPrice
 
 # Swing-point detection lives here so support/resistance and the pattern engine
@@ -58,18 +58,6 @@ def _exact_change_ratio(latest: DailyPrice, previous_close) -> Fraction | None:
         return None
 
 
-def average(values: list[float]) -> float | None:
-    if not values:
-        return None
-    return sum(values) / len(values)
-
-
-def calculate_sma(values: list[float], period: int) -> float | None:
-    if len(values) < period:
-        return None
-    return average(values[-period:])
-
-
 def calculate_ema(values: list[float], period: int) -> float | None:
     if len(values) < period:
         return None
@@ -81,32 +69,6 @@ def calculate_ema(values: list[float], period: int) -> float | None:
     for value in values[period:]:
         ema = (value - ema) * multiplier + ema
     return ema
-
-
-def calculate_rsi(values: list[float], period: int = DEFAULT_RSI_PERIOD) -> float | None:
-    """Wilder-smoothed RSI.
-
-    Returns 50.0 (neutral) for a perfectly flat series so dormant / floor-price
-    names are not misread as maximally overbought.
-    """
-    if len(values) <= period:
-        return None
-    changes = [values[index + 1] - values[index] for index in range(len(values) - 1)]
-    gains = [max(change, 0.0) for change in changes]
-    losses = [abs(min(change, 0.0)) for change in changes]
-
-    avg_gain = sum(gains[:period]) / period
-    avg_loss = sum(losses[:period]) / period
-    for index in range(period, len(changes)):
-        avg_gain = (avg_gain * (period - 1) + gains[index]) / period
-        avg_loss = (avg_loss * (period - 1) + losses[index]) / period
-
-    if avg_gain == 0 and avg_loss == 0:
-        return 50.0
-    if avg_loss == 0:
-        return 100.0
-    relative_strength = avg_gain / avg_loss
-    return 100 - 100 / (1 + relative_strength)
 
 
 def calculate_atr(

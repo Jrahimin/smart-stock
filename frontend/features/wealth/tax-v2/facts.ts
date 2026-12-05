@@ -66,9 +66,7 @@ export function incomeEntry(kind: Income["kind"], id: string, amount = ""): Inco
 export function investmentEntry(category: string, id: string, amount = "", contributed_on = ""): Investment {
   return { category, id, amount, contributed_on, qualification: "unknown" };
 }
-export function normalizeMoneyInput(value: string) {
-  return value.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6)).replace(/[,\s]/g, "");
-}
+export { normalizeMoneyInput } from "../lib/normalize-money-input";
 export function validMoney(value: string) {
   return /^\d{1,15}(?:\.\d{1,2})?$/.test(value);
 }

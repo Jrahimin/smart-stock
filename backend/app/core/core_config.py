@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     mail_from: str = "noreply@smart-stock.local"
     run_scheduler: bool = False
+    global_markets_sync_enabled: bool = True
+    global_markets_assets: str = "gold,silver,usd-bdt"
+    global_markets_quote_minutes: int = Field(default=30, ge=15, le=240)
+    global_markets_gold_api_key: str | None = None
+    global_markets_bajus_public: bool = False
+    global_markets_crypto_public: bool = False
     daily_market_sync_scheduler_enabled: bool = True
     market_snapshot_scheduler_enabled: bool = True
     stock_details_sync_scheduler_enabled: bool = False

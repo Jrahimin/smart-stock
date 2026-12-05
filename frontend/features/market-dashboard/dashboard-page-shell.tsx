@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { TerminalAppShell } from "@/components/layout/terminal-app-shell";
+import { GlobalMarketsPreview } from "@/features/global-markets/dashboard-preview";
 import { DashboardQueryHydration } from "@/features/market-dashboard/components/dashboard-query-hydration";
 import { MarketDashboardView } from "@/features/market-dashboard/market-dashboard-view";
 import { loadDashboardCore } from "@/lib/api/dashboard-server";
@@ -17,7 +18,9 @@ export async function DashboardPageShell() {
   return (
     <TerminalAppShell dashboardLocale={locale}>
       <DashboardQueryHydration state={dehydratedState}>
-        <MarketDashboardView initialCore={initialCore} locale={locale} />
+        <MarketDashboardView initialCore={initialCore} locale={locale}>
+          <GlobalMarketsPreview locale={locale} />
+        </MarketDashboardView>
       </DashboardQueryHydration>
     </TerminalAppShell>
   );

@@ -32853,3 +32853,5 @@ button {
   font-weight: 650;
 }
 .pulse-focus-card[data-setup-tone]:hover .pulse-focus-detail-link { background: color-mix(in srgb, var(--primary) 14%, var(--panel)); }
+
+.wealth-gold-entry { display:flex; align-items:center; gap:.75rem; width:fit-content; color:var(--wealth-accent-muted); font-weight:600; }

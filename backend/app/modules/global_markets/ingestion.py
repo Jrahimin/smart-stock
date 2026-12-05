@@ -1,0 +1,362 @@
+import asyncio
+import logging
+from datetime import UTC, date, datetime, timedelta
+from decimal import DecimalException
+from urllib.parse import unquote
+
+import httpx
+
+from app.core.core_config import get_settings
+from app.core.database_session import AsyncSessionLocal
+from app.modules.global_markets.catalog import BROAD_DOLLAR, CATALOG, LOCAL, Asset, public_assets
+from app.modules.global_markets.providers import (
+    BajusNotice,
+    ProviderError,
+    broad_dollar_history,
+    daily_bar,
+    fx_history,
+    metal_reference_history,
+    midnight,
+    published_notice,
+    spot,
+)
+from app.modules.global_markets.repository import MarketRepository
+
+logger = logging.getLogger(__name__)
+FAILURES = (ProviderError, ValueError, TypeError, KeyError, DecimalException, OverflowError)
+
+
+async def sync_quotes(
+    client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal
+) -> dict[str, str]:
+    settings = get_settings()
+    assets = [a for a in public_assets(settings) if a.category != "local"]
+    async with session_factory.begin() as session:
+        await MarketRepository(session).register(assets)
+    results = {}
+    for asset in assets:
+        now = datetime.now(UTC)
+        interval = (
+            timedelta(hours=12)
+            if asset.category == "fx"
+            else timedelta(minutes=settings.global_markets_quote_minutes)
+        )
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            if not await repo.claim(asset.slug, now, interval):
+                continue
+            fx_days = 8
+            if asset.category == "fx" and not await repo.has_prices(asset.slug):
+                fx_days = 400
+            channel = "frankfurter" if asset.category == "fx" else "gold-spot"
+            if not await repo.reserve(channel, now, 1):
+                await repo.finish(
+                    asset.slug, now, error="Provider cooldown", retry=now + timedelta(minutes=1)
+                )
+                continue
+        try:
+            if asset.category == "fx":
+                rows = await fx_history(client, now.date() - timedelta(days=fx_days), now.date())
+            else:
+                rows = await spot(client, asset, now)
+            if not rows:
+                raise ProviderError("No published observations")
+            async with session_factory.begin() as session:
+                repo = MarketRepository(session)
+                await repo.save(rows)
+                await repo.finish(asset.slug, now)
+            results[asset.slug] = f"stored {len(rows)}"
+        except FAILURES as exc:
+            reason = str(exc) if isinstance(exc, ProviderError) else "Invalid provider payload"
+            delay = exc.retry_seconds if isinstance(exc, ProviderError) else 1800
+            async with session_factory.begin() as session:
+                repo = MarketRepository(session)
+                until = now + timedelta(seconds=delay)
+                await repo.finish(asset.slug, now, error=reason, retry=until)
+                if reason == "HTTP 429":
+                    await repo.postpone(channel, until)
+            results[asset.slug] = reason
+            logger.warning("Global market sync %s: %s", asset.slug, reason)
+        # The provider asks clients to avoid multiple requests in the same second.
+        if asset.category != "fx":
+            await asyncio.sleep(1.05)
+    return results
+
+
+async def backfill(
+    client: httpx.AsyncClient,
+    asset: Asset,
+    start: date,
+    end: date,
+    *,
+    session_factory=AsyncSessionLocal,
+) -> str:
+    now = datetime.now(UTC)
+    if not start <= end < now.date() or (end - start).days > 400:
+        raise ValueError("Use a completed date range of up to 401 days")
+    if asset not in public_assets(get_settings()) or asset.category == "local":
+        raise ValueError("Asset is disabled or requires official notices")
+    if asset.category == "fx":
+        async with session_factory.begin() as session:
+            if not await MarketRepository(session).reserve("frankfurter", now, 1):
+                return "quota window reserved"
+        try:
+            rows = await fx_history(client, start, end)
+        except ProviderError as exc:
+            if str(exc) == "HTTP 429":
+                async with session_factory.begin() as session:
+                    await MarketRepository(session).postpone(
+                        "frankfurter", now + timedelta(seconds=exc.retry_seconds)
+                    )
+            raise
+    else:
+        key = get_settings().global_markets_gold_api_key
+        if not key:
+            raise ValueError("GLOBAL_MARKETS_GOLD_API_KEY is required for provider OHLC")
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            existing = await repo.ohlc_periods(asset.slug, midnight(start), midnight(end))
+            days = [end - timedelta(days=i) for i in range((end - start).days + 1)]
+            missing = [
+                d
+                for d in days
+                if midnight(d) not in existing and (asset.category == "crypto" or d.weekday() < 5)
+            ]
+            if not missing:
+                return "complete"
+            prefix = "bar:" + asset.slug + ":"
+            deferred = await repo.deferred_channels(prefix, now)
+            day = next((d for d in missing if prefix + d.isoformat() not in deferred), None)
+            if day is None:
+                return "unavailable dates deferred"
+            if not await repo.reserve("gold-history", now, 1):
+                return "quota window reserved"
+            if not (
+                await repo.reserve("gold-history-slot-1", now, 900)
+                or await repo.reserve("gold-history-slot-2", now, 900)
+            ):
+                return "quota window reserved"
+        try:
+            rows = [await daily_bar(client, asset, day, key)]
+        except FAILURES as exc:
+            async with session_factory.begin() as session:
+                repo = MarketRepository(session)
+                if isinstance(exc, ProviderError) and str(exc) in {
+                    "HTTP 429",
+                    "Provider HTTP 401",
+                    "Provider HTTP 403",
+                }:
+                    seconds = exc.retry_seconds if str(exc) == "HTTP 429" else 3600
+                    await repo.postpone("gold-history", now + timedelta(seconds=seconds))
+                else:
+                    delay = (
+                        timedelta(seconds=exc.retry_seconds)
+                        if isinstance(exc, ProviderError)
+                        else timedelta(hours=24)
+                    )
+                    if isinstance(exc, ProviderError) and str(exc) == "Provider HTTP 404":
+                        delay = timedelta(hours=24)
+                    await repo.postpone(prefix + day.isoformat(), now + delay)
+            raise
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        await repo.register([asset])
+        await repo.save(rows)
+    return f"stored {len(rows)}" + (
+        f" through {max(r.period_at for r in rows).date()}" if rows else ""
+    )
+
+
+async def backfill_metal_reference(
+    client: httpx.AsyncClient,
+    asset: Asset,
+    start: date,
+    end: date,
+    *,
+    session_factory=AsyncSessionLocal,
+) -> str:
+    if asset.slug not in {"gold", "silver"} or asset not in public_assets(get_settings()):
+        raise ValueError("Reference backfill supports enabled gold and silver only")
+    if not start <= end < datetime.now(UTC).date() or (end - start).days > 400:
+        raise ValueError("Use a completed date range of up to 401 days")
+    rows = await metal_reference_history(client, asset, start, end)
+    if not rows:
+        return "no reference observations"
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        await repo.register([asset])
+        await repo.save(rows)
+    latest = max(r.period_at for r in rows).date()
+    return f"processed {len(rows)} reference observations through {latest}"
+
+
+async def import_notice(notice: BajusNotice, *, session_factory=AsyncSessionLocal) -> int:
+    rows = notice.observations(datetime.now(UTC))
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        await repo.register([CATALOG[r.asset] for r in rows])
+        await repo.lock_assets([r.asset for r in rows])
+        existing = await repo.recent([r.asset for r in rows], datetime.now(UTC))
+        latest = {r.asset: r for r in sorted(existing, key=lambda r: r.source_at)}
+        changed = any(
+            r.asset not in latest
+            or r.source_at > latest[r.asset].source_at
+            or (
+                r.source_at == latest[r.asset].source_at
+                and (r.price, r.source_url, r.vat)
+                != (latest[r.asset].price, latest[r.asset].source_url, latest[r.asset].vat)
+            )
+            for r in rows
+        )
+        await repo.save(rows)
+        if changed:
+            for r in rows:
+                await repo.finish(
+                    r.asset,
+                    datetime.now(UTC),
+                    error="Awaiting board check",
+                    retry=datetime.now(UTC),
+                )
+    return len(rows)
+
+
+async def verify_bajus(client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal) -> str:
+    if not get_settings().global_markets_bajus_public:
+        return "disabled"
+    now = datetime.now(UTC)
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        await repo.register(list(LOCAL))
+        if not await repo.claim(LOCAL[0].slug, now, timedelta(hours=6)):
+            return "not due"
+        for a in LOCAL[1:]:
+            await repo.claim(a.slug, now, timedelta(hours=6))
+    reason = None
+    retry = now + timedelta(hours=6)
+    try:
+        url, rates = await published_notice(client)
+    except FAILURES as exc:
+        reason = str(exc) if isinstance(exc, ProviderError) else "BAJUS board could not be verified"
+        if isinstance(exc, ProviderError):
+            retry = max(retry, now + timedelta(seconds=exc.retry_seconds))
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        slugs = [a.slug for a in LOCAL]
+        await repo.lock_assets(slugs)
+        if reason is None:
+            records = await repo.recent(slugs, now)
+            latest = {r.asset: r for r in sorted(records, key=lambda r: r.source_at)}
+            if any(
+                a.slug not in latest
+                or unquote(latest[a.slug].source_url) != url
+                or latest[a.slug].price != rates[a.slug.removeprefix("bajus-")]
+                for a in LOCAL
+            ):
+                reason = "Published BAJUS notice needs review"
+            for state in await repo.assets(slugs):
+                observed = rates[state.slug.removeprefix("bajus-")]
+                if state.detected_notice_url != url or state.detected_rate != observed:
+                    state.detected_notice_at = now
+                state.detected_notice_url = url
+                state.detected_rate = observed
+                state.notice_pending = reason is not None
+        for a in LOCAL:
+            await repo.finish(a.slug, now, error=reason, retry=retry)
+    if reason:
+        logger.warning("BAJUS verification: %s", reason)
+    return reason or "verified"
+
+
+async def sync_broad_dollar(
+    client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal
+) -> None:
+    now = datetime.now(UTC)
+    slug = BROAD_DOLLAR.slug
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        await repo.register([BROAD_DOLLAR])
+        if not await repo.claim(slug, now, timedelta(days=1)):
+            return
+    try:
+        rows = await broad_dollar_history(client, now.date() - timedelta(days=420), now.date())
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            await repo.save(rows)
+            await repo.finish(slug, now)
+    except FAILURES as exc:
+        reason = str(exc) if isinstance(exc, ProviderError) else "Invalid broad dollar series"
+        delay = max(3600, exc.retry_seconds) if isinstance(exc, ProviderError) else 3600
+        async with session_factory.begin() as session:
+            await MarketRepository(session).finish(
+                slug, now, error=reason, retry=now + timedelta(seconds=delay)
+            )
+        logger.warning("Broad dollar history: %s", reason)
+
+
+async def scheduled_sync():
+    settings = get_settings()
+    async with httpx.AsyncClient(timeout=10) as client:
+        result = await sync_quotes(client)
+        await verify_bajus(client)
+        await sync_broad_dollar(client)
+        if result:
+            logger.info("Global market quotes: %s", result)
+        now = datetime.now(UTC)
+        yesterday = now.date() - timedelta(days=1)
+        for asset in public_assets(settings):
+            if asset.slug not in {"gold", "silver"}:
+                continue
+            channel = f"metal-reference:{asset.slug}"
+            async with AsyncSessionLocal.begin() as session:
+                due = await MarketRepository(session).reserve(channel, now, 12 * 3600)
+            if due:
+                try:
+                    status = await backfill_metal_reference(
+                        client, asset, yesterday - timedelta(days=7), yesterday
+                    )
+                    logger.info("Global market reference %s: %s", asset.slug, status)
+                except FAILURES as exc:
+                    if isinstance(exc, ProviderError) and str(exc) == "HTTP 429":
+                        async with AsyncSessionLocal.begin() as session:
+                            await MarketRepository(session).postpone(
+                                channel, now + timedelta(seconds=exc.retry_seconds)
+                            )
+                    logger.warning(
+                        "Global market reference %s: %s",
+                        asset.slug,
+                        exc if isinstance(exc, ProviderError) else "invalid provider data",
+                    )
+
+
+async def scheduled_history():
+    settings = get_settings()
+    if not settings.global_markets_gold_api_key:
+        return
+    yesterday = datetime.now(UTC).date() - timedelta(days=1)
+    assets = [a for a in public_assets(settings) if a.category in {"metal", "crypto"}]
+    async with httpx.AsyncClient(timeout=10) as client:
+        # Fill the newest day for each asset before looking for earlier gaps.
+        for days in (0, 6):
+            for asset in assets:
+                try:
+                    status = await backfill(
+                        client, asset, yesterday - timedelta(days=days), yesterday
+                    )
+                except FAILURES as exc:
+                    logger.warning(
+                        "Global market OHLC %s: %s",
+                        asset.slug,
+                        str(exc) if isinstance(exc, ProviderError) else "invalid provider data",
+                    )
+                    if isinstance(exc, ProviderError) and str(exc) in {
+                        "HTTP 429",
+                        "Provider HTTP 401",
+                        "Provider HTTP 403",
+                    }:
+                        return
+                    await asyncio.sleep(1.05)
+                    continue
+                if status == "quota window reserved":
+                    return
+                if status.startswith("stored "):
+                    await asyncio.sleep(1.05)

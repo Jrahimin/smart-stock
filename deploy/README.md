@@ -42,6 +42,8 @@ cd /opt/stockwealthbd
 
 ## 2. Configure environment
 
+The existing migration, API and scheduler services also run Global Markets. The default feeds are gold, silver and USD/BDT. BAJUS publication and crypto each have an explicit release flag. See the configuration, provider access and recovery commands in the [Global Markets runbook](../backend/docs/global_markets.md).
+
 ```bash
 cp .env.docker.example .env
 ```

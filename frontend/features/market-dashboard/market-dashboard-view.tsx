@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardSsrHydrationGuard } from "@/features/market-dashboard/components/dashboard-ssr-hydration-guard";
+import type { ReactNode } from "react";
 import { InstitutionalHeatmap } from "@/features/market-dashboard/components/institutional-heatmap";
 import { InsightSidebar } from "@/features/market-dashboard/components/insight-sidebar";
 import { MarketDashboardHeader } from "@/features/market-dashboard/components/market-pulse-header";
@@ -15,9 +16,10 @@ import { DEFAULT_LOCALE, type AppLocale } from "@/lib/locale/app-locale";
 import "./dashboard-terminal.css";
 import "./dashboard-premium.css";
 
-export function MarketDashboardView({ initialCore = null, locale = DEFAULT_LOCALE }: {
+export function MarketDashboardView({ initialCore = null, locale = DEFAULT_LOCALE, children }: {
   initialCore?: DashboardCorePayload | null;
   locale?: AppLocale;
+  children?: ReactNode;
 }) {
   const copy = getTerminalCopy(locale);
   const { model, freshness, freshnessLoading, isError, sectionLoading, timelineError, insightsError, signalsSectionError, signalsSectionWarmingUp, signalsPublication } = useMarketDashboard({
@@ -44,6 +46,7 @@ export function MarketDashboardView({ initialCore = null, locale = DEFAULT_LOCAL
         loading={coreLoading || sectionLoading.signals} warmingUp={signalsSectionWarmingUp} error={signalsSectionError} />
       <MarketTimeline copy={copy} sessionDate={model.overviewPublication?.session_trade_date} items={model.timeline} loading={coreLoading || sectionLoading.timeline} error={timelineError} />
       </div>
+      {children}
     </div>
   );
 }

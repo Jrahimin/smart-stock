@@ -175,6 +175,7 @@ Relationships: `User` → one `MoneySnapshot` → many assets/liabilities/histor
 - `/tools/invest` — Investment Planner with compound-growth and investment-evaluation modes; the legacy `/wealth/tools/compound-growth` route redirects here
 - `/wealth/compare/[comparisonSlug]` — comparison
 - `/wealth/snapshot` — add/edit assets, liabilities, monthly savings
+- `/wealth/global-markets` — Bangladesh gold valuation, official notices when enabled, international price history and comparisons. A visitor can open a calculated amount as an editable Gold Asset or Zakat draft. The value passes within the current tab and is saved only by the existing Wealth action. [Market operations](global_markets.md)
 
 ## Migration
 

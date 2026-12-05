@@ -12,13 +12,13 @@ import {
 
 export const metadata: Metadata = buildWealthSnapshotMetadata();
 
-export default async function WealthSnapshotPage() {
+export default async function WealthSnapshotPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const locale = parseAppLocale((await cookies()).get(LOCALE_COOKIE_NAME)?.value);
 
   return (
     <TerminalAppShell dashboardLocale={locale}>
       <JsonLdScript data={buildWealthSnapshotBreadcrumbJsonLd()} />
-      <MoneySnapshotDashboardView locale={locale} />
+      <MoneySnapshotDashboardView locale={locale} openGold={(await searchParams).asset === "gold"} />
     </TerminalAppShell>
   );
 }

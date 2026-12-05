@@ -19,6 +19,7 @@ type WealthLandingLanguage = {
   nav: {
     ariaLabel: string;
     overview: string;
+    globalMarkets: string;
     taxPlanner: string;
     snapshot: string;
     timeTravel: string;
@@ -127,6 +128,7 @@ const wealthLanguage = {
   en: {
     nav: {
       ariaLabel: "Wealth workspace",
+      globalMarkets: "Global Markets",
       overview: "Overview",
       taxPlanner: "Tax Planner",
       snapshot: "Snapshot",
@@ -354,6 +356,7 @@ const wealthLanguage = {
     bn: {
     nav: {
       ariaLabel: "Wealth Workspace",
+      globalMarkets: "Global Markets",
       overview: "Overview",
       taxPlanner: "Tax Planner",
       snapshot: "Money Snapshot",
