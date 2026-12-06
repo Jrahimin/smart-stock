@@ -54,8 +54,8 @@ def read_historical_gold_csv(path: Path) -> list[Observation]:
                 seen.add(day)
                 url = row["source_url"]
                 parsed = urlsplit(url)
-                expected_host = "www.alaminjewellers.com" if older else "bajus.info"
-                if parsed.scheme != "https" or parsed.hostname != expected_host:
+                expected_hosts = {"www.alaminjewellers.com", "bangladeshbusinessdir.com"} if older else {"bajus.info"}
+                if parsed.scheme != "https" or parsed.hostname not in expected_hosts:
                     raise ValueError("Unexpected source URL")
                 stamp = datetime.combine(day, datetime.min.time(), DHAKA)
                 for purity in PURITIES:
@@ -68,7 +68,7 @@ def read_historical_gold_csv(path: Path) -> list[Observation]:
                     observations.append(Observation(
                         asset=f"bajus-{purity}", kind="daily", period_at=stamp,
                         source_at=stamp, price=(amount if older else amount / BHORI_GRAMS).quantize(Decimal("0.00000001")),
-                        provider=expected_host, source_url=url, quality="reference", vat="unspecified",
+                        provider=parsed.hostname, source_url=url, quality="reference", vat="unspecified",
                     ))
             except (KeyError, ValueError, InvalidOperation) as exc:
                 raise ValueError(f"CSV row {line}: {exc}") from exc
