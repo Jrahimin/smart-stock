@@ -1,99 +1,8 @@
 import { useState } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
-import { dateLabel, money, numeral, percent, type Currency, type Point } from "./market-data";
-import { observationOnOrBefore } from "./discovery-math";
+import { dateLabel, money, numeral, percent, type Point } from "./market-data";
 import { useMarketHistory } from "./queries";
 import { MarketArt } from "./market-art";
-
-export function MeasureDates({
-  points,
-  locale,
-  currency,
-  wholeBdt,
-  onMeasure,
-}: {
-  points: Point[];
-  locale: AppLocale;
-  currency: Currency;
-  wholeBdt: boolean;
-  onMeasure: (range: [string, string] | null) => void;
-}) {
-  const [start, setStart] = useState(points[0].date);
-  const [end, setEnd] = useState(points.at(-1)!.date);
-  const first = observationOnOrBefore(points, start);
-  const last = observationOnOrBefore(points, end);
-  const min = points[0].date,
-    max = points.at(-1)!.date;
-  const valid = start >= min && end <= max && first && last && last.time > first.time;
-  const bn = locale === "bn";
-  return (
-    <div>
-      <div className="gm-input-row">
-        <label>
-          {bn ? "শুরু" : "From"}
-          <input
-            type="date"
-            min={min}
-            max={end || max}
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label>
-          {bn ? "শেষ" : "To"}
-          <input
-            type="date"
-            min={start || min}
-            max={max}
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </label>
-      </div>
-      <p>
-        {valid
-          ? dateLabel(locale, first.time) +
-            " → " +
-            dateLabel(locale, last.time) +
-            " · " +
-            money(
-              locale,
-              wholeBdt ? Math.round(last.value - first.value) : last.value - first.value,
-              currency,
-            ) +
-            " · " +
-            percent(locale, (last.value / first.value - 1) * 100)
-          : bn
-            ? "দুটি আলাদা দরের দিন বেছে নিন।"
-            : "Choose two different days with prices."}
-      </p>
-      <div className="gm-buttons">
-        <button
-          disabled={!valid}
-          onClick={() => {
-            if (valid) onMeasure([first.time, last.time]);
-          }}
-        >
-          {bn ? "চার্টে দেখুন" : "Zoom to dates"}
-        </button>
-        <button
-          onClick={() => {
-            setStart(min);
-            setEnd(max);
-            onMeasure(null);
-          }}
-        >
-          {bn ? "পুরো সময় দেখুন" : "Reset dates"}
-        </button>
-      </div>
-      <small>
-        {bn
-          ? "ছুটির দিনে তার আগের সর্বশেষ দর নেওয়া হয়।"
-          : "When a day has no price, we use the previous available price."}
-      </small>
-    </div>
-  );
-}
 
 export function MarketCalendar({
   points,
@@ -213,7 +122,7 @@ export function MarketCalendar({
         <>
           {years.length > 0 && (
             <label className="gm-calendar-year">
-              {bn ? "বছর" : "Year"}{" "}
+              Year{" "}
               <select value={year} onChange={(e) => setChosenYear(e.target.value)}>
                 {years.map((y) => (
                   <option key={y} value={y}>

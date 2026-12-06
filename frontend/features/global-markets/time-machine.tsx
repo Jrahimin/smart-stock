@@ -105,7 +105,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
       <div className="gm-machine-layout">
         <div className="gm-machine-controls">
           <label>
-            {bn ? "বিনিয়োগের পরিমাণ (৳)" : "Starting amount (৳)"}
+            Starting amount (৳)
             <input
               inputMode="decimal"
               value={amount.replace(/\B(?=(\d{2})*\d{3}(?:\.|$))/g, ",")}
@@ -128,7 +128,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
             ))}
           </div>
           <label>
-            {bn ? "শুরুর তারিখ" : "Start date"}
+            Start date
             <input
               type="date"
               min={dates[0]}

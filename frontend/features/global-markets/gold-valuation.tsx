@@ -257,12 +257,8 @@ export function GoldValuation({
             <div className={buying ? "gm-input-row gm-purchase-fields" : undefined}>
               <label>
                 {buying
-                  ? bn
-                    ? "মজুরি (৳)"
-                    : "Workmanship (৳)"
-                  : bn
-                    ? "দোকানের কাটতি (%)"
-                    : "Dealer deduction (%)"}
+                  ? "Workmanship (৳)"
+                  : "Dealer deduction (%)"}
                 <input
                   inputMode="decimal"
                   value={appliedAdjustment}
@@ -274,7 +270,7 @@ export function GoldValuation({
               </label>
               {buying && (
                 <label>
-                  {bn ? "আলাদাভাবে ধার্য কর (৳)" : "Separately quoted tax (৳)"}
+                  Separately quoted tax (৳)
                   <input
                     inputMode="decimal"
                     value={tax}

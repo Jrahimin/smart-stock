@@ -11,7 +11,6 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { MeasureDates } from "./market-calendar";
 import { useEffect, useRef, useState } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import {
@@ -40,9 +39,7 @@ function timestamp(iso: string) {
 export function PriceChart({
   history,
   compare,
-  zoomRange,
   wholeBdt,
-  onMeasure,
   locale,
   candles,
   overlay,
@@ -53,9 +50,7 @@ export function PriceChart({
 }: {
   history: History;
   compare?: History;
-  onMeasure?: (range: [string, string] | null) => void;
   wholeBdt: boolean;
-  zoomRange: [string, string] | null;
   locale: AppLocale;
   candles: boolean;
   overlay: "sma20" | "sma50" | "sma200" | null;
@@ -64,9 +59,6 @@ export function PriceChart({
   label: string;
   otherLabel: string;
 }) {
-  const [measuring, setMeasuring] = useState(false);
-  const [start, setStart] = useState<Point | null>(null);
-  const [measured, setMeasured] = useState<[Point, Point] | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
   useEffect(() => {
@@ -304,36 +296,6 @@ export function PriceChart({
     };
   }, [history, compare, locale, candles, overlay, asOf, verifiedAt, theme, label, otherLabel, wholeBdt]);
 
-  function pickObservation(event: React.MouseEvent<HTMLDivElement>) {
-    const chart = chartRef.current;
-    if (!chart || !measuring || !onMeasure) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - rect.left,
-      y = event.clientY - rect.top;
-    const axis = chart.timeScale();
-    if (x < 0 || x >= axis.width() || y < 0 || y >= rect.height - axis.height()) return;
-    const time = axis.coordinateToTime(x);
-    const point = history.points.find(
-      (p) => timestamp(history.asset.startsWith("bajus-") ? p.time : p.date) === time,
-    );
-    if (!point) return;
-    if (!start) {
-      setStart(point);
-      return;
-    }
-    if (start.time === point.time) return;
-    const pair: [Point, Point] = start.time < point.time ? [start, point] : [point, start];
-    setMeasured(pair);
-    setStart(null);
-    onMeasure([pair[0].time, pair[1].time]);
-  }
-
-  useEffect(() => {
-    const scale = chartRef.current?.timeScale();
-    if (zoomRange)
-      scale?.setVisibleRange({ from: timestamp(zoomRange[0]), to: timestamp(zoomRange[1]) });
-    else scale?.fitContent();
-  }, [zoomRange]);
   return (
     <>
       <div
@@ -350,51 +312,9 @@ export function PriceChart({
         <div className="gm-crosshair" aria-live={keyboard ? "polite" : "off"}>
           {hover || " "}
         </div>
-        <div className="gm-canvas" ref={container} onClickCapture={pickObservation} />
+        <div className="gm-canvas" ref={container} />
       </div>
-      {onMeasure && (
-        <details
-          className="gm-disclosure"
-          onToggle={(e) => {
-            setMeasuring(e.currentTarget.open);
-            setStart(null);
-          }}
-        >
-          <summary>{locale === "bn" ? "দুই তারিখ তুলনা" : "Compare two dates"}</summary>
-          <small>
-            {locale === "bn"
-              ? "চার্টে দুই দিন বাছুন অথবা নিচে তারিখ দিন।"
-              : "Pick two points on the chart or enter the dates below."}
-          </small>
-          <MeasureDates
-            wholeBdt={wholeBdt}
-            points={history.points}
-            locale={locale}
-            currency={history.currency}
-            onMeasure={(range) => {
-              setMeasured(null);
-              setStart(null);
-              onMeasure(range);
-            }}
-          />
-          {measured && zoomRange && (
-            <>
-              <small>
-                {dateLabel(locale, measured[0].time)} → {dateLabel(locale, measured[1].time)} ·{" "}
-                {percent(locale, (measured[1].value / measured[0].value - 1) * 100)}
-              </small>
-              <button
-                onClick={() => {
-                  setMeasured(null);
-                  onMeasure(null);
-                }}
-              >
-                {locale === "bn" ? "রিসেট" : "Reset"}
-              </button>
-            </>
-          )}
-        </details>
-      )}
+
     </>
   );
 }

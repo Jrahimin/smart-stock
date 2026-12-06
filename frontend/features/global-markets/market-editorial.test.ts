@@ -105,3 +105,14 @@ it("anchors calendar-month returns to the last displayed close and excludes dist
   const result = displayHistory(source, "2026-11", 11.664);
   expect(result?.indicators.returns).toEqual({ 7: -20, 30: 20, 90: null, 365: null });
 });
+
+it("filters custom dates inclusively without carrying an unrelated earlier price", () => {
+  const source = history([
+    ["2020-12-31", 80], ["2021-01-06", 100], ["2021-12-15", 120], ["2022-01-01", 140],
+  ].map(([date, value]) => ({ date, time: date, value, open: null, high: null, low: null })) as Point[]);
+  const result = displayHistory(source, "", 1, ["2021-01-01", "2021-12-31"]);
+  expect(result?.points.map((p) => p.date)).toEqual(["2021-01-06", "2021-12-15"]);
+  expect(result?.start_date).toBe("2021-01-01");
+  expect(result?.carry_in).toBeNull();
+  expect(result?.indicators.as_of).toBe("2021-12-15");
+});

@@ -15,6 +15,7 @@ import { displayHistory } from "./chart-series";
 import { comparableQuote, completedMove } from "./market-editorial";
 import { RecentNotices } from "./recent-notices";
 import { MarketLens } from "./market-lens";
+import { YearPicker } from "./year-picker";
 import { useMarketHistory } from "./queries";
 import {
   TROY_OUNCE_GRAMS,
@@ -47,6 +48,16 @@ const frames: [Period, string, string][] = [
   ["all", "All", "সব"],
 ];
 
+function presetStart(value: string, today: string, earliest: string) {
+  if (value === "all" || value === "custom") return earliest;
+  if (value === "ytd") return today.slice(0, 4) + "-01-01";
+  const date = new Date(today + "T00:00:00Z");
+  const days: Record<string, number> = { "1w": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365 };
+  if (days[value]) date.setUTCDate(date.getUTCDate() - days[value] + 1);
+  else date.setUTCFullYear(date.getUTCFullYear() - Number(value.slice(0, -1)));
+  return date.toISOString().slice(0, 10);
+}
+
 export function HistoryPanel({
   data,
   locale,
@@ -65,7 +76,14 @@ export function HistoryPanel({
   const copy = globalMarketsLanguage[locale];
   const [selection, setSelection] = useState<string | null>(initialMarket ?? null);
   const [period, setPeriod] = useState<Period>("1m");
-  const [bdt, setBdt] = useState(false);
+  const [periodChoice, setPeriodChoice] = useState("1m");
+  const [range, setRange] = useState<[string, string] | null>(null);
+  const [rangeStart, setRangeStart] = useState<string | null>(null);
+  const [rangeEnd, setRangeEnd] = useState<string | null>(null);
+  const [rangeError, setRangeError] = useState(false);
+  const startInput = useRef<HTMLInputElement>(null);
+  const endInput = useRef<HTMLInputElement>(null);
+  const [bdt, setBdt] = useState(true);
   const [mode, setMode] = useState<"price" | "compare" | "dynamics">("price");
   const [candles, setCandles] = useState(false);
   const [overlay, setOverlay] = useState<"sma20" | "sma50" | "sma200" | null>(null);
@@ -83,11 +101,13 @@ export function HistoryPanel({
     q.category === "local"
       ? (locale === "bn" ? "বাংলাদেশের সোনার ইতিহাস · " : "Bangladesh gold history · ") + purityLabel(locale, purity)
       : assetLabel(locale, q.slug);
-  const currency: Currency = selected?.currency === "BDT" || bdt ? "BDT" : "USD";
+  const useBdt = bdt && data.assets.some((q) => q.slug === "usd-bdt");
+  const currency: Currency = selected?.currency === "BDT" || useBdt ? "BDT" : "USD";
   const isLocal = selected?.category === "local";
   const options = data.assets.filter((q) => q.slug !== selected?.slug);
   const otherAsset = options.find((q) => q.slug === other) ?? options[0];
   const year = useMarketHistory(selected?.slug ?? null, "all", currency);
+  const localHistory = useMarketHistory(local?.slug ?? null, "all", "BDT");
   const noticeRanges = useMemo(() => {
     const equivalent = new Map<Period, Period>();
     if (!isLocal || !year.data?.points.length) return equivalent;
@@ -105,8 +125,23 @@ export function HistoryPanel({
     }
     return equivalent;
   }, [isLocal, year.data, data.generated_at]);
-  const chartPeriod = noticeRanges.get(period) ?? period;
+  const chartPeriod = range ? "all" : noticeRanges.get(period) ?? period;
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsAlign, setOptionsAlign] = useState<"start" | "end">("end");
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!optionsRef.current?.contains(event.target as Node)) setOptionsOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOptionsOpen(false); optionsButton.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape); };
+  }, [optionsOpen]);
   const first = useMarketHistory(
     mode === "dynamics" ? null : (selected?.slug ?? null),
     chartPeriod,
@@ -115,27 +150,30 @@ export function HistoryPanel({
   const second = useMarketHistory(
     mode === "compare" ? (otherAsset?.slug ?? null) : null,
     period,
-    otherAsset?.currency === "BDT" || bdt ? "BDT" : "USD",
+    otherAsset?.currency === "BDT" || useBdt ? "BDT" : "USD",
   );
   const native = useMarketHistory(
-    mode === "price" && bdt && selected?.currency === "USD" ? selected.slug : null,
+    mode === "price" && useBdt && selected?.currency === "USD" ? selected.slug : null,
     period,
     "USD",
   );
   const matched =
-    native.data && first.data && mode === "price" && bdt && selected?.currency === "USD"
-      ? compareSeries(native.data.points, first.data.points)
+    native.data && first.data && mode === "price" && useBdt && selected?.currency === "USD"
+      ? compareSeries(
+          native.data.points.filter((p) => !range || (p.date >= range[0] && p.date <= range[1])),
+          first.data.points.filter((p) => !range || (p.date >= range[0] && p.date <= range[1])),
+        )
       : [];
   const [month, setMonth] = useState("");
-  const [weightUnit, setWeightUnit] = useState("troy_oz");
+  const [weightUnit, setWeightUnit] = useState("bhori");
   const [preferencesReady, setPreferencesReady] = useState(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem("wealth-global-markets-chart") ?? "{}");
       if (!initialMarket && typeof saved.asset === "string") setSelection(saved.asset);
-      if (frames.some(([key]) => key === saved.period)) setPeriod(saved.period);
-      if (["troy_oz", "bhori", "gram"].includes(saved.unit)) setWeightUnit(saved.unit);
-      if (saved.bdt === true) setBdt(true);
+      if (frames.some(([key]) => key === saved.period)) { setPeriod(saved.period); setPeriodChoice(saved.period); }
+      if (["bhori", "gram"].includes(saved.unit) || (saved.unit === "troy_oz" && saved.unitVersion === 2)) setWeightUnit(saved.unit);
+      if (saved.currencyVersion === 2 && typeof saved.bdt === "boolean") setBdt(saved.bdt);
     } catch {
       /* Storage can be unavailable in private browsing. */
     }
@@ -146,7 +184,7 @@ export function HistoryPanel({
     try {
       sessionStorage.setItem(
         "wealth-global-markets-chart",
-        JSON.stringify({ asset: selection, period, unit: weightUnit, bdt }),
+        JSON.stringify({ asset: selection, period, unit: weightUnit, unitVersion: 2, bdt, currencyVersion: 2 }),
       );
     } catch {
       /* Public chart preferences are optional. */
@@ -176,6 +214,31 @@ export function HistoryPanel({
     setExpanded(false);
   };
   const bn = locale === "bn";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.generated_at));
+  const earliest = year.data?.points[0]?.date ?? "";
+  const firstYears = [year.data?.points[0]?.date, localHistory.data?.points[0]?.date]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => Number(value.slice(0, 4)));
+  const currentYear = Number(today.slice(0, 4));
+  const firstYear = firstYears.length ? Math.min(...firstYears) : currentYear;
+  const years = Array.from({ length: Math.max(1, currentYear - firstYear + 1) }, (_, i) => String(currentYear - i));
+  const selectPreset = (value: string) => {
+    setMonth("");
+    setRangeError(false);
+    setPeriodChoice(value);
+    if (["3y", "5y", "7y", "10y"].includes(value)) {
+      const start = presetStart(value, today, earliest);
+      setPeriod("all");
+      setRange([start, today]);
+      setRangeStart(null);
+      setRangeEnd(null);
+    } else if (value !== "custom") {
+      setPeriod(value as Period);
+      setRange(null);
+      setRangeStart(null);
+      setRangeEnd(null);
+    }
+  };
   const silver = data.assets.find((q) => q.slug === "silver");
   const silverHistory = useMarketHistory(
     silver && !comparableQuote(silver, data.generated_at) ? "silver" : null,
@@ -183,12 +246,8 @@ export function HistoryPanel({
     "BDT",
   );
   const silverMove = completedMove(silverHistory.data?.points ?? [], data.generated_at);
-  const seriesKey = [selected?.slug, period, month, mode, currency].join("/");
-  const [measurement, setMeasurement] = useState<{
-    key: string;
-    range: [string, string] | null;
-  } | null>(null);
-  const source = month && mode === "price" ? year : first;
+  const seriesKey = [selected?.slug, period, month, mode, currency, range?.join("/")].join("/");
+  const source = (month || range) && mode === "price" ? year : first;
   const factor = isLocal
     ? Number(data.bhori_grams)
     : mode === "price" && selected?.unit === "troy_oz"
@@ -199,9 +258,15 @@ export function HistoryPanel({
           : 1
       : 1;
   const history = useMemo(
-    () => displayHistory(source.data, month, factor),
-    [source.data, month, factor],
+    () => displayHistory(source.data, month, factor, mode === "price" ? range : null),
+    [source.data, month, factor, range, mode],
   );
+  const firstPrice = history?.points[0];
+  const lastPrice = history?.points.at(-1);
+  const periodChange = firstPrice && lastPrice && history!.points.length > 1 && firstPrice.value > 0
+    ? (lastPrice.value / firstPrice.value - 1) * 100 : null;
+  const sameDates = firstPrice && lastPrice && matched.length > 1 &&
+    matched[0].time === firstPrice.date && matched.at(-1)!.time === lastPrice.date;
   const wholeBdt =
     currency === "BDT" && (isLocal || (selected?.unit === "troy_oz" && weightUnit === "bhori"));
   const signals = history?.indicators;
@@ -213,8 +278,9 @@ export function HistoryPanel({
       : history.points.length > 0 || history.carry_in);
   const busy = source.isPending || (comparing && second.isPending);
   const error = source.isError || (comparing && second.isError);
-  const canCandle = Boolean(history?.points.some((p) => p.open !== null));
-  const canOverlay = Boolean(history?.points.some((p) => p.sma20 !== null));
+  const canCandle = Boolean(history?.points.some((p) => p.open != null && p.high != null && p.low != null));
+  const canOverlay = Boolean(history?.points.some((p) => p.sma20 != null));
+  const effectiveOverlay = overlay && history?.points.some((p) => p[overlay] != null) ? overlay : null;
   if (!selected) return hero;
   const localChange = local?.change_per_gram == null ? null : Number(local.change_per_gram) * Number(data.bhori_grams);
   const noticeDate = local?.as_of && new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", {
@@ -241,6 +307,12 @@ export function HistoryPanel({
           aria-pressed={mode !== "dynamics" && q.slug === selected.slug}
           onClick={() => {
             setMonth("");
+            setRange(null);
+            setRangeStart(null);
+            setRangeEnd(null);
+            setRangeError(false);
+            setPeriod("1m");
+            setPeriodChoice("1m");
             if (mode === "dynamics" || q.category === "local") setMode("price");
             setSelection(q.category === "local" ? "local" : q.slug);
           }}
@@ -301,7 +373,7 @@ export function HistoryPanel({
           {copy.marketHistory}
         </h2>
         <div className="gm-buttons gm-chart-modes" role="group" aria-label={copy.chartView}>
-          <button aria-pressed={mode === "price"} onClick={() => setMode("price")}>
+          <button aria-pressed={mode === "price"} onClick={() => { if (mode !== "price") { setPeriodChoice(period); setRangeStart(null); setRangeEnd(null); } setMode("price"); }}>
             {copy.priceHistory}
           </button>
           {data.assets.length >= 2 && (
@@ -309,6 +381,7 @@ export function HistoryPanel({
               aria-pressed={comparing}
               onClick={() => {
                 setMonth("");
+                setRange(null);
                 setMode("compare");
               }}
             >
@@ -319,6 +392,7 @@ export function HistoryPanel({
             aria-pressed={mode === "dynamics"}
             onClick={() => {
               setMonth("");
+              setRange(null);
               setMode("dynamics");
             }}
           >
@@ -411,7 +485,7 @@ export function HistoryPanel({
               ) : null}
             </div>
             <div className="gm-chart-tools">
-              <div className="gm-buttons gm-frames" role="group" aria-label={copy.timeframe}>
+              {comparing ? <div className="gm-buttons gm-frames" role="group" aria-label={copy.timeframe}>
                 {frames.map(([key, en, bn]) => (
                   <button
                     key={key}
@@ -425,7 +499,35 @@ export function HistoryPanel({
                     {locale === "bn" ? bn : en}
                   </button>
                 ))}
-              </div>
+              </div> : <div className="gm-history-filters">
+                <label>
+                  <span>Period</span>
+                  <select aria-label="Period" value={periodChoice} onChange={(e) => selectPreset(e.target.value)}>
+                    {frames.filter(([key]) => key !== "all").map(([key, en]) => (
+                      <option key={key} value={key}>{en}</option>
+                    ))}
+                    {[3, 5, 7, 10].map((n) => <option key={n} value={`${n}y`}>{n} years</option>)}
+                    <option value="all">All time</option>
+                    <option value="custom">Custom range</option>
+                  </select>
+                </label>
+                <div className="gm-year-field">
+                  <span>Year</span>
+                  <YearPicker years={years} value={range && range[0].endsWith("-01-01") && range[1] === `${range[0].slice(0, 4)}-12-31` ? range[0].slice(0, 4) : ""} onChange={(y) => {
+                    const start = `${y}-01-01`, end = `${y}-12-31`;
+                    setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(null); setRangeEnd(null); setRangeError(false);
+                  }} />
+                </div>
+                <label><span>From</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
+                <label><span>To</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
+                <button type="button" onClick={() => {
+                  const start = startInput.current?.value || "", end = endInput.current?.value || "";
+                  setRangeStart(start); setRangeEnd(end);
+                  if (!start || !end || start > end || start > today || end < earliest) { setRangeError(true); return; }
+                  setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(start); setRangeEnd(end); setRangeError(false);
+                }}>Apply</button>
+                {rangeError && <small role="alert">{bn ? "উপলব্ধ সময়ের মধ্যে সঠিক তারিখ দিন।" : "Choose a valid range within the available history."}</small>}
+              </div>}
               <button
                 className="gm-launch"
                 ref={expandButton}
@@ -434,15 +536,19 @@ export function HistoryPanel({
                 {expanded ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}
                 <span>{expanded ? (bn ? "চার্ট বন্ধ করুন" : "Close chart") : bn ? "পূর্ণ পর্দা" : "Fullscreen"}</span>
               </button>
-              {!comparing && !isLocal && (busy || canCandle || canOverlay) && (
-                <>
-                  <button type="button" className="gm-options-toggle" aria-expanded={optionsOpen} aria-controls="gm-chart-settings" onClick={() => setOptionsOpen(!optionsOpen)}>
+              {!comparing && !isLocal && !busy && (canCandle || canOverlay) && (
+                <div className="gm-chart-options" ref={optionsRef} onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false);
+                }}>
+                  <button ref={optionsButton} type="button" className="gm-options-toggle" aria-expanded={optionsOpen} aria-controls="gm-chart-settings" title={bn ? "চার্টের সেটিংস" : "Chart options"} onClick={() => {
+                    setOptionsAlign((optionsRef.current?.getBoundingClientRect().left ?? 0) < 240 ? "start" : "end");
+                    setOptionsOpen(!optionsOpen);
+                  }}>
                     <Settings2 aria-hidden="true" size={16} />
                     <span>{bn ? "চার্টের সেটিংস" : "Chart options"}</span>
                   </button>
-                  <div id="gm-chart-settings" hidden={!optionsOpen}>
-                  {busy && <small role="status">{copy.loadingHistory}</small>}
-
+                  {optionsOpen && <div id="gm-chart-settings" className="gm-chart-options-menu" data-align={optionsAlign}>
+                  <strong>{bn ? "চার্টের সেটিংস" : "Chart options"}</strong>
                   <div className="gm-buttons">
                     {canCandle && (
                       <button aria-pressed={candles} onClick={() => setCandles(!candles)}>
@@ -460,15 +566,16 @@ export function HistoryPanel({
                                 ? numeral(locale, Number(key.slice(3)), 0) + "টি ধারাবাহিক দরের গড়"
                                 : "Average of " + key.slice(3) + " consecutive daily prices"
                             }
-                            aria-pressed={overlay === key}
-                            onClick={() => setOverlay(overlay === key ? null : key)}
+                            aria-pressed={effectiveOverlay === key}
+                            onClick={() => setOverlay(effectiveOverlay === key ? null : key)}
                           >
                             {"MA" + key.slice(3)}
                           </button>
                         ))}
                   </div>
-                  </div>
-                </>
+                  {canOverlay && <small>{bn ? "MA দেখায় সাম্প্রতিক দামের গড়।" : "MA shows the average of recent prices."}</small>}
+                  </div>}
+                </div>
               )}
             </div>
           </div>
@@ -478,12 +585,23 @@ export function HistoryPanel({
               <span>{label(otherAsset)}</span>
             </div>
           )}
-          {!month && matched.length > 1 && (
-            <p className="gm-note">
-              {copy.sharedCurrencyReturn} · USD {percent(locale, matched.at(-1)!.first)} · BDT{" "}
-              {percent(locale, matched.at(-1)!.second)} · {dateLabel(locale, matched[0].time)} –{" "}
-              {dateLabel(locale, matched.at(-1)!.time)}
-            </p>
+          {!comparing && !busy && !error && periodChange != null && firstPrice && lastPrice && (
+            <div className="gm-period-insight" data-direction={periodChange > 0 ? "up" : periodChange < 0 ? "down" : "flat"}>
+              <div className="gm-period-insight-main">
+                <span className="gm-period-insight-icon" aria-hidden="true">{periodChange > 0 ? "↗" : periodChange < 0 ? "↘" : "→"}</span>
+                <div>
+                  <strong>{label(selected)} {bn
+                    ? (periodChange > 0 ? "বেড়েছে" : periodChange < 0 ? "কমেছে" : "অপরিবর্তিত")
+                    : (periodChange > 0 ? "rose" : periodChange < 0 ? "fell" : "was unchanged")}{periodChange !== 0 && <> <b>{percent(locale, Math.abs(periodChange)).replace(/^\+/, "")}</b></>}</strong>
+                  <small>{dateLabel(locale, firstPrice.date)} – {dateLabel(locale, lastPrice.date)} · {currency}</small>
+                </div>
+              </div>
+              {sameDates && <div className="gm-period-currency">
+                <span>USD <b>{percent(locale, matched.at(-1)!.first)}</b></span>
+                <span>BDT <b>{percent(locale, matched.at(-1)!.second)}</b></span>
+                <small>{bn ? "ডলার রেট বদলালে টাকার রিটার্নও বদলায়।" : "Changes in USD/BDT affect the taka return."}</small>
+              </div>}
+            </div>
           )}
           <div className="gm-chart-body">
             <div className="gm-chart-main">
@@ -502,20 +620,14 @@ export function HistoryPanel({
               ) : hasHistory && history ? (
                 <PriceChart
                   key={[seriesKey, weightUnit, otherAsset?.slug].join("/")}
-                  onMeasure={
-                    !comparing && history.points.length > 1
-                      ? (range) => setMeasurement({ key: seriesKey, range })
-                      : undefined
-                  }
                   wholeBdt={Boolean(wholeBdt)}
-                  zoomRange={measurement?.key === seriesKey ? measurement.range : null}
                   history={history}
                   compare={comparing ? second.data : undefined}
                   locale={locale}
                   candles={candles && canCandle}
-                  overlay={canOverlay ? overlay : null}
-                  asOf={isLocal ? (month ? (history.points.at(-1)?.time ?? "") : data.generated_at) : ""}
-                  verifiedAt={month ? null : selected.verified_at}
+                  overlay={effectiveOverlay}
+                  asOf={isLocal ? ((month || range) ? (history.points.at(-1)?.time ?? "") : data.generated_at) : ""}
+                  verifiedAt={month || range ? null : selected.verified_at}
                   label={label(selected)}
                   otherLabel={otherAsset ? label(otherAsset) : ""}
                 />
@@ -529,11 +641,13 @@ export function HistoryPanel({
                         ? copy.loadingHistory
                         : comparing
                           ? copy.twoSharedDatesAreNeededToCompareTheseMarkets
-                          : copy.noCompletedObservationsInThisPeriod}
+                          : isLocal
+                            ? (bn ? "এই সময়ে কোনো দাম পাওয়া যায়নি।" : "No prices are available for these dates.")
+                            : copy.noCompletedObservationsInThisPeriod}
                   </strong>
-                  {!busy && !error && !comparing && !isLocal && selected.price && (
+                  {!busy && !error && !comparing && !isLocal && selected.price && selected.currency === currency && (
                     <span>
-                      {copy.latestQuote} · {money(locale, selected.price, selected.currency)} ·{" "}
+                      {copy.latestQuote} · {money(locale, Number(selected.price) * factor, selected.currency)} ·{" "}
                       {dateLabel(locale, selected.as_of)}
                     </span>
                   )}
@@ -548,6 +662,7 @@ export function HistoryPanel({
                     </button>
                   ) : !busy &&
                     !comparing &&
+                    !isLocal &&
                     selected.slug !== "usd-bdt" &&
                     data.assets.some((q) => q.slug === "usd-bdt" && q.price) ? (
                     <button onClick={() => setSelection("usd-bdt")}>{copy.viewUSDBDTHistory}</button>
@@ -580,6 +695,9 @@ export function HistoryPanel({
                     )}{" "}
                     {isLocal ? (bn ? "দর" : "prices") : bn ? "দিনের দর" : "trading days"}
                   </>
+                )}
+                {range && history && history.points.length > 0 && (
+                  <> · {bn ? "পাওয়া দর" : "Available prices"}: {dateLabel(locale, history.points[0].time)} – {dateLabel(locale, history.points.at(-1)?.time)}</>
                 )}
                 {isLocal && year.data?.points[0] && (
                   <>
@@ -638,6 +756,10 @@ export function HistoryPanel({
             onMonth={(m) => {
               setSelection(isLocal ? "local" : selected.slug);
               setMonth(m);
+              setRange(null);
+              setPeriodChoice("custom");
+              setRangeStart(null);
+              setRangeEnd(null);
               setMode("price");
               panel.current?.scrollIntoView({
                 block: "start",

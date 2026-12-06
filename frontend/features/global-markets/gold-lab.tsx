@@ -90,14 +90,12 @@ export function GoldLab({
           <div className="gm-scenario-inputs">
             {[
               {
-                label: bn
-                  ? "বিশ্ববাজারে সোনার দামের পরিবর্তন"
-                  : "International gold price change",
+                label: "International gold price change",
                 value: gold,
                 set: setGold,
                 max: 30,
               },
-              { label: bn ? "ডলার রেটের পরিবর্তন" : "USD/BDT change", value: fx, set: setFx, max: 15 },
+              { label: "USD/BDT change", value: fx, set: setFx, max: 15 },
             ].map(({ label, value, set, max }) => (
               <div className="gm-slider" key={max}>
                 <label>

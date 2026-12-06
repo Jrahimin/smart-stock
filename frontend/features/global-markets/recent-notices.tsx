@@ -1,7 +1,19 @@
 import { useEffect, useRef } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
-import { dateLabel, numeral, wholeTaka } from "./market-data";
+import { dateLabel, numeral, wholeTaka, type Point } from "./market-data";
 import { useMarketHistory } from "./queries";
+
+export function noticeChanges(points: Point[], carryIn: Point | null, bhoriGrams: number) {
+  const localDay = (point: Point) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(point.time));
+  return points.flatMap((point, index) => {
+    if (point.quality !== "notice_date" && point.quality !== "notice_time") return [];
+    const previous = [...points.slice(0, index), ...(carryIn ? [carryIn] : [])]
+      .filter((candidate) => Date.parse(candidate.time) < Date.parse(point.time) && (candidate.quality !== "reference" || localDay(candidate) !== localDay(point)))
+      .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
+    const change = previous ? Math.round((point.value - previous.value) * bhoriGrams) : null;
+    return [{ point, change }];
+  });
+}
 
 export function RecentNotices({ locale, bhoriGrams }: { locale: AppLocale; bhoriGrams: number }) {
   const { data } = useMarketHistory("bajus-22k", "all", "BDT");
@@ -18,13 +30,7 @@ export function RecentNotices({ locale, bhoriGrams }: { locale: AppLocale; bhori
     return () => media.removeEventListener("change", apply);
   }, [hasData]);
   if (!data || !hasData) return null;
-  const rows = data.points
-    .map((point, i) => {
-      const previous = data.points[i - 1] ?? data.carry_in;
-      return { point, change: previous ? (point.value - previous.value) * bhoriGrams : null };
-    })
-    .filter((row) => row.point.quality === "notice_date" || row.point.quality === "notice_time")
-    .filter((row) => row.change !== 0)
+  const rows = noticeChanges(data.points, data.carry_in, bhoriGrams)
     .slice(-10)
     .reverse();
   return (

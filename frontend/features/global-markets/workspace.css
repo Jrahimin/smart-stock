@@ -183,6 +183,33 @@ html[lang="bn"] .gm-workspace h1 {
   display: grid;
   gap: 15px;
 }
+.gm-period-insight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--wealth-accent) 23%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--wealth-accent) 7%, var(--panel));
+}
+.gm-period-insight-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gm-period-insight-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--wealth-accent-subtle);
+  color: var(--wealth-accent-muted);
+  font-size: 19px;
+  flex-shrink: 0;
+}
+.gm-period-insight-main strong { display: block; font-size: 14px; line-height: 1.4; }
+.gm-period-insight-main small, .gm-period-currency small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.gm-period-currency { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gm-period-currency span { padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); font-size: 12px; }
 .gm-section-head,
 .gm-chart-heading,
 .gm-chart-tools,
@@ -1765,7 +1792,6 @@ html[lang="bn"] .gm-workspace h1 {
 .gm-assets .pulse-sparkline { flex-shrink: 0; margin-inline-start: auto; }
 .gm-history > .gm-section-head { align-items: center; }
 .gm-chart-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block: 8px; }
-.gm-chart-tools > #gm-chart-settings { flex-basis: 100%; padding-block-start: 8px; border-top: 1px solid var(--border); }
 .gm-chart-tools button:disabled { opacity: .45; cursor: default; }
 .gm-analysis .gm-return-chips { margin-block: 0; }
 .gm-dynamics-figure .gm-series-card, .gm-dynamics-summary .gm-dynamics-readout span {
@@ -1828,7 +1854,16 @@ html[lang="bn"] .gm-workspace h1 {
 .gm-toolbar :is(.gm-launch, .gm-options-toggle) {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin: 0;
 }
-.gm-toolbar #gm-chart-settings { order: 5; }
+.gm-chart-options { position: relative; }
+.gm-chart-options-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 25;
+  width: 230px; max-width: min(230px, 85vw); padding: 12px;
+  color: var(--foreground); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--card-shadow);
+}
+.gm-chart-options-menu[data-align="start"] { right: auto; left: 0; }
+.gm-chart-options-menu strong { display: block; font-size: 13px; margin-bottom: 8px; }
+.gm-chart-options-menu small { display: block; color: var(--muted); line-height: 1.45; margin-top: 8px; }
 @media (max-width: 700px) {
   .gm-workspace .gm-zone { gap: 8px; padding: 4px; border-radius: 14px; }
   .gm-zone-overview .gm-board { padding: 8px; }
@@ -1855,3 +1890,57 @@ html[lang="bn"] .gm-workspace h1 {
 }
 
 .gm-calendar-year { width: 50%; }
+
+.gm-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  flex: 1 1 660px;
+}
+.gm-history-filters label { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 11px; }
+.gm-history-filters select, .gm-history-filters input { min-height: 36px; max-width: 100%; }
+.gm-history-filters input { width: 145px; }
+.gm-history-filters button { min-height: 36px; padding-inline: 14px; color: white; background: var(--wealth-accent); border-radius: 8px; }
+.gm-history-filters small { flex-basis: 100%; color: var(--negative); }
+.gm-year-field { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 11px; }
+.gm-year-picker { position: relative; min-width: 110px; }
+.gm-history-filters .gm-year-trigger {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--foreground); background: var(--soft-surface); border: 1px solid var(--border);
+  padding: 0 10px; font-weight: 500;
+}
+.gm-year-menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0;
+  max-height: 216px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 16%);
+}
+.gm-history-filters .gm-year-menu button {
+  display: block; width: 100%; min-height: 34px; padding: 6px 8px; text-align: left;
+  color: var(--foreground); background: transparent; border-radius: 5px;
+}
+.gm-history-filters .gm-year-menu button:hover,
+.gm-history-filters .gm-year-menu button:focus-visible,
+.gm-history-filters .gm-year-menu button[aria-selected="true"] { background: var(--soft-surface); }
+@media (min-width: 701px) {
+  .gm-toolbar { align-items: flex-end; }
+  .gm-toolbar .gm-history-filters { flex: 1 1 auto; }
+  .gm-toolbar .gm-launch { margin-inline-start: 0; }
+  .gm-toolbar .gm-options-toggle span {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  .gm-toolbar .gm-chart-heading > div:first-child { padding-bottom: 3px; }
+  .gm-toolbar .gm-chart-heading > select,
+  .gm-toolbar .gm-history-filters select,
+  .gm-toolbar .gm-history-filters input,
+  .gm-toolbar :is(.gm-launch, .gm-options-toggle),
+  .gm-toolbar .gm-history-filters button { box-sizing: border-box; min-height: 36px; }
+}
+@media (max-width: 700px) {
+  .gm-history-filters { order: 4; flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-history-filters select, .gm-history-filters input { width: 100%; min-width: 0; }
+  .gm-year-picker { width: 100%; }
+  .gm-history-filters button { justify-self: start; }
+  .gm-history-filters small { grid-column: 1 / -1; }
+}
