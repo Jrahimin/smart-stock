@@ -8,7 +8,7 @@ from sqlalchemy.orm import aliased
 
 from app.core.enums import DataQualityFlag, ExchangeCode
 from app.models import DailyMarketSummary, GlobalAsset, GlobalPrice, GlobalSyncWindow
-from app.modules.global_markets.catalog import Asset
+from app.modules.global_markets.catalog import LOCAL_GOLD_QUALITY, Asset
 from app.modules.global_markets.schemas import IndexObservation, Observation
 
 
@@ -130,8 +130,12 @@ class MarketRepository:
         )
         return (await self.session.scalar(stmt)) is not None
 
-    async def finish(self, slug: str, now: datetime, *, error: str | None = None, retry=None):
+    async def finish(
+        self, slug: str, now: datetime, *, error: str | None = None, retry=None, attempted=False
+    ):
         values = {"last_error": error}
+        if attempted:
+            values["last_attempt_at"] = now
         if error is None:
             values["last_success_at"] = now
         if retry is not None:
@@ -203,7 +207,10 @@ class MarketRepository:
             select(GlobalPrice)
             .where(
                 GlobalPrice.asset == slug,
-                GlobalPrice.kind.in_(["event", "daily"]),
+                or_(
+                    GlobalPrice.kind.in_(["event", "daily"]),
+                    GlobalPrice.quality == LOCAL_GOLD_QUALITY,
+                ),
                 GlobalPrice.period_at < start,
             )
             .order_by(GlobalPrice.period_at.desc(), (GlobalPrice.kind == "event").desc())

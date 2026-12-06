@@ -96,12 +96,10 @@ export function rankBriefMoves(
     .slice(0, limit);
 }
 
-export function verifiedRevision(quote: Quote | null | undefined, bhoriGrams: string, now: string) {
+export function recentLocalChange(quote: Quote | null | undefined, bhoriGrams: string, now: string) {
   if (
     !quote ||
-    quote.freshness !== "notice" ||
-    quote.notice_pending ||
-    !quote.verified_at ||
+    quote.freshness !== "fresh" ||
     !quote.as_of
   )
     return null;

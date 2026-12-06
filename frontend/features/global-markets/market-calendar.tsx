@@ -7,7 +7,7 @@ import { MarketArt } from "./market-art";
 export function MarketCalendar({
   points,
   locale,
-  noticeSlug,
+  localSlug,
   loadError,
   loading,
   retry,
@@ -18,7 +18,7 @@ export function MarketCalendar({
 }: {
   points: Point[];
   locale: AppLocale;
-  noticeSlug?: string;
+  localSlug?: string;
   loadError: boolean;
   loading: boolean;
   retry: () => void;
@@ -28,8 +28,8 @@ export function MarketCalendar({
   local: boolean;
 }) {
   const bn = locale === "bn";
-  const [showNotices, setShowNotices] = useState(false);
-  const notices = useMarketHistory(showNotices && noticeSlug ? noticeSlug : null, "all", "BDT");
+  const [showPrices, setShowPrices] = useState(false);
+  const prices = useMarketHistory(showPrices ? localSlug ?? null : null, "all", "BDT");
   const months = new Map<string, Point[]>();
   for (const point of points) {
     const key = point.date.slice(0, 7);
@@ -49,13 +49,17 @@ export function MarketCalendar({
     const priorEnd = new Date(Date.parse(key + "-01") - 86400000);
     const previous = months.get(priorEnd.toISOString().slice(0, 7))?.at(-1);
     const monthEnd = new Date(Date.UTC(+key.slice(0, 4), +key.slice(5), 0));
-    const complete =
-      !!previous &&
-      priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000 &&
-      monthEnd.toISOString().slice(0, 10) < today &&
-      monthEnd.getTime() - Date.parse(last.date) <= 4 * 86400000;
-    const base =
-      previous && priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000 ? previous : first;
+    const monthStart = new Date(key + "-01");
+    const complete = local
+      ? Date.parse(first.date) - monthStart.getTime() <= 4 * 86400000 &&
+        monthEnd.toISOString().slice(0, 10) < today &&
+        monthEnd.getTime() - Date.parse(last.date) <= 4 * 86400000
+      : !!previous &&
+        priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000 &&
+        monthEnd.toISOString().slice(0, 10) < today &&
+        monthEnd.getTime() - Date.parse(last.date) <= 4 * 86400000;
+    const base = !local && previous && priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000
+      ? previous : first;
     return {
       key,
       rows,
@@ -78,126 +82,110 @@ export function MarketCalendar({
       <p className="gm-note">
         {label} · {bn ? "চার্টে দেখতে মাস বেছে নিন" : "Choose a month to see it on the chart"}
       </p>
-      {noticeSlug && (
+      {localSlug && (
         <div className="gm-buttons">
-          <button aria-pressed={!showNotices} onClick={() => setShowNotices(false)}>
+          <button aria-pressed={!showPrices} onClick={() => setShowPrices(false)}>
             {bn ? "মাসভিত্তিক" : "By month"}
           </button>
-          <button aria-pressed={showNotices} onClick={() => setShowNotices(true)}>
-            {bn ? "বাজুসের বিজ্ঞপ্তি" : "BAJUS revisions"}
+          <button aria-pressed={showPrices} onClick={() => setShowPrices(true)}>
+            {bn ? "সংরক্ষিত দর" : "Saved prices"}
           </button>
         </div>
       )}
-      {showNotices && noticeSlug ? (
-        <div className="gm-notices">
-          {notices.data?.points
-            .slice()
-            .reverse()
-            .map((p) => (
-              <div key={p.time}>
-                <a href={p.notice_url ?? undefined}>
-                  {dateLabel(locale, p.time, p.quality === "notice_time")}
-                </a>
-                <b>
-                  {money(locale, p.value)} / {bn ? "গ্রাম" : "gram"}
-                </b>
-              </div>
-            ))}
-          {!notices.data?.points.length && (
-            <p>
-              {notices.isLoading
-                ? bn
-                  ? "লোড হচ্ছে…"
-                  : "Loading…"
-                : bn
-                  ? "কোনো বিজ্ঞপ্তি পাওয়া যায়নি।"
-                  : "No notices available."}
-            </p>
+      {showPrices ? (
+        <div className="gm-notices gm-calendar-prices">
+          {prices.data?.points.slice().reverse().map((p) => (
+            <div key={p.time}>
+              <span>{dateLabel(locale, p.time, p.quality === "notice_time" || p.quality === "local_reference")}</span>
+              <b>{money(locale, p.value)} / {bn ? "গ্রাম" : "gram"}</b>
+            </div>
+          ))}
+          {prices.isPending && <p>{bn ? "লোড হচ্ছে…" : "Loading…"}</p>}
+          {!prices.isPending && !prices.isError && !prices.data?.points.length && (
+            <p>{bn ? "সংরক্ষিত দর পাওয়া যায়নি।" : "No saved prices available."}</p>
           )}
-          {notices.isError && (
-            <button onClick={() => void notices.refetch()}>{bn ? "আবার দেখুন" : "Retry"}</button>
+          {prices.isError && (
+            <button onClick={() => void prices.refetch()}>{bn ? "আবার দেখুন" : "Retry"}</button>
           )}
         </div>
       ) : (
-        <>
-          {years.length > 0 && (
-            <label className="gm-calendar-year">
-              Year{" "}
-              <select value={year} onChange={(e) => setChosenYear(e.target.value)}>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {numeral(locale, +y, 0).replace(/[,٬]/g, "")}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="gm-months">
-            {periods.map((p) => (
-              <button
-                key={p.key}
-                data-move={
-                  local || p.change == null
-                    ? undefined
-                    : p.change > 0
-                      ? "up"
-                      : p.change < 0
-                        ? "down"
-                        : undefined
-                }
-                aria-pressed={selected === p.key}
-                onClick={() => onMonth(p.key)}
-              >
-                {monthName(p.key)}
-                <b>
-                  {local
-                    ? numeral(locale, p.rows.length) + (bn ? " দর" : " prices")
-                    : percent(locale, p.change)}
-                </b>
-                {!local && !p.complete && <small>{bn ? "আংশিক" : "Partial"}</small>}
-              </button>
+      <>
+      {years.length > 0 && (
+        <label className="gm-calendar-year">
+          Year{" "}
+          <select value={year} onChange={(e) => setChosenYear(e.target.value)}>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {numeral(locale, +y, 0).replace(/[,٬]/g, "")}
+              </option>
             ))}
-          </div>
-          {picked && (
-            <p>
-              {dateLabel(locale, picked.base.date)} → {dateLabel(locale, picked.last.date)} ·{" "}
-              {numeral(locale, picked.rows.length)}{" "}
-              {local ? (bn ? "দর" : "prices") : bn ? "দিনের দর" : "prices"}
-            </p>
-          )}
-          <p className="gm-note">
-          {!local && ranked.length > 1 && (
-            <span>
-              {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}
-              {percent(locale, ranked[0].change)}
-              {" · "}
-              {bn ? "সবচেয়ে দুর্বল মাস" : "Weakest month"} · {monthName(ranked.at(-1)!.key)}{" "}
-              {percent(locale, ranked.at(-1)!.change)}
-            {" "}</span>
-          )}
-            {loading ? (
-              bn ? (
-                "লোড হচ্ছে…"
-              ) : (
-                "Loading…"
-              )
-            ) : loadError ? (
-              <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
-            ) : months.size && local ? (
-              null
-            ) : months.size ? (
-              bn ? (
-                "আগের মাসের শেষ দর থেকে পরিবর্তন। সেই দর না থাকলে মাসের প্রথম পাওয়া দর থেকে আংশিক হিসাব।"
-              ) : (
-                "Change since the previous month-end. Partial periods use available endpoints."
-              )
-            ) : bn ? (
-              "এই বাজারের রেকর্ড এখনও পাওয়া যায়নি।"
-            ) : (
-              "There are no saved prices for this market yet."
-            )}
-          </p>
-        </>
+          </select>
+        </label>
+      )}
+      <div className="gm-months">
+        {periods.map((p) => (
+          <button
+            key={p.key}
+            data-move={
+              p.change == null
+                ? undefined
+                : p.change > 0
+                  ? "up"
+                  : p.change < 0
+                    ? "down"
+                    : undefined
+            }
+            aria-pressed={selected === p.key}
+            onClick={() => onMonth(p.key)}
+          >
+            {monthName(p.key)}
+            <b>{percent(locale, p.change)}</b>
+            {!p.complete && <small>{bn ? "আংশিক" : "Partial"}</small>}
+          </button>
+        ))}
+      </div>
+      {picked && (
+        <p>
+          {dateLabel(locale, picked.base.date)} → {dateLabel(locale, picked.last.date)} ·{" "}
+          {numeral(locale, picked.rows.length)}{" "}
+          {bn ? (local ? "দর" : "দিনের দর") : picked.rows.length === 1 ? "price" : "prices"}
+        </p>
+      )}
+      <p className="gm-note">
+      {ranked.length > 1 && (
+        <span>
+          {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}
+          {percent(locale, ranked[0].change)}
+          {" · "}
+          {bn ? "সবচেয়ে দুর্বল মাস" : "Weakest month"} · {monthName(ranked.at(-1)!.key)}{" "}
+          {percent(locale, ranked.at(-1)!.change)}
+        {" "}</span>
+      )}
+        {loading ? (
+          bn ? (
+            "লোড হচ্ছে…"
+          ) : (
+            "Loading…"
+          )
+        ) : loadError ? (
+          <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
+        ) : months.size && local ? (
+          bn
+            ? "প্রতিটি মাসে প্রথম ও শেষ সংরক্ষিত দরের পরিবর্তন। মাসের শুরু বা শেষের কাছাকাছি দর না থাকলে আংশিক দেখানো হয়। মাঝেও ফাঁক থাকতে পারে।"
+            : "Change between the first and last saved prices in each month. Partial marks missing prices near the start or end; records may also have gaps within the month."
+        ) : months.size ? (
+          bn ? (
+            "আগের মাসের শেষ দর থেকে পরিবর্তন। সেই দর না থাকলে মাসের প্রথম পাওয়া দর থেকে আংশিক হিসাব।"
+          ) : (
+            "Change since the previous month-end. Partial periods use available endpoints."
+          )
+        ) : bn ? (
+          "এই বাজারের রেকর্ড এখনও পাওয়া যায়নি।"
+        ) : (
+          "There are no saved prices for this market yet."
+        )}
+      </p>
+      </>
       )}
     </section>
   );

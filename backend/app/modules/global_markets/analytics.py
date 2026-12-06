@@ -46,7 +46,8 @@ def metal_weekend_friday(now: datetime) -> date:
 
 def point(row: GlobalPrice, *, local_history: bool = False) -> Point:
     local = row.kind == "event" or local_history
-    when = row.source_at.astimezone(DHAKA if local else UTC)
+    stamp = row.period_at if row.kind == "quote" and local_history else row.source_at
+    when = stamp.astimezone(DHAKA if local else UTC)
     return Point(
         date=when.date(),
         time=when if local else row.period_at,

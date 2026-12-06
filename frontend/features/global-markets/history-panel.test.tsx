@@ -44,3 +44,21 @@ it.each(["en", "bn"] as const)("keeps the silver quote and return in USD for %s"
   expect(card.textContent).toContain(locale === "bn" ? "+২.৫%" : "+2.5%");
   expect(card.textContent).not.toMatch(/In taka|টাকায়/);
 });
+
+it.each(["en", "bn"] as const)("shows the local price and change from the previous saved rate in %s", locale => {
+  const local = {
+    slug: "bajus-22k", category: "local", currency: "BDT", price: "17955",
+    symbol: "22K", unit: "gram", provider: "Gold Price Bangladesh", source_url: "https://gold-price.bd/",
+    as_of: "2026-12-06T12:00:00Z", verified_at: null, change_pct: null, quality: "local_reference", vat: null,
+    change_per_gram: "585", freshness: "fresh", sparkline: [],
+  } as Quote;
+  const market = {
+    ...data,
+    gold_rates: [{ purity: "22k", per_bhori: "209427.12", official: local }],
+  } as Overview;
+  render(<HistoryPanel data={market} locale={locale} purity="22k" hero={null} onScenario={() => {}} />);
+  const card = within(screen.getByRole("group", { name: locale === "bn" ? "বাজার বেছে নিন" : "Select a market" })).getAllByRole("button")[0];
+  expect(card.textContent).toContain(locale === "bn" ? "৳২,০৯,৪২৭" : "৳2,09,427");
+  expect(card.textContent).toContain(locale === "bn" ? "+৩.৩৭%" : "+3.37%");
+  expect(card.textContent).toContain(locale === "bn" ? "আগের সংরক্ষিত দর থেকে" : "vs previous saved rate");
+});

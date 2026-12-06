@@ -47,7 +47,7 @@ export function useCurrentOverview(data?: Overview) {
         spot_per_gram: spotExpired ? null : r.spot_per_gram,
         spot_per_bhori: spotExpired ? null : r.spot_per_bhori,
         difference_per_gram:
-          spotExpired || official?.freshness !== "notice" ? null : r.difference_per_gram,
+          spotExpired || official?.freshness !== "fresh" ? null : r.difference_per_gram,
       };
     }),
   };

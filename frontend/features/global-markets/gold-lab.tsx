@@ -6,8 +6,10 @@ import { useMarketHistory } from "./queries";
 import { MarketArt } from "./market-art";
 import {
   TROY_OUNCE_GRAMS,
+  LOCAL_GOLD_URL,
   carriedEstimateNote,
   dateLabel,
+  localRateStatus,
   money,
   numeral,
   percent,
@@ -200,14 +202,15 @@ export function LocalComparison({
     return [
       {
         time: p.time,
-        timed: p.quality === "notice_time",
-        url: p.notice_url,
+        timed: p.quality === "notice_time" || p.quality === "local_reference",
         difference: (p.value / perGram - 1) * 100,
       },
     ];
   });
-  const local = rate?.official?.freshness === "notice" ? Number(rate.per_bhori) : 0;
+  const copy = globalMarketsLanguage[locale];
+  const local = Number(rate?.per_bhori) || 0;
   const spot = Number(rate?.spot_per_bhori);
+  const comparable = rate?.difference_per_gram != null && local > 0 && spot > 0;
   return (
     <section className="gm-panel gm-feature">
       <h2>
@@ -218,19 +221,19 @@ export function LocalComparison({
         {purityLabel(locale, purity)} · {bn ? "প্রতি ভরি" : "per bhori"}
       </p>
       {[
-        [bn ? "বাজুসের যাচাই করা দর" : "Verified BAJUS rate", local],
+        [copy.localGoldRate, local],
         [bn ? "আন্তর্জাতিক সমমূল্য" : "International equivalent", spot],
       ].map(([label, value]) => (
         <div className="gm-comparison-row" key={label}>
           <span>{label}</span>
           <b>{money(locale, Math.round(Number(value)) || null)}</b>
-          {Number(value) > 0 && (
+          {local > 0 && spot > 0 && Number(value) > 0 && (
             <meter aria-label={String(label)} min="0" max={Math.max(local, spot)} value={value} />
           )}
         </div>
       ))}
       <p>
-        {local && spot
+        {comparable
           ? local === spot
             ? bn
               ? "দেশে ও বিশ্ববাজারে প্রতি ভরির দাম সমান।"
@@ -243,17 +246,17 @@ export function LocalComparison({
               numeral(locale, Math.abs(local / spot - 1) * 100, 1) +
               "%)."
           : bn
-            ? "দুই দরেরই সাম্প্রতিক তথ্য পেলে পার্থক্য দেখানো হবে।"
-            : "The gap appears when both prices can be verified."}
+            ? "সর্বশেষ পাওয়া দর দেখানো হচ্ছে। দুই দরের সাম্প্রতিক তথ্য পেলে পার্থক্য দেখানো হবে।"
+            : "Showing the last available rates. The difference appears when both are up to date."}
       </p>
 
       {supported && (
         <details className="gm-disclosure" onToggle={(e) => setShowHistory(e.currentTarget.open)}>
-          <summary>{bn ? "বিজ্ঞপ্তির দিনে দামের ফারাক" : "Price differences on notice dates"}</summary>
+          <summary>{bn ? "আগের দামের পার্থক্য" : "Historical price differences"}</summary>
           <p className="gm-note">
             {bn
-              ? "একই দিনের আন্তর্জাতিক ধাতুর রেফারেন্স দরের সঙ্গে তুলনা। বিজ্ঞপ্তির মুহূর্তের spot দর আলাদা হতে পারে।"
-              : "Uses the international daily reference for each matched notice date. The intraday spot price at publication can differ."}
+              ? "সংরক্ষিত দেশীয় দরের সঙ্গে একই দিনের আন্তর্জাতিক রেফারেন্স দরের তুলনা।"
+              : "Compares recorded local prices with international reference prices for the same dates."}
           </p>
           {showHistory &&
             (notices.isError || reference.isError ? (
@@ -273,7 +276,7 @@ export function LocalComparison({
                   <p>
                     {bn
                       ? "প্রবণতা দেখাতে অন্তত দুই দিনের মিলিত দর প্রয়োজন।"
-                      : "At least two matched notice dates are needed for a trend."}
+                      : "At least two dates with both prices are needed for a trend."}
                   </p>
                 )}
                 {matched
@@ -281,18 +284,13 @@ export function LocalComparison({
                   .reverse()
                   .map((p) => (
                     <div key={p.time} className="gm-comparison-row">
-                      <a href={p.url ?? undefined}>{dateLabel(locale, p.time, p.timed)}</a>
+                      <span>{dateLabel(locale, p.time, p.timed)}</span>
                       <b>{percent(locale, p.difference)}</b>
                     </div>
                   ))}
               </>
             ))}
         </details>
-      )}
-      {rate?.official && (
-        <a href={rate.official.source_url} target="_blank" rel="noreferrer">
-          {bn ? "বাজুসের মূল বিজ্ঞপ্তি" : "Read the BAJUS notice"} ↗
-        </a>
       )}
       <Link
         href="#gold-dollar-lab"
@@ -306,17 +304,24 @@ export function LocalComparison({
       </Link>
       <p className="gm-note">
         {rate?.official?.vat === "included" &&
-          (bn ? "বাজুসের দরে ভ্যাট অন্তর্ভুক্ত। " : "The published BAJUS rate includes VAT. ")}
+          copy.localRateIncludesVAT}
         {rate?.official?.vat === "excluded" &&
-          (bn ? "বাজুসের এই দরে ভ্যাট যোগ করা নেই। " : "This BAJUS rate excludes VAT. ")}
+          copy.localRateExcludesVAT}
         {bn
           ? "আন্তর্জাতিক হিসাবে শুধু ধাতুর দাম ধরা হয়। গয়নার মজুরি ও পাথরের দাম আলাদা।"
           : "The international estimate covers the metal. Jewellery workmanship and stones are separate."}
         {" "}
-        {bn ? "বাজুস" : "BAJUS"} · {dateLabel(locale, rate?.official?.as_of)} · Gold-API ·{" "}
+        {localRateStatus(locale, rate?.official)} · Gold-API ·{" "}
         {dateLabel(locale, data.assets.find((a) => a.slug === "gold")?.as_of)} · USD/BDT ·{" "}
         {dateLabel(locale, data.assets.find((a) => a.slug === "usd-bdt")?.as_of)}{" "}
         {carriedEstimateNote(locale, data, purity)}
+        {rate?.official?.checked_at && (
+          <>
+            {" "}{bn ? "দেশের সোনার দর " : "Bangladesh gold rates provided by "}
+            <a href={LOCAL_GOLD_URL} target="_blank" rel="noreferrer">Gold Price Bangladesh</a>
+            {bn ? " থেকে নেওয়া।" : "."}
+          </>
+        )}
       </p>
     </section>
   );

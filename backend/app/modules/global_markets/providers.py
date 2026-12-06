@@ -17,10 +17,15 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_val
 
 from app.modules.global_markets.catalog import (
     BAJUS_URL,
+    BHORI_GRAMS,
     BROAD_DOLLAR,
     CATALOG,
     FX_PROVIDER,
     FX_URL,
+    LOCAL,
+    LOCAL_GOLD_API,
+    LOCAL_GOLD_PROVIDER,
+    LOCAL_GOLD_QUALITY,
     PURITIES,
     Asset,
 )
@@ -79,6 +84,41 @@ def number(raw: object) -> Decimal:
     if not result:
         raise ValueError("Price below supported precision")
     return result
+
+
+async def local_gold_rates(client: httpx.AsyncClient, observed_at: datetime) -> list[Observation]:
+    data = await fetch_json(client, LOCAL_GOLD_API, attempts=1)
+    if not isinstance(data, dict) or (
+        (data.get("commodity"), data.get("currency"), data.get("unit"))
+        != ("gold", "BDT", "gram")
+        or data.get("bhoriInGrams") != BHORI_GRAMS
+        or data.get("source") != BAJUS_URL
+    ):
+        raise ValueError("Unexpected Bangladesh gold feed")
+    generated_at = datetime.fromisoformat(data["lastUpdate"])
+    if generated_at.tzinfo is None or generated_at > observed_at + timedelta(minutes=2):
+        raise ValueError("Invalid Bangladesh gold feed build time")
+    rates = data["latest"]
+    keys = ("k22", "k21", "k18", "traditional")
+    if not isinstance(rates, dict) or any(type(rates.get(k)) not in (int, Decimal) for k in keys):
+        raise ValueError("Expected four numeric Bangladesh gold rates")
+    prices = [number(rates[key]) for key in keys]
+    if prices != sorted(prices, reverse=True):
+        raise ValueError("Bangladesh gold rates are out of purity order")
+    return [
+        Observation(
+            asset=asset.slug,
+            kind="quote",
+            period_at=observed_at,
+            source_at=generated_at,
+            price=price,
+            provider=LOCAL_GOLD_PROVIDER,
+            quality=LOCAL_GOLD_QUALITY,
+            source_url=LOCAL_GOLD_API,
+            vat="unspecified",
+        )
+        for asset, price in zip(LOCAL, prices, strict=True)
+    ]
 
 
 async def spot(client: httpx.AsyncClient, asset: Asset, now: datetime) -> list[Observation]:

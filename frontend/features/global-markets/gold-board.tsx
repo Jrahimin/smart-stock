@@ -4,7 +4,7 @@ import { ArrowDown, Calculator, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { globalMarketsLanguage } from "./global-markets-language";
-import { BAJUS_URL, dateLabel, money, purityLabel, type Overview } from "./market-data";
+import { localRateStatus, money, purityLabel, type Overview } from "./market-data";
 
 const PURITIES = ["22k", "21k", "18k", "traditional"];
 
@@ -27,7 +27,6 @@ export function GoldBoard({
   const rate = data?.gold_rates.find((r) => r.purity === purity);
   const official = rate?.official;
   const local = Number(rate?.per_bhori) || 0;
-  const currentLocal = local > 0 && official?.freshness === "notice";
   const gold = data?.assets.find((q) => q.slug === "gold");
   const fx = data?.assets.find((q) => q.slug === "usd-bdt");
   const closed = gold?.freshness === "closed";
@@ -59,23 +58,11 @@ export function GoldBoard({
   } else if (fx?.freshness === "stale") {
     spotStatus = locale === "bn" ? "ডলারের রেফারেন্স দর বিলম্বিত" : "USD/BDT reference delayed";
   }
-  const revision =
-    currentLocal && official?.change_per_gram != null
-      ? Number(official.change_per_gram) * Number(data?.bhori_grams)
-      : null;
   const quotes = [
     {
       label: copy.heroLocalRate,
       value: local,
-      status:
-        local > 0
-          ? [
-              currentLocal ? null : copy.heroLastNotice,
-              dateLabel(locale, official?.as_of),
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : copy.heroRateUnavailable,
+      status: data ? localRateStatus(locale, official) : copy.heroRateUnavailable,
     },
     {
       label: copy.heroSpotEquivalent,
@@ -100,47 +87,14 @@ export function GoldBoard({
         </div>
         <div className="gm-hero-comparison">
           <dl className="gm-hero-quotes">
-            {quotes.map(({ label, value, status }, index) => (
+            {quotes.map(({ label, value, status }) => (
               <div className="gm-hero-quote" key={label}>
                 <dt>{label}</dt>
                 <dd>
                   <strong>{money(locale, value ? Math.round(value) : null)}</strong>
                   {value > 0 && <span>/ {copy.bhori}</span>}
                 </dd>
-                <dd className="gm-note">
-                  {index === 0 && revision !== null && revision !== 0 ? (
-                    <span
-                      className="gm-revision"
-                      style={{ color: revision > 0 ? "var(--positive)" : "var(--negative)" }}
-                    >
-                      {revision > 0 ? "▲" : "▼"} {money(locale, Math.round(Math.abs(revision)))} ·{" "}
-                      {dateLabel(locale, official?.as_of)}
-                    </span>
-                  ) : (
-                    status
-                  )}
-                  {index === 0 && currentLocal && <span className="gm-verified"> · ✓ {locale === "bn" ? "যাচাইকৃত" : "Verified"}</span>}
-                  {index === 0 && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <a
-                        href={official?.source_url ?? BAJUS_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={
-                          official?.verified_at
-                            ? copy.lastVerifiedNotice +
-                              " · " +
-                              dateLabel(locale, official.verified_at, true)
-                            : copy.heroLastNotice
-                        }
-                      >
-                        {locale === "bn" ? "বিজ্ঞপ্তি" : "Notice"} ↗
-                      </a>
-                    </>
-                  )}
-                </dd>
+                <dd className="gm-note">{status}</dd>
               </div>
             ))}
           </dl>
@@ -181,18 +135,6 @@ export function GoldBoard({
           </picture>
         </div>
       </div>
-      {official?.notice_pending && (
-        <b>
-          {locale === "bn"
-            ? "নতুন বিজ্ঞপ্তি পাওয়া গেছে, যাচাই চলছে। "
-            : "New notice detected. Verification is pending. "}
-          {official.detected_notice_url && (
-            <a href={official.detected_notice_url}>
-              {dateLabel(locale, official.detected_notice_at, true)} ↗
-            </a>
-          )}
-        </b>
-      )}
     </section>
   );
 }

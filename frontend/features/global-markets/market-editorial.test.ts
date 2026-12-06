@@ -7,7 +7,7 @@ import {
   completedMove,
   historicalInsight,
   rankBriefMoves,
-  verifiedRevision,
+  recentLocalChange,
 } from "./market-editorial";
 
 const now = "2026-12-05T10:00:00Z";
@@ -63,17 +63,15 @@ describe("market editorial", () => {
     ).toEqual(["usd-bdt", "gold"]);
   });
 
-  it("shows a recent BAJUS revision only when the published notice is verified", () => {
+  it("uses the recent recorded local change while the feed is fresh", () => {
     const notice = {
-      freshness: "notice",
-      verified_at: now,
+      freshness: "fresh",
       as_of: "2026-12-02T11:15:00Z",
       change_per_gram: "45",
     } as Quote;
-    expect(verifiedRevision(notice, "11.664", now)?.change).toBeCloseTo(524.88);
-    expect(verifiedRevision({ ...notice, freshness: "stale" }, "11.664", now)).toBeNull();
-    expect(verifiedRevision({ ...notice, notice_pending: true }, "11.664", now)).toBeNull();
-    expect(verifiedRevision(notice, "11.664", "2026-12-12T00:00:00Z")).toBeNull();
+    expect(recentLocalChange(notice, "11.664", now)?.change).toBeCloseTo(524.88);
+    expect(recentLocalChange({ ...notice, freshness: "stale" }, "11.664", now)).toBeNull();
+    expect(recentLocalChange(notice, "11.664", "2026-12-12T00:00:00Z")).toBeNull();
   });
 });
 

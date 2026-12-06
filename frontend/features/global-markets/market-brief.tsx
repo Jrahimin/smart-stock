@@ -6,7 +6,7 @@ import {
   completedMove,
   priceSubject,
   rankBriefMoves,
-  verifiedRevision,
+  recentLocalChange,
 } from "./market-editorial";
 import { useMarketHistory } from "./queries";
 
@@ -26,7 +26,7 @@ export function MarketBrief({
   const [gold, silver, dollar] = (["gold", "silver", "usd-bdt"] as const).map((slug) =>
     data.assets.find((quote) => quote.slug === slug),
   );
-  const revision = verifiedRevision(local, data.bhori_grams, now);
+  const revision = recentLocalChange(local, data.bhori_grams, now);
   const goldQuote = comparableQuote(gold, now);
   const silverQuote = comparableQuote(silver, now);
   const dollarQuote = comparableQuote(dollar, now);
@@ -59,25 +59,16 @@ export function MarketBrief({
   if (revision) {
     const amount = money(locale, Math.round(Math.abs(revision.change)));
     const karat = purityLabel(locale, purity);
-    const day = dateLabel(locale, revision.date);
     return (
       <p className="gm-hero-brief">
         {bn
-          ? day +
-            " থেকে বাজুসের " +
+          ? "দেশে " +
             karat +
             " সোনা ভরিতে " +
             amount +
             (revision.change > 0 ? " বেড়েছে।" : " কমেছে।")
-          : "On " +
-            day +
-            ", BAJUS " +
-            (revision.change > 0 ? "raised" : "cut") +
-            " its " +
-            karat +
-            " price by " +
-            amount +
-            " per bhori."}
+          : "In Bangladesh, " + karat + " gold " +
+            (revision.change > 0 ? "rose " : "fell ") + amount + " per bhori."}
       </p>
     );
   }

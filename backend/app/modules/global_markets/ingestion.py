@@ -12,6 +12,7 @@ from app.modules.global_markets.catalog import (
     BROAD_DOLLAR,
     CATALOG,
     LOCAL,
+    LOCAL_GOLD_QUALITY,
     SILVER_LOCAL,
     Asset,
     public_assets,
@@ -22,6 +23,7 @@ from app.modules.global_markets.providers import (
     broad_dollar_history,
     daily_bar,
     fx_history,
+    local_gold_rates,
     metal_reference_history,
     midnight,
     published_notice,
@@ -31,6 +33,52 @@ from app.modules.global_markets.repository import MarketRepository
 
 logger = logging.getLogger(__name__)
 FAILURES = (ProviderError, ValueError, TypeError, KeyError, DecimalException, OverflowError)
+
+
+async def sync_local_gold(
+    client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal,
+    now: datetime | None = None,
+) -> str:
+    if not get_settings().global_markets_bajus_public:
+        return "disabled"
+    now = now or datetime.now(UTC)
+    slugs = [a.slug for a in LOCAL]
+    channel = "local-gold-latest"
+    retry = now + timedelta(hours=1)
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        if not await repo.reserve(channel, now, 3600):
+            return "not due"
+        await repo.register(list(LOCAL))
+    try:
+        rows = await local_gold_rates(client, now)
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            await repo.lock_assets(slugs)
+            recorded = await repo.recent(slugs, now)
+            latest = {
+                r.asset: r
+                for r in sorted(recorded, key=lambda r: r.period_at)
+                if r.quality == LOCAL_GOLD_QUALITY
+            }
+            if latest and rows[0].source_at < max(r.source_at for r in latest.values()):
+                raise ProviderError("Older Bangladesh gold feed build")
+            changed = [r for r in rows if r.asset not in latest or r.price != latest[r.asset].price]
+            await repo.save(changed)
+            for slug in slugs:
+                await repo.finish(slug, now, retry=retry, attempted=True)
+        return f"stored {len(changed)}"
+    except FAILURES as exc:
+        reason = str(exc) if isinstance(exc, ProviderError) else "Invalid Bangladesh gold feed"
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            if isinstance(exc, ProviderError) and exc.retry_seconds > 3600:
+                retry = now + timedelta(seconds=exc.retry_seconds)
+                await repo.postpone(channel, retry)
+            for slug in slugs:
+                await repo.finish(slug, now, error=reason, retry=retry, attempted=True)
+        logger.warning("Bangladesh gold feed: %s", reason)
+        return reason
 
 
 async def sync_quotes(
@@ -204,7 +252,11 @@ async def import_notice(notice: BajusNotice, *, session_factory=AsyncSessionLoca
         await repo.register([CATALOG[r.asset] for r in rows])
         await repo.lock_assets([r.asset for r in rows])
         existing = await repo.recent([r.asset for r in rows], datetime.now(UTC))
-        latest = {r.asset: r for r in sorted(existing, key=lambda r: r.source_at)}
+        latest = {
+            r.asset: r
+            for r in sorted(existing, key=lambda r: r.source_at)
+            if r.quality != LOCAL_GOLD_QUALITY
+        }
         changed = any(
             r.asset not in latest
             or r.source_at > latest[r.asset].source_at
@@ -216,7 +268,7 @@ async def import_notice(notice: BajusNotice, *, session_factory=AsyncSessionLoca
             for r in rows
         )
         await repo.save(rows)
-        if changed:
+        if changed and notice.metal == "silver":
             for r in rows:
                 await repo.finish(
                     r.asset,
@@ -322,7 +374,9 @@ async def scheduled_sync():
     settings = get_settings()
     async with httpx.AsyncClient(timeout=10) as client:
         result = await sync_quotes(client)
-        await verify_bajus(client)
+        local = await sync_local_gold(client)
+        if local not in {"disabled", "not due"}:
+            logger.info("Bangladesh gold feed: %s", local)
         await sync_broad_dollar(client)
         if result:
             logger.info("Global market quotes: %s", result)

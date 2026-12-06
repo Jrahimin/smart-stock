@@ -12,7 +12,6 @@ import { GoldDynamics, type HistoricalScenario } from "./gold-dynamics";
 import { LocalComparison } from "./gold-lab";
 import { MarketArt } from "./market-art";
 import { displayHistory } from "./chart-series";
-import { RecentNotices } from "./recent-notices";
 import { MarketLens } from "./market-lens";
 import { YearPicker } from "./year-picker";
 import { useMarketHistory } from "./queries";
@@ -21,6 +20,7 @@ import {
   assetLabel,
   compareSeries,
   dateLabel,
+  localRateStatus,
   money,
   wholeTaka,
   numeral,
@@ -88,7 +88,7 @@ export function HistoryPanel({
   const [overlay, setOverlay] = useState<"sma20" | "sma50" | "sma200" | null>(null);
   const [other, setOther] = useState("silver");
   const local = data.gold_rates.find((r) => r.purity === purity)?.official;
-  const overviewAssets = [...(local?.price ? [local] : []), ...data.assets];
+  const overviewAssets = [...(local ? [local] : []), ...data.assets];
   const available = mode === "price" ? overviewAssets : data.assets;
   const preferred = available.find((q) => q.sparkline.length > 1);
   const selected =
@@ -281,23 +281,21 @@ export function HistoryPanel({
   const canOverlay = Boolean(history?.points.some((p) => p.sma20 != null));
   const effectiveOverlay = overlay && history?.points.some((p) => p[overlay] != null) ? overlay : null;
   if (!selected) return hero;
-  const localChange = local?.change_per_gram == null ? null : Number(local.change_per_gram) * Number(data.bhori_grams);
-  const noticeDate = local?.as_of && new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", {
-    day: "numeric", month: "short", timeZone: "Asia/Dhaka",
-  }).format(new Date(local.as_of));
-  const changeLabel = localChange == null || !noticeDate ? copy.heroLastNotice
-    : [localChange > 0 ? "▲" : localChange < 0 ? "▼" : "", wholeTaka(locale, Math.abs(localChange)), "·", noticeDate].filter(Boolean).join(" ");
+  const localPrice = local?.price == null ? null : Number(local.price);
+  const localChange = local?.change_per_gram == null ? null : Number(local.change_per_gram);
+  const previousLocalPrice = localPrice != null && localChange != null ? localPrice - localChange : null;
+  const localReturn = previousLocalPrice != null && previousLocalPrice > 0 && Number.isFinite(previousLocalPrice) && Number.isFinite(localChange)
+    ? (localChange! / previousLocalPrice) * 100
+    : null;
   const marketCards = (
     <div className="gm-assets" role="group" aria-label={copy.selectAMarket}>
-      {!local?.price && (
+      {!local && (
         <div className="gm-unavailable-tile">
           <small>
-            {bn ? "বাজুস" : "BAJUS"} <MarketArt icon name="local-gold" />
+            {copy.heroLocalRate} <MarketArt icon name="local-gold" />
           </small>
           <b>{purityLabel(locale, purity)}</b>
-          <a href="https://www.bajus.org/gold-price">
-            {bn ? "যাচাই করা দর নেই ↗" : "Verified rate unavailable ↗"}
-          </a>
+          <span>{copy.heroRateUnavailable}</span>
         </div>
       )}
       {overviewAssets.map((q) => (
@@ -332,7 +330,9 @@ export function HistoryPanel({
             )}
           </small>
           <strong>
-            {q.category === "local" ? changeLabel : money(locale, q.price ?? q.last_close, q.currency)}
+            {q.category === "local"
+              ? wholeTaka(locale, data.gold_rates.find((r) => r.purity === purity)?.per_bhori)
+              : money(locale, q.price ?? q.last_close, q.currency)}
           </strong>
           <span>
             <span className="gm-tile-status">{q.slug === "silver" && q.price != null && q.change_pct != null && Number.isFinite(q.change_pct) && q.change_from_date
@@ -341,7 +341,10 @@ export function HistoryPanel({
               : q.price == null && q.last_close
                 ? copy.lastClose + " · " + dateLabel(locale, q.close_date)
                 : q.category === "local"
-                  ? (bn ? "প্রতি ভরি" : "per bhori") + (q.freshness === "stale" ? copy.delayed : "")
+                  ? [
+                      localReturn == null ? (bn ? "প্রতি ভরি" : "per bhori") : percent(locale, localReturn) + (bn ? " · আগের সংরক্ষিত দর থেকে" : " · vs previous saved rate"),
+                      q.freshness === "stale" ? copy.lastLocalRate : null,
+                    ].filter(Boolean).join(" · ")
                   : q.freshness === "awaiting_quote"
                     ? copy.awaitingQuote
                     : q.freshness === "stale"
@@ -612,7 +615,7 @@ export function HistoryPanel({
                   </strong>
                   <span>
                     {dateLabel(locale, history.points[0].time)} ·{" "}
-                    {isLocal ? copy.oneRecordedNotice : copy.oneCompletedObservation}
+                    {isLocal ? copy.oneLocalRate : copy.oneCompletedObservation}
                   </span>
                 </div>
               ) : hasHistory && history ? (
@@ -625,7 +628,7 @@ export function HistoryPanel({
                   candles={candles && canCandle}
                   overlay={effectiveOverlay}
                   asOf={isLocal ? ((month || range) ? (history.points.at(-1)?.time ?? "") : data.generated_at) : ""}
-                  verifiedAt={month || range ? null : selected.verified_at}
+                  localCheckedAt={month || range ? null : selected.checked_at}
                   label={label(selected)}
                   otherLabel={otherAsset ? label(otherAsset) : ""}
                 />
@@ -668,19 +671,21 @@ export function HistoryPanel({
                 </div>
               )}
 
-              {isLocal && !comparing && (
-                <RecentNotices locale={locale} bhoriGrams={Number(data.bhori_grams)} />
-              )}
               <p className="gm-chart-footnote">
-                {isLocal && (bn ? "সর্বশেষ বিজ্ঞপ্তি · " : "Latest notice · ")}
-                <a href={selected.source_url} target="_blank" rel="noreferrer">{isLocal && bn ? "বাজুস" : selected.provider}</a> · {dateLabel(locale, selected.as_of)}
-                {selected.freshness === "closed"
+                {isLocal ? (
+                  month || range
+                    ? (bn ? "বাংলাদেশের সোনার পুরোনো দর" : "Historical Bangladesh gold prices")
+                    : localRateStatus(locale, selected)
+                ) : (
+                  <><a href={selected.source_url} target="_blank" rel="noreferrer">{selected.provider}</a> · {dateLabel(locale, selected.as_of)}</>
+                )}
+                {!isLocal && (selected.freshness === "closed"
                   ? " · " + copy.marketClosed
                   : selected.freshness === "stale"
                     ? copy.delayed
                     : selected.freshness === "awaiting_quote"
                       ? " · " + copy.awaitingQuote
-                      : ""}
+                      : "")}
                 {history && (
                   <>
                     {" "}
@@ -691,7 +696,9 @@ export function HistoryPanel({
                         ? compareSeries(history.points, second.data.points).length
                         : history.points.length,
                     )}{" "}
-                    {isLocal ? (bn ? "দর" : "prices") : bn ? "দিনের দর" : "trading days"}
+                    {isLocal
+                      ? (bn ? "দর" : history.points.length === 1 ? "price" : "prices")
+                      : bn ? "দিনের দর" : "trading days"}
                   </>
                 )}
                 {range && history && history.points.length > 0 && (
@@ -746,7 +753,7 @@ export function HistoryPanel({
             loadError={year.isError}
             loading={year.isPending}
             retry={() => void year.refetch()}
-            noticeSlug={local?.slug}
+            localSlug={local?.slug}
             local={isLocal}
             locale={locale}
             points={year.data?.points ?? []}

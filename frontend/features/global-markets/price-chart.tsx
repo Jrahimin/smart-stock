@@ -44,7 +44,7 @@ export function PriceChart({
   candles,
   overlay,
   asOf,
-  verifiedAt,
+  localCheckedAt,
   label,
   otherLabel,
 }: {
@@ -55,7 +55,7 @@ export function PriceChart({
   candles: boolean;
   overlay: "sma20" | "sma50" | "sma200" | null;
   asOf: string;
-  verifiedAt?: string | null;
+  localCheckedAt?: string | null;
   label: string;
   otherLabel: string;
 }) {
@@ -121,7 +121,7 @@ export function PriceChart({
     const notes = new Map<Time, { text: string; value: number }>();
     const note = (time: Time, value: number, text: string) => notes.set(time, { text, value });
     const format = (p: Point) =>
-      dateLabel(locale, p.time, p.quality === "notice_time") +
+      dateLabel(locale, p.time, p.quality === "notice_time" || p.quality === "local_reference") +
       " · " +
       price(p.value) +
       ((history.asset === "gold" || history.asset === "silver") && p.quality === "reference"
@@ -181,7 +181,7 @@ export function PriceChart({
         note(ts, p.value, format(p));
       }
       const last = points.at(-1) ?? history.carry_in;
-      const checked = verifiedAt ? (Math.min(end, timestamp(verifiedAt)) as UTCTimestamp) : undefined;
+      const checked = localCheckedAt ? (Math.min(end, timestamp(localCheckedAt)) as UTCTimestamp) : undefined;
       if (last && checked && checked >= Math.max(start, timestamp(last.time))) {
         values.set(checked, last.value);
         note(checked, last.value, format(last));
@@ -294,7 +294,7 @@ export function PriceChart({
       node.removeEventListener("pointerdown", resumePointer, true);
       chart.unsubscribeCrosshairMove(crosshair);
     };
-  }, [history, compare, locale, candles, overlay, asOf, verifiedAt, theme, label, otherLabel, wholeBdt]);
+  }, [history, compare, locale, candles, overlay, asOf, localCheckedAt, theme, label, otherLabel, wholeBdt]);
 
   return (
     <>

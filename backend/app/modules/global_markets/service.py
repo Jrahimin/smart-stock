@@ -19,6 +19,10 @@ from app.modules.global_markets.catalog import (
     BROAD_DOLLAR,
     CATALOG,
     FX_URL,
+    LOCAL,
+    LOCAL_GOLD_PROVIDER,
+    LOCAL_GOLD_QUALITY,
+    LOCAL_GOLD_URL,
     PURITIES,
     TROY_OUNCE_GRAMS,
     Asset,
@@ -40,6 +44,10 @@ from app.modules.global_markets.schemas import (
     Quote,
     SyncHealth,
 )
+
+
+LOCAL_GOLD_SLUGS = {asset.slug for asset in LOCAL}
+LOCAL_GOLD_MAX_AGE = timedelta(hours=24)
 
 
 class UnknownMarket(ValueError):
@@ -84,6 +92,13 @@ class MarketService:
     def quote(self, asset: Asset, rows: list[GlobalPrice], now: datetime) -> Quote:
         kind = {"local": "event", "fx": "daily"}.get(asset.category, "quote")
         latest = max((r for r in rows if r.kind == kind), key=lambda r: r.source_at, default=None)
+        local_reference = max(
+            (r for r in rows if r.quality == LOCAL_GOLD_QUALITY),
+            key=lambda r: r.period_at,
+            default=None,
+        ) if asset.slug in LOCAL_GOLD_SLUGS else None
+        if local_reference is not None:
+            latest = local_reference
         friday_close = None
         closed = asset.category == "metal" and metal_closed(now)
         friday = metal_weekend_friday(now)
@@ -94,6 +109,8 @@ class MarketService:
             if friday_close is not None:
                 latest = friday_close
         stamp = latest.source_at if latest else None
+        if local_reference is not None:
+            stamp = local_reference.period_at
         if friday_close is not None and friday_close.kind == "daily":
             stamp = friday_close.period_at
         status = freshness(asset, stamp, now, self.settings.global_markets_quote_minutes)
@@ -103,7 +120,9 @@ class MarketService:
             # Weekend quotes can keep moving their timestamp before the session reopens.
             status = "stale"
         source = (
-            BAJUS_URL
+            LOCAL_GOLD_URL
+            if asset.slug in LOCAL_GOLD_SLUGS
+            else BAJUS_URL
             if asset.category == "local"
             else FX_URL
             if asset.category == "fx"
@@ -115,9 +134,10 @@ class MarketService:
             category=asset.category,
             currency=asset.currency,
             unit=asset.unit,
-            provider=asset.provider,
+            provider=latest.provider if local_reference is not None else asset.provider,
             price=latest.price if latest else None,
             as_of=stamp,
+            source_generated_at=local_reference.source_at if local_reference is not None else None,
             quality=latest.quality if latest else None,
             source_url=latest.source_url if latest else source,
             vat=latest.vat if latest else None,
@@ -134,8 +154,13 @@ class MarketService:
             q.valid_until = stamp + lifetime
         if latest and asset.category == "local":
             prior = max(
-                (r for r in rows if r.kind == "event" and r.source_at < stamp),
-                key=lambda r: r.source_at,
+                (
+                    r for r in rows
+                    if (r.kind == "event" or r.quality == LOCAL_GOLD_QUALITY)
+                    and r.period_at < latest.period_at
+                    and r.price != latest.price
+                ),
+                key=lambda r: r.period_at,
                 default=None,
             )
             if prior:
@@ -172,6 +197,16 @@ class MarketService:
                     quote.freshness = "stale"
             for a in await self.repo.assets([s for s in self.assets if s.startswith("bajus-")]):
                 q = quotes[a.slug]
+                if q.quality == LOCAL_GOLD_QUALITY:
+                    q.checked_at = a.last_success_at
+                    if q.checked_at:
+                        q.valid_until = q.checked_at + LOCAL_GOLD_MAX_AGE
+                        if now < q.valid_until:
+                            q.freshness = "fresh"
+                    continue
+                if a.slug in LOCAL_GOLD_SLUGS:
+                    # Preserve the last historical rate while the new feed starts up.
+                    continue
                 q.notice_pending = a.notice_pending
                 q.detected_notice_url = a.detected_notice_url
                 q.detected_notice_at = a.detected_notice_at
@@ -227,7 +262,7 @@ class MarketService:
                     spot_per_gram=equivalent,
                     spot_per_bhori=equivalent * BHORI_GRAMS if equivalent else None,
                     difference_per_gram=local - equivalent
-                    if local and equivalent and official.freshness == "notice"
+                    if local and equivalent and official.freshness == "fresh"
                     else None,
                     official=official,
                     friday_estimate=friday_estimate,
@@ -294,15 +329,15 @@ class MarketService:
         if local:
             events = await self.repo.records(slug, start_at, now)
             official_dates = {r.source_at.astimezone(DHAKA).date() for r in events if r.kind == "event"}
-            events = [r for r in events if r.kind == "event" or (
+            events = [r for r in events if r.kind == "event" or r.quality == LOCAL_GOLD_QUALITY or (
                 r.kind == "daily" and r.quality == "reference"
                 and r.source_at.astimezone(DHAKA).date() not in official_dates
             )]
             prior = await self.repo.prior_event(slug, start_at)
             if prior and not events:
                 states = await self.repo.assets([slug])
-                verified = states[0].last_success_at if states else None
-                if not verified or verified < start_at:
+                checked = states[0].last_success_at if states else None
+                if not checked or checked < start_at:
                     prior = None
             return History(
                 asset=slug,
@@ -371,12 +406,18 @@ class MarketService:
                 now,
                 self.settings.global_markets_quote_minutes,
             )
-            if state == "notice" and not self.current_notice(a, now):
-                state = "stale"
+            if state == "notice":
+                if slug in LOCAL_GOLD_SLUGS:
+                    state = (
+                        "fresh" if samples and a and a.last_success_at
+                        and now - a.last_success_at < LOCAL_GOLD_MAX_AGE else "stale"
+                    )
+                elif not self.current_notice(a, now):
+                    state = "stale"
             result.append(
                 SyncHealth(
                     asset=slug,
-                    provider=spec.provider,
+                    provider=LOCAL_GOLD_PROVIDER if slug in LOCAL_GOLD_SLUGS else spec.provider,
                     observations=count or 0,
                     daily=daily or 0,
                     samples=samples or 0,

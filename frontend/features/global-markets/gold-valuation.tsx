@@ -41,7 +41,7 @@ export function GoldValuation({
   const official = rate?.official;
   const localAvailable = rate?.per_gram != null;
   const spotAvailable = rate?.spot_per_gram != null;
-  const currentLocal = localAvailable && official?.freshness === "notice";
+  const currentLocal = localAvailable && official?.freshness === "fresh";
   const defaultBasis = currentLocal ? "local" : spotAvailable ? "spot" : "custom";
   const chosen =
     basis === "auto" || (basis === "spot" && !spotAvailable) || (basis === "local" && !currentLocal)
@@ -59,13 +59,11 @@ export function GoldValuation({
   const spot = data?.assets.find((a) => a.slug === "gold");
   const basisLabel =
     chosen === "local"
-      ? bn
-        ? "বাজুস"
-        : "BAJUS"
+      ? copy.localGoldRate
       : chosen === "spot"
         ? copy.internationalSpotEstimate
         : copy.personalRate;
-  const sourceDate = chosen === "local" ? official?.as_of : chosen === "spot" ? spot?.as_of : null;
+  const sourceDate = chosen === "local" ? official?.checked_at : chosen === "spot" ? spot?.as_of : null;
   const note = [
     purityLabel(locale, purity),
     numeral(locale, weight, 4) +
@@ -114,8 +112,8 @@ export function GoldValuation({
           : value;
   const resultLabel = buying
     ? bn
-      ? "মোট কেনার খরচ"
-      : "Total purchase cost"
+      ? "আনুমানিক কেনার খরচ"
+      : "Estimated purchase cost"
     : selling
       ? bn
         ? "আনুমানিক বিক্রয়মূল্য"
@@ -232,7 +230,7 @@ export function GoldValuation({
               {copy.valuationBasis}
               <select value={chosen} onChange={(e) => setBasis(e.target.value as typeof basis)}>
                 <option disabled={!currentLocal} value="local">
-                  {copy.publishedBAJUSRate}
+                  {copy.localGoldRate}
                 </option>
                 <option disabled={!spotAvailable} value="spot">
                   {copy.internationalSpotEquivalent}
@@ -336,10 +334,12 @@ export function GoldValuation({
           </div>
           <p className="gm-note">
             {chosen === "local" && official?.vat === "included"
-              ? copy.thisNoticeIncludesVAT
+              ? copy.localRateIncludesVAT
               : chosen === "local" && official?.vat === "excluded"
-                ? copy.thisNoticeExcludesVAT
-                : ""}
+                ? copy.localRateExcludesVAT
+                : chosen === "local" && buying
+                  ? copy.localRateVATUnspecified
+                  : ""}
             {chosen === "spot"
               ? copy.spotEstimatesExcludeVATMakingChargesAndStones
               : copy.makingChargesAndStonesAreSeparate}

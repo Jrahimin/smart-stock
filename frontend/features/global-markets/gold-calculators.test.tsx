@@ -14,15 +14,16 @@ const quote: Quote = {
   category: "local",
   currency: "BDT",
   unit: "gram",
-  provider: "BAJUS",
-  source_url: "https://www.bajus.org/gold-price",
+  provider: "Gold Price Bangladesh",
+  source_url: "https://gold-price.bd/api/gold/latest.json",
   price: "17955",
-  freshness: "notice",
-  vat: "included",
+  freshness: "fresh",
+  vat: "unspecified",
   as_of: "2026-12-04T18:00:00Z",
   verified_at: null,
+  checked_at: "2026-12-05T12:00:00Z",
   change_pct: null,
-  quality: "notice",
+  quality: "local_reference",
   sparkline: [],
 };
 const market: Overview = {
@@ -43,15 +44,15 @@ const market: Overview = {
   ],
 };
 
-it("marks only a current BAJUS notice as verified, including when it has a revision", () => {
+it("labels the successful check and keeps the last local rate visible when stale", () => {
   const props = { locale: "en" as const, purity: "22k", onPurity: () => {}, showHistory: () => {} };
   const rate = { ...market.gold_rates[0], official: { ...quote, change_per_gram: "585" } };
   const { rerender } = render(<GoldBoard {...props} data={{ ...market, gold_rates: [rate] }} />);
-  expect(screen.getByText(/✓ Verified/)).toBeTruthy();
+  expect(screen.getByText(/^Checked /)).toBeTruthy();
   rerender(<GoldBoard {...props} data={{ ...market, gold_rates: [
     { ...rate, official: { ...rate.official, freshness: "stale" } },
   ] }} />);
-  expect(screen.queryByText(/✓ Verified/)).toBeNull();
+  expect(screen.getByText(/^Last available rate/)).toBeTruthy();
 });
 
 it("labels the dated Friday estimate until a fresh spot quote replaces it", () => {
@@ -137,11 +138,11 @@ it("applies historical USD and FX changes multiplicatively and keeps stale spot 
   expect(screen.getByText("This estimate needs recent spot and FX rates.")).toBeTruthy();
 });
 
-it("uses the published VAT-inclusive rate as-is and itemizes only the amounts entered in Buy mode", () => {
+it("uses the local rate as-is and adds only amounts entered in Buy mode when VAT is unspecified", () => {
   render(<GoldValuation locale="en" purity="22k" onPurity={() => {}} data={market} />);
   expect(screen.getByText("৳2,09,427")).toBeTruthy();
-  expect(screen.getByText(/published BAJUS rate includes VAT/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Buy" }));
+  expect(screen.getByText(/does not specify whether VAT is included/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Workmanship (৳)"), { target: { value: "1200" } });
   fireEvent.change(screen.getByLabelText("Separately quoted tax (৳)"), {
     target: { value: "300" },

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 Currency = Literal["USD", "BDT"]
 Kind = Literal["quote", "daily", "event"]
-Quality = Literal["sample", "reference", "ohlc", "notice_date", "notice_time"]
+Quality = Literal["sample", "reference", "ohlc", "notice_date", "notice_time", "local_reference"]
 Freshness = Literal["fresh", "closed", "awaiting_quote", "stale", "notice", "unavailable"]
 VatBasis = Literal["included", "excluded", "unspecified"]
 Period = Literal["1w", "1m", "3m", "6m", "1y", "ytd", "all"]
@@ -40,6 +40,8 @@ class Quote(BaseModel):
     source_url: str
     price: Decimal | None = None
     as_of: datetime | None = None
+    source_generated_at: datetime | None = None
+    checked_at: datetime | None = None
     valid_until: datetime | None = None
     verified_at: datetime | None = None
     quality: Quality | None = None

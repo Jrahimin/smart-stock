@@ -18,6 +18,7 @@ from app.modules.global_markets.providers import (
     daily_bar,
     fetch_json,
     fx_history,
+    local_gold_rates,
     metal_reference_history,
     midnight,
     published_notice,
@@ -121,6 +122,15 @@ async def test_local_history_prefers_official_notice_without_replacing_current_q
     history = await service.history("bajus-22k", "1w", "BDT", NOW)
     assert [p.value for p in history.points] == [120]
     assert service.quote(CATALOG["bajus-22k"], [reference, notice], NOW).price == 120
+
+
+def test_local_change_skips_unchanged_source_transition():
+    older = row("bajus-22k", DAY - timedelta(days=2), 17370, kind="event")
+    same = row("bajus-22k", DAY - timedelta(days=1), 17955, kind="event")
+    latest = row("bajus-22k", DAY, 17955, kind="quote")
+    latest.quality = "local_reference"
+    quote = MarketService(None, SETTINGS).quote(CATALOG["bajus-22k"], [older, same, latest], NOW)
+    assert quote.change_per_gram == Decimal("585")
 
 
 async def test_completed_daily_bar_validates_window_and_range():
@@ -248,17 +258,29 @@ async def test_historical_bdt_uses_matching_day_and_suppresses_converted_ohlc():
 async def test_overview_purity_bhori_and_stale_or_missing_fx():
     spec = BajusNotice.model_validate(NOTICE)
     notices = [GlobalPrice(**r.model_dump()) for r in spec.observations(NOW)]
+    feed = {
+        "commodity": "gold", "currency": "BDT", "unit": "gram", "bhoriInGrams": 11.664,
+        "source": "https://www.bajus.org/gold-price",
+        "lastUpdate": (NOW - timedelta(days=1)).isoformat(),
+        "latest": {"k22": 8000, "k21": 7600, "k18": 6900, "traditional": 6000},
+    }
+    async with client(lambda _: httpx.Response(200, json=feed)) as http:
+        rates = await local_gold_rates(http, NOW)
+        assert all(r.source_at != r.period_at and r.vat == "unspecified" for r in rates)
+    with pytest.raises(ValueError):
+        async with client(lambda _: httpx.Response(200, json={**feed, "latest": {"k22": 8000}})) as http:
+            await local_gold_rates(http, NOW)
     gold = row("gold", DAY, Decimal("3110.34768"), kind="quote", hour=12)
     fx = row("usd-bdt", DAY, 120)
     repo = SimpleNamespace(
-        recent=AsyncMock(return_value=[gold, fx, *notices]),
+        recent=AsyncMock(return_value=[gold, fx, *notices, *(GlobalPrice(**r.model_dump()) for r in rates)]),
         assets=AsyncMock(
             return_value=[
                 SimpleNamespace(
                     slug=r.asset,
                     last_success_at=NOW,
-                    last_error=None,
-                    notice_pending=False,
+                    last_error="temporary failure",
+                    notice_pending=True,
                     detected_notice_url=None,
                     detected_notice_at=None,
                 )
@@ -271,9 +293,9 @@ async def test_overview_purity_bhori_and_stale_or_missing_fx():
     value = result.gold_rates[0]
     assert value.spot_per_gram == 11000 and value.per_bhori == Decimal("93312")
     assert value.difference_per_gram == -3000 and result.gold_rates[-1].spot_per_gram is None
-    repo.assets.return_value[0].notice_pending = True
-    pending = (await service.overview(NOW)).gold_rates[0]
-    assert pending.official.freshness == "stale" and pending.difference_per_gram is None
+    assert value.official.freshness == "fresh" and not value.official.notice_pending
+    assert value.official.checked_at == NOW and value.official.as_of == NOW
+    assert value.official.source_generated_at == NOW - timedelta(days=1)
     old = await service.overview(NOW + timedelta(days=10))
     assert (
         old.gold_rates[0].spot_per_gram is None and old.gold_rates[0].official.freshness == "stale"

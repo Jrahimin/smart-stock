@@ -233,8 +233,8 @@ export function GoldDynamics({
               </div>
               <p className="gm-note">
                 {bn
-                  ? "সোনার দাম বদলানোর পর ডলার রেট কতটা প্রভাব ফেলেছে, তা দেখানো হয়েছে। বাজুসের গয়নার দাম আলাদা।"
-                  : "The dollar contribution applies to gold’s changed value. BAJUS jewellery prices are separate."}
+                  ? "সোনার দাম বদলানোর পর ডলার রেট কতটা প্রভাব ফেলেছে, তা দেখানো হয়েছে। দেশের গয়নার দাম আলাদা।"
+                  : "The dollar contribution applies to gold’s changed value. Bangladesh jewellery prices are separate."}
               </p>
               <Link
                 className="gm-dynamics-action"

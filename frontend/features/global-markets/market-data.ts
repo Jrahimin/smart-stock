@@ -2,7 +2,7 @@ import type { AppLocale } from "@/lib/locale/app-locale";
 
 export const TROY_OUNCE_GRAMS = 31.1034768;
 export const MARKETS_PATH = "/wealth/global-markets";
-export const BAJUS_URL = "https://www.bajus.org/gold-price";
+export const LOCAL_GOLD_URL = "https://gold-price.bd/";
 export type Currency = "USD" | "BDT";
 export type Period = "1w" | "1m" | "3m" | "6m" | "1y" | "all" | "ytd";
 export type Quote = {
@@ -15,6 +15,7 @@ export type Quote = {
   source_url: string;
   price: string | null;
   as_of: string | null;
+  checked_at?: string | null;
   valid_until?: string | null;
   verified_at: string | null;
   freshness: "fresh" | "stale" | "notice" | "closed" | "awaiting_quote" | "unavailable";
@@ -114,6 +115,17 @@ export function wholeTaka(locale: AppLocale, value: number | string | null | und
 export function percent(locale: AppLocale, value: number | null | undefined) {
   return value == null ? "—" : (value > 0 ? "+" : "") + numeral(locale, value) + "%";
 }
+export function localRateStatus(locale: AppLocale, quote?: Quote | null) {
+  const bn = locale === "bn";
+  if (!quote?.price) return bn ? "দর পাওয়া যায়নি" : "Rate unavailable";
+  if (quote.freshness === "fresh" && quote.checked_at) {
+    return (bn ? "দর দেখা হয়েছে " : "Checked ") + dateLabel(locale, quote.checked_at, true);
+  }
+  const date = quote.checked_at ?? quote.as_of;
+  const label = bn ? "শেষ পাওয়া দর" : "Last available rate";
+  return date ? label + " · " + dateLabel(locale, date) : label;
+}
+
 export function dateLabel(locale: AppLocale, value?: string | null, includeTime = false) {
   if (!value) return "—";
   return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
