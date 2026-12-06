@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Droplets, Lightbulb, Scale, Sparkles, TrendingDown } from "lucide-react";
 import { useMemo } from "react";
 
@@ -36,6 +37,7 @@ export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppL
   return (
     <div className="wealth-workspace-view">
       <WealthSubNav locale={locale} />
+      <Link className="wealth-gold-entry" href="/wealth/global-markets"><Image src="/wealth/gold-bangles.webp" width="64" height="43" alt="" />{locale === "bn" ? "এক ভরি সোনার দাম কত?" : "What is one bhori of gold worth?"}<span aria-hidden="true">↗</span></Link>
       <WealthOverviewGuide locale={locale} />
 
       {isLoading ? (

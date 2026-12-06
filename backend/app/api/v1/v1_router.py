@@ -16,6 +16,7 @@ from app.modules.admin_email_campaigns.admin_email_campaigns_router import (
 from app.modules.admin_jobs.admin_jobs_router import router as admin_jobs_router
 from app.modules.admin_users.admin_users_router import router as admin_users_router
 from app.modules.auth.auth_router import router as auth_router
+from app.modules.global_markets.router import router as global_markets_router
 from app.modules.indicators.indicators_router import router as indicators_router
 from app.modules.market_dashboard.market_dashboard_router import router as market_dashboard_router
 from app.modules.market_data.market_data_router import router as market_data_router
@@ -49,6 +50,7 @@ router.include_router(watchlists_router)
 router.include_router(portfolios_router)
 router.include_router(user_preferences_router)
 router.include_router(wealth_router)
+router.include_router(global_markets_router)
 router.include_router(tax_planner_v2_public)
 router.include_router(market_data_router)
 router.include_router(market_dashboard_router)

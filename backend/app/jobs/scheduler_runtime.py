@@ -5,6 +5,7 @@ from app.jobs.email_campaign_scheduler import (
     start_email_campaign_scheduler,
     stop_email_campaign_scheduler,
 )
+from app.jobs.global_markets import start_global_markets_scheduler, stop_global_markets_scheduler
 from app.jobs.market_data_scheduler import (
     daily_market_sync_scheduler,
     market_snapshot_scheduler,
@@ -22,6 +23,8 @@ logger = logging.getLogger(__name__)
 async def start_application_schedulers() -> None:
     settings = get_settings()
     await system_job_queue_runtime.start()
+    if settings.global_markets_sync_enabled:
+        start_global_markets_scheduler()
 
     if settings.market_snapshot_scheduler_enabled:
         market_snapshot_scheduler.start()
@@ -52,6 +55,7 @@ async def start_application_schedulers() -> None:
 
 
 async def stop_application_schedulers() -> None:
+    stop_global_markets_scheduler()
     logger.info("Stopping portfolio summary email scheduler")
     stop_portfolio_summary_scheduler()
 

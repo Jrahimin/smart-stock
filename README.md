@@ -29,6 +29,8 @@ Details: [`backend/docs/stocks.md`](backend/docs/stocks.md).
 
 ## Market data commands
 
+Global Markets lives in the Wealth submenu. Its gold valuations, public feeds and scheduler have an independent data model. [Global Markets operations](backend/docs/global_markets.md)
+
 Run from **`backend/`** with venv active and `.env` loaded. Trade dates default to **today in Asia/Dhaka** unless `--date` is set.
 
 | Goal | Command |

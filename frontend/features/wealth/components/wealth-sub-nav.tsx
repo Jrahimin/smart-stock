@@ -11,7 +11,7 @@ import { WEALTH_CALCULATOR_NAV_ITEMS } from "@/features/wealth/catalog/wealth-ca
 import { getWealthLandingLanguage, type WealthLandingLanguage } from "@/features/wealth/wealth-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
-type WealthSubNavKey = "overview" | "taxPlanner" | "snapshot" | "timeTravel" | "compare";
+type WealthSubNavKey = "overview" | "taxPlanner" | "snapshot" | "timeTravel" | "compare" | "globalMarkets";
 
 const WEALTH_SUB_NAV_ITEMS: Array<{
   href: string;
@@ -44,12 +44,13 @@ const WEALTH_SUB_NAV_ITEMS: Array<{
     icon: "⇄",
     match: (path: string) => path.startsWith("/wealth/compare"),
   },
+  { href: "/wealth/global-markets", key: "globalMarkets", icon: "◎", match: (path) => path.startsWith("/wealth/global-markets") },
 ] as const;
 
 export function WealthSubNav({ locale }: { locale?: AppLocale }) {
   const pathname = usePathname();
   const language = getWealthLandingLanguage(locale ?? "en");
-  const [overview, taxPlanner, snapshot, calendar, compare] = WEALTH_SUB_NAV_ITEMS;
+  const [overview, taxPlanner, snapshot, calendar, compare, markets] = WEALTH_SUB_NAV_ITEMS;
 
   return (
     <div className="wealth-sub-nav-shell">
@@ -57,13 +58,14 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
         <span aria-hidden="true" className="wealth-sub-nav-brand-icon">
           ◆
         </span>
-        <span className="wealth-sub-nav-brand-text">Wealth Workspace</span>
+        <span className="wealth-sub-nav-brand-text">{locale === "bn" ? "সম্পদ পরিকল্পনা" : "Wealth Workspace"}</span>
       </span>
 
       <span aria-hidden="true" className="wealth-sub-nav-divider" />
 
       <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" data-guide="wealth-menu">
         <WealthSubNavLink item={overview} label={language.nav[overview.key]} pathname={pathname} />
+        <WealthSubNavLink item={markets} label={language.nav.globalMarkets} pathname={pathname} />
         <WealthCalculatorsNavItem copy={language.nav} pathname={pathname} />
         <WealthSubNavLink item={taxPlanner} label={language.nav[taxPlanner.key]} pathname={pathname} guideId="wealth-tax-planner" />
         <span data-guide="wealth-other-tools" className="wealth-sub-nav-guide-group">

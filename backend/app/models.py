@@ -1557,3 +1557,63 @@ class TradingShadowOutcome(UUIDPrimaryKeyMixin, Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp(), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GlobalAsset(Base):
+    __tablename__ = "global_assets"
+
+    slug: Mapped[str] = mapped_column(String(40), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(24))
+    category: Mapped[str] = mapped_column(String(16))
+    currency: Mapped[str] = mapped_column(String(3))
+    unit: Mapped[str] = mapped_column(String(16))
+    provider: Mapped[str] = mapped_column(String(80))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(120))
+    detected_notice_url: Mapped[str | None] = mapped_column(Text)
+    detected_notice_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    detected_rate: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    notice_pending: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class GlobalPrice(Base):
+    __tablename__ = "global_asset_prices"
+    __table_args__ = (
+        CheckConstraint("price > 0", name="positive_price"),
+        CheckConstraint("kind IN ('quote','daily','event')", name="observation_kind"),
+        CheckConstraint("volume IS NULL OR volume >= 0", name="nonnegative_volume"),
+        CheckConstraint(
+            "(open IS NULL AND high IS NULL AND low IS NULL) OR "
+            "(open IS NOT NULL AND high IS NOT NULL AND low IS NOT NULL AND "
+            "low > 0 AND low <= least(open,price) AND high >= greatest(open,price))",
+            name="valid_bar",
+        ),
+    )
+
+    asset: Mapped[str] = mapped_column(ForeignKey("global_assets.slug"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    period_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    source_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ingested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    price: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    open: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    high: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    low: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    volume: Mapped[Decimal | None] = mapped_column(Numeric(30, 8))
+    provider: Mapped[str] = mapped_column(String(80))
+    quality: Mapped[str] = mapped_column(String(16))
+    source_url: Mapped[str] = mapped_column(String(512))
+    vat: Mapped[str | None] = mapped_column(String(16))
+
+
+class GlobalSyncWindow(Base):
+    """Provider-wide reservations survive worker restarts and concurrent backfills."""
+
+    __tablename__ = "global_market_sync_windows"
+
+    channel: Mapped[str] = mapped_column(String(40), primary_key=True)
+    next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

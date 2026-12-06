@@ -1,5 +1,59 @@
 # Smart Stock API Collection
 
+## Global Markets
+
+All four GET endpoints use the standard `ApiResponse` envelope. Prices with decimal precision are JSON strings in the overview. Chart coordinates and percentages are numbers. Dates use ISO 8601. The examples project representative fields with `jq`. Current responses depend on local ingestion and exposure settings. [Calculations and operator guide](global_markets.md)
+
+### GET /api/v1/global-markets/overview
+
+Public aggregate of enabled benchmarks, last observation, freshness, native movement and short history. The four purity rows contain the official price, spot equivalent and difference where available. Unavailable amounts are null. A disabled BAJUS feed yields null official records. The overview cache lasts up to 60 seconds and expires before the earliest active validity deadline. When a comparable previous observation exists, `change_from_date` identifies the same-provider baseline for `change_pct`. A zero is an observed unchanged price and null means comparison is unavailable. Quotes expose `valid_until`, optional `last_close` and `close_date`, and local notices may expose `change_per_gram` from the preceding recorded notice.
+
+```sh
+curl -s "$API/api/v1/global-markets/overview" | jq '.data | {bhori_grams, bajus_public, first_market: (.assets[0] | {slug, currency, unit})}'
+```
+
+```json
+{"bhori_grams":"11.664","bajus_public":false,"first_market":{"slug":"gold","currency":"USD","unit":"troy_oz"}}
+```
+
+### GET /api/v1/global-markets/history/{slug}
+
+Public price series for `period=1w|1m|3m|6m|ytd|1y|all` (default `1m`). An optional `currency=USD|BDT` selects a supported display currency. Values default to the native unit. Each point includes its date, time, observation quality, optional official notice URL, price, and nullable OHLC, volume and observation-count SMA20/50/200. `indicators` includes its as-of date, calendar returns, range, RSI, volatility, trend, swing levels and pattern. For example, before any completed gold observations exist:
+
+```sh
+curl -s "$API/api/v1/global-markets/history/gold?period=1m&currency=BDT" | jq '.data | {asset,period,currency,points,carry_in,fx_missing}'
+```
+
+```json
+{"asset":"gold","period":"1m","currency":"BDT","points":[],"carry_in":null,"fx_missing":0}
+```
+
+For a published BAJUS series use `bajus-22k`, `bajus-21k`, `bajus-18k` or `bajus-traditional`. `carry_in` is an actual earlier effective event. Unknown and disabled instruments return 404. Unsupported currency combinations and invalid parameters return 422.
+
+Gold and silver points marked `reference` come from Frankfurter's blended daily metal rates. They carry a value and null OHLC/volume fields. A keyed Gold-API OHLC bar takes precedence for its date. The spot quote and its movement continue to use Gold-API data.
+
+### GET /api/v1/global-markets/comparison/dsex
+
+Public read-only DSEX price index observations from the preceding 365 calendar days. Each row has a date and positive index value. Only finalized DSE summaries with an OK quality flag and no suspicious prices qualify. The comparison uses shared dates across selected series. DSEX excludes dividends. Enabling this comparison can shorten both ends of the interval.
+
+For BAJUS, the overview exposes `notice_pending`, `detected_notice_url` and `detected_notice_at` separately from the imported source and verification time. A later failed board check leaves the detected identity intact. Detected amounts remain internal until reviewed.
+
+### GET /api/v1/global-markets/comparison/broad-dollar
+
+Returns stored Federal Reserve Board H.10 nominal broad dollar index observations (DTWEXBGS) in ascending date order. Each entry in `data` has an ISO `date` and numeric index `value` (January 2006 = 100). Missing publication dates are omitted. An empty list means the scheduler has not stored a successful download. The endpoint reads the database and never contacts FRED. [Series and attribution](https://fred.stlouisfed.org/series/DTWEXBGS)
+
+### GET /api/v1/global-markets/health
+
+Admin authentication is required. The response lists each enabled feed, observation count, separate daily/sample/notice counts, latest OHLC day, source-date coverage, last attempt, last success, freshness, error and retry time. Example from a fresh installation:
+
+```sh
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$API/api/v1/global-markets/health" | jq '.data[0] | {asset,observations,freshness,last_error}'
+```
+
+```json
+{"asset":"gold","observations":0,"freshness":"unavailable","last_error":null}
+```
+
 ## Health
 
 ### GET /api/v1/health

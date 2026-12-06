@@ -1,0 +1,51 @@
+.gm-preview,
+.gm-preview-quotes,
+.gm-preview-title,
+.gm-preview-quotes > a {
+  display: flex;
+  align-items: center;
+}
+.gm-preview {
+  gap: 16px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+.gm-preview-title {
+  gap: 7px;
+  color: var(--wealth-accent-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gm-preview-quotes {
+  flex: 1;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+}
+.gm-preview-quotes > a {
+  gap: 7px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.gm-preview-quotes span,
+.gm-preview-fallback,
+.gm-preview-quotes small {
+  color: var(--muted);
+}
+.gm-preview .pulse-sparkline {
+  max-width: 42px;
+  height: 16px;
+}
+@media (max-width: 700px) {
+  .gm-preview-quotes {
+    flex-basis: 100%;
+  }
+  .gm-preview .pulse-sparkline {
+    display: none;
+  }
+  .gm-preview-quotes > a {
+    font-size: 12px;
+  }
+}

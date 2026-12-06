@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { takeGoldDraft } from "../lib/gold-valuation-draft";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MetricCard } from "@/components/ui/metric-card";
 import { WealthInsightCard } from "@/features/wealth/components/wealth-insight-card";
@@ -54,8 +55,10 @@ export function WealthToolWorkspace({ toolSlug, locale }: WealthToolWorkspacePro
 
   const { result, isLoading, isError, refetch } = useWealthTool(toolSlug, inputs, assumptions);
 
+  const draft = useRef<ReturnType<typeof takeGoldDraft>>(null);
   useEffect(() => {
-    setInputs(initialInputs);
+    draft.current = toolSlug === "zakat" ? (takeGoldDraft("zakat") ?? draft.current) : null;
+    setInputs(draft.current ? {...initialInputs, gold:draft.current.amount} : initialInputs);
   }, [initialInputs, toolSlug]);
 
   const viewModel = result ? buildToolResultViewModel(result) : null;
@@ -121,6 +124,7 @@ export function WealthToolWorkspace({ toolSlug, locale }: WealthToolWorkspacePro
   return (
     <section className="wealth-tool-workspace">
       <WealthSubNav locale={locale} />
+      {toolSlug === "zakat" && draft.current && <p className="wealth-field-hint">{draft.current.note}</p>}
 
       <header className="wealth-hero-card wealth-tool-hero">
         <div className="wealth-hero-copy">

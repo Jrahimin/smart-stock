@@ -1,4 +1,5 @@
 "use client";
+import { takeGoldDraft } from "./lib/gold-valuation-draft";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -137,7 +138,7 @@ function createLiabilityDraft(option: SnapshotEntryOption): DraftLiability {
   };
 }
 
-export function MoneySnapshotDashboardView({ locale }: { locale: AppLocale }) {
+export function MoneySnapshotDashboardView({ locale, openGold = false }: { locale: AppLocale; openGold?: boolean }) {
   const copy = getWealthSnapshotLanguage(locale);
   const toolsCopy = getWealthToolsLanguage(locale);
   const { isAuthenticated } = useAuth();
@@ -146,8 +147,14 @@ export function MoneySnapshotDashboardView({ locale }: { locale: AppLocale }) {
   const [monthlySavings, setMonthlySavings] = useState("");
   const [assets, setAssets] = useState<DraftAsset[]>([]);
   const [liabilities, setLiabilities] = useState<DraftLiability[]>([]);
-  const [selectedOption, setSelectedOption] = useState<SnapshotEntryOption>(ENTRY_OPTIONS[0]);
-  const [assetDraft, setAssetDraft] = useState<DraftAsset>(createAssetDraft(ENTRY_OPTIONS[0]));
+  const initialOption = (openGold && ENTRY_OPTIONS.find(option => option.id === "gold")) || ENTRY_OPTIONS[0];
+  const [selectedOption, setSelectedOption] = useState<SnapshotEntryOption>(initialOption);
+  const [assetDraft, setAssetDraft] = useState<DraftAsset>(createAssetDraft(initialOption));
+  useEffect(() => {
+    if (!openGold) return;
+    const gold = takeGoldDraft("snapshot");
+    if (gold) setAssetDraft({...createAssetDraft(initialOption), value:gold.amount, metadata:{gold_weight:String(gold.grams),gold_weight_unit:"gram",notes:gold.note}});
+  }, [openGold,initialOption]);
   const [liabilityDraft, setLiabilityDraft] = useState<DraftLiability>(createLiabilityDraft(ENTRY_OPTIONS[7]));
   const [showProjectionDetails, setShowProjectionDetails] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -387,7 +394,7 @@ export function MoneySnapshotDashboardView({ locale }: { locale: AppLocale }) {
         <SnapshotCompletenessCard completeness={snapshotCompleteness} locale={locale} />
       </div>
 
-      <section className="wealth-panel wealth-snapshot-entry-panel">
+      <section id="snapshot-add" className="wealth-panel wealth-snapshot-entry-panel">
         <div className="wealth-section-heading">
           <p className="eyebrow">{copy.addSection.eyebrow}</p>
           <h2>{copy.addSection.title}</h2>

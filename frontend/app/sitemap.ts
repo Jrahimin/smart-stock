@@ -29,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           : 0.65,
   }));
 
+  wealthRoutes.push({url: buildWealthCanonical("/wealth/global-markets"), changeFrequency: "daily", priority: 0.8});
   const activeSymbols = await fetchServerApiData<ActiveStockSymbolDto[]>("/stocks/active-symbols", 3600);
   if (!activeSymbols?.length) {
     return [...marketRoutes, ...wealthRoutes];

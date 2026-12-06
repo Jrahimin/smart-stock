@@ -14,6 +14,7 @@ import {
   AdminSection,
 } from "@/features/admin/components/admin-data-table";
 import { AdminJobActionsMenu } from "@/features/admin/components/admin-job-actions";
+import { GlobalMarketHealth } from "@/features/admin/components/global-market-health";
 import { JobDetailsDrawer } from "@/features/admin/components/admin-job-details";
 import { AdminKpiCard, AdminKpiGrid } from "@/features/admin/components/admin-kpi-card";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
@@ -207,6 +208,7 @@ function AdminJobsContent() {
       ) : null}
 
       {executionsQuery.isLoading ? <AdminKpiSkeleton count={4} /> : null}
+      <GlobalMarketHealth />
 
       {executionsQuery.data ? (
         <>

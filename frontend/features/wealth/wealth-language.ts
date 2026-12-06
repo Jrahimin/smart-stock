@@ -19,6 +19,7 @@ type WealthLandingLanguage = {
   nav: {
     ariaLabel: string;
     overview: string;
+    globalMarkets: string;
     taxPlanner: string;
     snapshot: string;
     timeTravel: string;
@@ -127,6 +128,7 @@ const wealthLanguage = {
   en: {
     nav: {
       ariaLabel: "Wealth workspace",
+      globalMarkets: "Global Markets",
       overview: "Overview",
       taxPlanner: "Tax Planner",
       snapshot: "Snapshot",
@@ -354,12 +356,13 @@ const wealthLanguage = {
     bn: {
     nav: {
       ariaLabel: "Wealth Workspace",
-      overview: "Overview",
-      taxPlanner: "Tax Planner",
-      snapshot: "Money Snapshot",
-      timeTravel: "Time Travel",
-      compare: "DPS vs FDR",
-      calculators: "Calculators",
+      globalMarkets: "বিশ্ববাজার",
+      overview: "এক নজরে",
+      taxPlanner: "কর পরিকল্পনা",
+      snapshot: "সম্পদের হিসাব",
+      timeTravel: "সময় ভ্রমণ",
+      compare: "ডিপিএস ও এফডিআর",
+      calculators: "হিসাব করুন",
       localeSwitcherAria: "Wealth Workspace-এর ভাষা",
     },
 
