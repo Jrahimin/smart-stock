@@ -16,6 +16,17 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
+        # Market behaviour is maintained here; only the provider credential comes from the environment.
+        def without_market_options(source):
+            return lambda: {
+                key: value for key, value in source().items()
+                if not key.startswith("global_markets_") or key == "global_markets_gold_api_key"
+            }
+
+        return (init_settings, without_market_options(env_settings), without_market_options(dotenv_settings), file_secret_settings)
+
     app_name: str = "Smart Stock API"
     app_env: AppEnvironment = AppEnvironment.LOCAL
     debug: bool = False
@@ -46,9 +57,9 @@ class Settings(BaseSettings):
     run_scheduler: bool = False
     global_markets_sync_enabled: bool = True
     global_markets_assets: str = "gold,silver,usd-bdt"
-    global_markets_quote_minutes: int = Field(default=30, ge=15, le=240)
+    global_markets_quote_minutes: int = Field(default=15, ge=15, le=240)
     global_markets_gold_api_key: str | None = None
-    global_markets_bajus_public: bool = False
+    global_markets_bajus_public: bool = True
     global_markets_jewellery_presets: list[JewelleryPreset] = []
     global_markets_crypto_public: bool = False
     daily_market_sync_scheduler_enabled: bool = True
