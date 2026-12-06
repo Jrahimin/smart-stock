@@ -121,8 +121,10 @@ async def fx_history(client: httpx.AsyncClient, start: date, end: date) -> list[
     result = {}
     for row in rows:
         day = date.fromisoformat(row["date"])
-        if (row["base"], row["quote"]) != ("USD", "BDT") or not start <= day <= end:
+        if (row["base"], row["quote"]) != ("USD", "BDT"):
             raise ValueError("Unexpected FX series")
+        if not start <= day <= end:
+            continue
         stamp = midnight(day)
         result[day] = Observation(
             asset="usd-bdt",

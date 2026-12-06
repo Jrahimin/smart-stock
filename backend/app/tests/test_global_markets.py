@@ -99,6 +99,18 @@ async def test_fx_validates_pair_and_dates():
             await fx_history(c, DAY, DAY)
 
 
+async def test_fx_history_ignores_extra_dates_and_preserves_requested_rates():
+    rows = [
+        {"date": (DAY + timedelta(days=offset)).isoformat(), "base": "USD", "quote": "BDT", "rate": 120 + offset}
+        for offset in (-1, 0, 1)
+    ]
+    async with client(lambda request: httpx.Response(200, json=rows)) as c:
+        result = await fx_history(c, DAY, DAY)
+    assert len(result) == 1
+    assert result[0].period_at == midnight(DAY)
+    assert result[0].price == Decimal("120")
+
+
 async def test_completed_daily_bar_validates_window_and_range():
     d = DAY - timedelta(days=2)
 
@@ -259,7 +271,7 @@ async def test_overview_purity_bhori_and_stale_or_missing_fx():
 
 @pytest.mark.parametrize("slug", ["bitcoin", "bajus-22k", "not-a-market"])
 async def test_disabled_or_unknown_market_is_private_on_direct_route(slug):
-    s = Settings(_env_file=None, global_markets_assets="gold,bitcoin")
+    s = Settings(_env_file=None, global_markets_assets="gold,bitcoin", global_markets_bajus_public=False)
     assert [a.slug for a in public_assets(s)] == ["gold"]
     with pytest.raises(UnknownMarket):
         await MarketService(None, s).history(slug, "1w", None, NOW)
@@ -277,7 +289,7 @@ def test_spot_quote_ignores_later_bar_and_stale_friday_fallback():
     quote = row("gold", DAY, 100, kind="quote", hour=12)
     bar = row("gold", DAY, 95, hour=23, ohlc=(94, 100, 90))
     result = service.quote(CATALOG["gold"], [bar, quote], NOW)
-    assert result.price == 100 and result.valid_until == NOW + timedelta(minutes=90)
+    assert result.price == 100 and result.valid_until == NOW + timedelta(minutes=45)
     assert service.quote(CATALOG["gold"], [bar], NOW).price is None
     sat = datetime(2026, 12, 5, 10, tzinfo=UTC)
     assert freshness(CATALOG["gold"], sat - timedelta(hours=62), sat, 30) == "stale"
