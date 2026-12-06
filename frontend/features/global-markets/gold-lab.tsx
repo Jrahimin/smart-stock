@@ -140,7 +140,7 @@ export function GoldLab({
           </div>
           <div className="gm-scenario-outcome">
             <div className="gm-result" aria-live="polite">
-              <small>{bn ? "বিশ্বদরে সম্ভাব্য মূল্য" : "Projected world gold value"}</small>
+              <small>{bn ? "এই পরিস্থিতিতে আনুমানিক মূল্য" : "Estimated value in this scenario"}</small>
               <strong>{money(locale, result == null ? null : Math.round(result))}</strong>
               <small>
                 {result != null

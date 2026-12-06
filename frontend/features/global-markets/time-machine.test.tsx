@@ -20,6 +20,7 @@ vi.mock("./queries", () => ({
 
 it("compares gold, silver and dollars over the selected lookback", () => {
   render(<TimeMachine locale="en" />);
+  expect(screen.getByText("See how your money would have performed over time.")).toBeTruthy();
   const results = within(screen.getByRole("list"));
   expect(results.getAllByRole("listitem")).toHaveLength(3);
   for (const name of ["Spot gold", "Silver", "US dollar"]) {

@@ -7,8 +7,11 @@ import type { AppLocale } from "@/lib/locale/app-locale";
 import "./wealth-artwork.css";
 
 const tools = [
-  ["dps", "DPS & FDR"], ["sanchayapatra", "Sanchayapatra"],
-  ["tax-planner", "Tax Planner"], ["zakat", "Zakat Calculator"],
+  ["dps", "DPS & FDR", "/wealth/tools/dps"],
+  ["sanchayapatra", "Sanchayapatra", "/wealth/tools/sanchayapatra"],
+  ["tax-planner", "Tax Planner", "/wealth/tools/tax-planner"],
+  ["global-markets", "Global Markets", "/wealth/global-markets"],
+  ["zakat", "Zakat Calculator", "/wealth/tools/zakat"],
 ] as const;
 
 export function WealthPreviewLink({ locale, children }: { locale: AppLocale; children: ReactNode }) {
@@ -109,8 +112,8 @@ export function WealthPreviewLink({ locale, children }: { locale: AppLocale; chi
       onFocus={() => { keyboard.current = true; clearTimer(); }} onBlur={event => blur(event.relatedTarget)}
       onPointerEnter={() => { clearTimer(); over.current = true; }} onPointerLeave={leave}>
       <ul aria-label={locale === "bn" ? "সম্পদের পরিকল্পনার টুল" : "Wealth planning tools"}>
-        {tools.map(([slug, label]) => <li key={slug}>
-          <Link href={`/wealth/tools/${slug}`} prefetch={false} onNavigate={dismiss}>
+        {tools.map(([slug, label, href]) => <li key={slug}>
+          <Link href={href} prefetch={false} onNavigate={dismiss}>
             <img src={`/dashboard/wealth-bubbles/${slug}.webp`} alt="" width={64} height={56} />
             <span lang="en">{label}</span>
           </Link>

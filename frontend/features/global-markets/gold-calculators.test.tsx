@@ -118,6 +118,7 @@ it("applies historical USD and FX changes multiplicatively and keeps stale spot 
   const { rerender } = render(
     <GoldLab bhoriWeight={1} locale="en" purity="22k" scenario={scenario} data={market} />,
   );
+  expect(screen.getByText("Estimated value in this scenario")).toBeTruthy();
   expect(screen.getByText("৳94,500")).toBeTruthy();
   expect(screen.getByText(/-5.5%/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Weaker taka" }));

@@ -40,8 +40,8 @@ export function TimeMachine({ locale }: { locale: AppLocale }) {
           <h2 id="gm-machine-heading"><MarketArt name="investment-time-machine-v2" icon />{bn ? "আগে বিনিয়োগ করলে?" : "If you’d invested earlier…"}</h2>
           <p>
             {bn
-              ? "সোনা, রুপা বা ডলারে ১ লাখ টাকা রাখলে আজ কত হতো?"
-              : "What ৳1 lakh in gold, silver or dollars would be worth today"}
+              ? "সময়ের সঙ্গে আপনার বিনিয়োগের মূল্য কীভাবে বদলাত দেখুন।"
+              : "See how your money would have performed over time."}
           </p>
         </div>
 

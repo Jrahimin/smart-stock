@@ -79,6 +79,14 @@ it("keeps the Wealth destination direct on touch and cancels a short hover", () 
   fireEvent.pointerOver(panel, { relatedTarget: anchor });
   act(() => { vi.advanceTimersByTime(300); });
   expect(screen.getByRole("link", { name: "DPS & FDR" }).getAttribute("href")).toBe("/wealth/tools/dps");
+  const links = Array.from(screen.getByRole("list").querySelectorAll("a"));
+  expect(links.map(item => [item.textContent, item.getAttribute("href")])).toEqual([
+    ["DPS & FDR", "/wealth/tools/dps"],
+    ["Sanchayapatra", "/wealth/tools/sanchayapatra"],
+    ["Tax Planner", "/wealth/tools/tax-planner"],
+    ["Global Markets", "/wealth/global-markets"],
+    ["Zakat Calculator", "/wealth/tools/zakat"],
+  ]);
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("list")).toBeNull();
 });

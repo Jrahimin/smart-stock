@@ -18,7 +18,7 @@
   mask-composite: intersect;
 }
 .wealth-hover-panel::after { content: ""; position: absolute; inset: 100% 0 -5px; }
-.wealth-hover-panel li:nth-child(2), .wealth-hover-panel li:nth-child(3) { padding-bottom: 8px; }
+.wealth-hover-panel li:nth-child(2), .wealth-hover-panel li:nth-child(3), .wealth-hover-panel li:nth-child(4) { padding-bottom: 8px; }
 .wealth-hover-panel a {
   display: grid; justify-items: center; width: max-content; border-radius: 36px 36px 14px 14px;
   color: white; text-decoration: none; filter: drop-shadow(0 2px 3px rgb(12 36 44 / 25%));
@@ -38,6 +38,7 @@
   .wealth-hover-panel li:nth-child(2) { animation-delay: 30ms; }
   .wealth-hover-panel li:nth-child(3) { animation-delay: 60ms; }
   .wealth-hover-panel li:nth-child(4) { animation-delay: 90ms; }
+  .wealth-hover-panel li:nth-child(5) { animation-delay: 120ms; }
 }
 @keyframes wealth-bubble-rise { from { opacity: 0; transform: translateY(26px) scale(.88); } }
 @media (max-width: 420px) {

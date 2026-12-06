@@ -12,7 +12,6 @@ import { GoldDynamics, type HistoricalScenario } from "./gold-dynamics";
 import { LocalComparison } from "./gold-lab";
 import { MarketArt } from "./market-art";
 import { displayHistory } from "./chart-series";
-import { comparableQuote, completedMove } from "./market-editorial";
 import { RecentNotices } from "./recent-notices";
 import { MarketLens } from "./market-lens";
 import { YearPicker } from "./year-picker";
@@ -75,8 +74,8 @@ export function HistoryPanel({
 }) {
   const copy = globalMarketsLanguage[locale];
   const [selection, setSelection] = useState<string | null>(initialMarket ?? null);
-  const [period, setPeriod] = useState<Period>("1m");
-  const [periodChoice, setPeriodChoice] = useState("1m");
+  const [period, setPeriod] = useState<Period>("1y");
+  const [periodChoice, setPeriodChoice] = useState("1y");
   const [range, setRange] = useState<[string, string] | null>(null);
   const [rangeStart, setRangeStart] = useState<string | null>(null);
   const [rangeEnd, setRangeEnd] = useState<string | null>(null);
@@ -171,7 +170,13 @@ export function HistoryPanel({
     try {
       const saved = JSON.parse(sessionStorage.getItem("wealth-global-markets-chart") ?? "{}");
       if (!initialMarket && typeof saved.asset === "string") setSelection(saved.asset);
-      if (frames.some(([key]) => key === saved.period)) { setPeriod(saved.period); setPeriodChoice(saved.period); }
+      const choice = localStorage.getItem("wealth-global-markets-period") ?? saved.period;
+      if (["3y", "5y", "7y", "10y"].includes(choice)) {
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.generated_at));
+        setPeriod("all"); setPeriodChoice(choice); setRange([presetStart(choice, today, ""), today]);
+      } else if (frames.some(([key]) => key === choice)) {
+        setPeriod(choice); setPeriodChoice(choice);
+      }
       if (["bhori", "gram"].includes(saved.unit) || (saved.unit === "troy_oz" && saved.unitVersion === 2)) setWeightUnit(saved.unit);
       if (saved.currencyVersion === 2 && typeof saved.bdt === "boolean") setBdt(saved.bdt);
     } catch {
@@ -186,10 +191,11 @@ export function HistoryPanel({
         "wealth-global-markets-chart",
         JSON.stringify({ asset: selection, period, unit: weightUnit, unitVersion: 2, bdt, currencyVersion: 2 }),
       );
+      if (periodChoice !== "custom") localStorage.setItem("wealth-global-markets-period", periodChoice);
     } catch {
       /* Public chart preferences are optional. */
     }
-  }, [preferencesReady, selection, period, weightUnit, bdt]);
+  }, [preferencesReady, selection, period, periodChoice, weightUnit, bdt]);
   const panel = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
@@ -239,13 +245,6 @@ export function HistoryPanel({
       setRangeEnd(null);
     }
   };
-  const silver = data.assets.find((q) => q.slug === "silver");
-  const silverHistory = useMarketHistory(
-    silver && !comparableQuote(silver, data.generated_at) ? "silver" : null,
-    "all",
-    "BDT",
-  );
-  const silverMove = completedMove(silverHistory.data?.points ?? [], data.generated_at);
   const seriesKey = [selected?.slug, period, month, mode, currency, range?.join("/")].join("/");
   const source = (month || range) && mode === "price" ? year : first;
   const factor = isLocal
@@ -307,12 +306,12 @@ export function HistoryPanel({
           aria-pressed={mode !== "dynamics" && q.slug === selected.slug}
           onClick={() => {
             setMonth("");
-            setRange(null);
+            setRange(["3y", "5y", "7y", "10y"].includes(periodChoice)
+              ? [presetStart(periodChoice, today, earliest), today] : null);
             setRangeStart(null);
             setRangeEnd(null);
             setRangeError(false);
-            setPeriod("1m");
-            setPeriodChoice("1m");
+            if (periodChoice === "custom") { setPeriod("1y"); setPeriodChoice("1y"); }
             if (mode === "dynamics" || q.category === "local") setMode("price");
             setSelection(q.category === "local" ? "local" : q.slug);
           }}
@@ -336,10 +335,9 @@ export function HistoryPanel({
             {q.category === "local" ? changeLabel : money(locale, q.price ?? q.last_close, q.currency)}
           </strong>
           <span>
-            <span className="gm-tile-status" title={q.slug === "silver" && silverMove ? dateLabel(locale, silverMove.date) : undefined}>{q.slug === "silver" && !comparableQuote(q, data.generated_at) && silverMove
-              ? (bn ? "টাকায় " : "In taka ") +
-                percent(locale, silverMove.change) +
-                (q.freshness === "stale" ? copy.delayed : " · " + dateLabel(locale, silverMove.date))
+            <span className="gm-tile-status">{q.slug === "silver" && q.price != null && q.change_pct != null && Number.isFinite(q.change_pct) && q.change_from_date
+              ? percent(locale, q.change_pct) + (q.freshness === "stale" ? copy.delayed : "") +
+                (bn ? " · তুলনা " : " · vs ") + dateLabel(locale, q.change_from_date)
               : q.price == null && q.last_close
                 ? copy.lastClose + " · " + dateLabel(locale, q.close_date)
                 : q.category === "local"
