@@ -34,7 +34,10 @@ MARKETS = (
 )
 PURITIES = ("22k", "21k", "18k", "traditional")
 LOCAL = tuple(Asset(f"bajus-{p}", p.upper(), "local", "BDT", "gram", "BAJUS") for p in PURITIES)
-CATALOG = {asset.slug: asset for asset in (*MARKETS, *LOCAL)}
+SILVER_LOCAL = tuple(
+    Asset(f"bajus-silver-{p}", p.upper(), "local", "BDT", "gram", "BAJUS") for p in PURITIES
+)
+CATALOG = {asset.slug: asset for asset in (*MARKETS, *LOCAL, *SILVER_LOCAL)}
 
 
 def public_assets(settings: Settings) -> list[Asset]:
@@ -43,4 +46,4 @@ def public_assets(settings: Settings) -> list[Asset]:
         a
         for a in MARKETS
         if a.slug in enabled and (a.category != "crypto" or settings.global_markets_crypto_public)
-    ] + (list(LOCAL) if settings.global_markets_bajus_public else [])
+    ] + ([*LOCAL, *SILVER_LOCAL] if settings.global_markets_bajus_public else [])

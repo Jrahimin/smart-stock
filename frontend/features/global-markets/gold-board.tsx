@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, Calculator, ChevronDown, ExternalLink, FileText, TrendingUp } from "lucide-react";
+import { ArrowDown, Calculator, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { globalMarketsLanguage } from "./global-markets-language";
@@ -14,7 +14,9 @@ export function GoldBoard({
   purity,
   onPurity,
   showHistory,
+  brief,
 }: {
+  brief?: React.ReactNode;
   data?: Overview;
   locale: AppLocale;
   purity: string;
@@ -35,14 +37,19 @@ export function GoldBoard({
   let spotStatus: string = copy.heroRateUnavailable;
   if (spot > 0) {
     const usingClose = Boolean(fridayEstimate) || closed || gold?.freshness === "awaiting_quote";
-    const goldDate = fridayEstimate?.gold_date ?? (usingClose ? gold?.as_of?.slice(0, 10) : gold?.as_of);
-    const fxDate = fridayEstimate?.fx_date ?? fx?.as_of;
     const status = closed
       ? copy.marketClosed
       : gold?.freshness === "fresh"
         ? copy.awaitingFx
         : copy.awaitingQuote;
-    spotStatus = `${usingClose ? `${status} · ${copy.fridayCloseEstimate}` : "Spot"} · ${dateLabel(locale, goldDate)} · FX ${dateLabel(locale, fxDate)}`;
+    if (closed) {
+      spotStatus =
+        locale === "bn"
+          ? "শুক্রবারের শেষ দরে হিসাব · সোমবার সকালে বাজার খুলবে"
+          : "Based on Friday’s close · reopens Monday morning";
+    } else {
+      spotStatus = usingClose ? `${status} · ${copy.fridayCloseEstimate}` : locale === "bn" ? "স্পট দর" : "Spot";
+    }
   } else if (purity === "traditional") {
     spotStatus = copy.heroNoTraditionalSpot;
   } else if (gold?.freshness === "stale" && fx?.freshness === "stale") {
@@ -63,7 +70,7 @@ export function GoldBoard({
       status:
         local > 0
           ? [
-              currentLocal ? (locale === "bn" ? "যাচাইকৃত" : "Verified") : copy.heroLastNotice,
+              currentLocal ? null : copy.heroLastNotice,
               dateLabel(locale, official?.as_of),
             ]
               .filter(Boolean)
@@ -81,7 +88,8 @@ export function GoldBoard({
     <section className="gm-board gm-panel">
       <div className="gm-hero-body">
         <header className="gm-board-title">
-          <h1>{locale === "bn" ? "বিশ্ববাজার" : "Global Markets"}</h1>
+          <h1>{locale === "bn" ? "আজকের সোনার দাম" : "Gold price today in Bangladesh"}</h1>
+          {brief}
         </header>
         <div className="gm-buttons gm-purities" role="group" aria-label={copy.goldPurity}>
           {PURITIES.map((p) => (
@@ -96,17 +104,42 @@ export function GoldBoard({
               <div className="gm-hero-quote" key={label}>
                 <dt>{label}</dt>
                 <dd>
-                  <strong>{money(locale, value || null)}</strong>
+                  <strong>{money(locale, value ? Math.round(value) : null)}</strong>
                   {value > 0 && <span>/ {copy.bhori}</span>}
                 </dd>
                 <dd className="gm-note">
-                  {index === 0 && revision !== null && (
-                    <span className="gm-revision">
-                      {locale === "bn" ? "শেষ পরিবর্তন" : "Last revision"} {revision > 0 ? "+" : ""}
-                      {money(locale, revision)} ·{" "}
+                  {index === 0 && revision !== null && revision !== 0 ? (
+                    <span
+                      className="gm-revision"
+                      style={{ color: revision > 0 ? "var(--positive)" : "var(--negative)" }}
+                    >
+                      {revision > 0 ? "▲" : "▼"} {money(locale, Math.round(Math.abs(revision)))} ·{" "}
+                      {dateLabel(locale, official?.as_of)}
                     </span>
+                  ) : (
+                    status
                   )}
-                  {status}
+                  {index === 0 && currentLocal && <span className="gm-verified"> · ✓ {locale === "bn" ? "যাচাইকৃত" : "Verified"}</span>}
+                  {index === 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <a
+                        href={official?.source_url ?? BAJUS_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={
+                          official?.verified_at
+                            ? copy.lastVerifiedNotice +
+                              " · " +
+                              dateLabel(locale, official.verified_at, true)
+                            : copy.heroLastNotice
+                        }
+                      >
+                        {locale === "bn" ? "বিজ্ঞপ্তি" : "Notice"} ↗
+                      </a>
+                    </>
+                  )}
                 </dd>
               </div>
             ))}
@@ -130,29 +163,6 @@ export function GoldBoard({
               </Link>
             )}
           </div>
-          <details className="gm-source">
-            <summary>
-              <FileText size={15} aria-hidden="true" />
-              {locale === "bn" ? "বাজুসের বিজ্ঞপ্তি" : "BAJUS notice"}
-              <ChevronDown className="gm-source-chevron" size={14} aria-hidden="true" />
-            </summary>
-            <p>
-              {official?.as_of
-                ? copy.noticeEffective +
-                  dateLabel(locale, official.as_of, official.quality === "notice_time") +
-                  " · "
-                : copy.officialRatesAreAvailableFromBAJUS}
-              <a href={official?.source_url ?? BAJUS_URL} target="_blank" rel="noreferrer">
-                {copy.bajusRateNotice} <ExternalLink size={12} />
-              </a>
-            </p>
-            {official?.verified_at && (
-              <p>
-                {locale === "bn" ? "শেষ যাচাই" : "Last verified"} ·{" "}
-                {dateLabel(locale, official.verified_at, true)}
-              </p>
-            )}
-          </details>
         </div>
         <div className="gm-hero-art">
           <picture>

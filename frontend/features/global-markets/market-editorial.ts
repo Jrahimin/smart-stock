@@ -19,57 +19,40 @@ export function priceSubject(locale: AppLocale, market: string, inTaka: boolean)
   return inTaka ? (locale === "bn" ? "টাকায় " + label : label + " in taka") : label;
 }
 
-export function priceChanges(history: History) {
-  const last = history.points.at(-1);
-  const recentStart = history.points.at(-5);
-  const recent = last && recentStart ? priceChange(recentStart, last) : null;
-  const visible = last && history.points.length > 1 ? priceChange(history.points[0], last) : null;
-  return { recent, visible };
-}
-
 function priceChange(first: Point, last: Point) {
   return (last.value / first.value - 1) * 100;
 }
 
-export function historicalInsight(
-  locale: AppLocale,
-  label: string,
-  history: History,
-  { recent, visible }: ReturnType<typeof priceChanges>,
-) {
-  const thirtyDay = history.indicators.returns["30"];
-  const broader = thirtyDay ?? (history.points.length > 5 ? visible : null);
+export function historicalInsight(locale: AppLocale, label: string, history: History) {
   const bn = locale === "bn";
-  const direction = (change: number) => (Math.abs(change) < 0.1 ? 0 : Math.sign(change));
-  const movement = (change: number) => {
-    const magnitude = numeral(locale, Math.abs(change)) + "%";
-    if (!direction(change)) return bn ? "প্রায় একই আছে" : "was little changed";
-    return bn
-      ? magnitude + (change > 0 ? " বেড়েছে" : " কমেছে")
-      : (change > 0 ? "rose " : "fell ") + magnitude;
-  };
-  const broaderPeriod =
-    thirtyDay == null
+  const returns = history.indicators.returns;
+  const describe = (value: number, month: boolean) => {
+    const size = numeral(locale, Math.abs(value), Math.abs(value) >= 1 ? 0 : 2) + "%";
+    const when = month
       ? bn
-        ? "চার্টে দেখানো সময়ে"
-        : "over the displayed period"
+        ? "গত এক মাসে"
+        : "over the past month"
       : bn
-        ? "গত ৩০ দিনে"
-        : "over 30 days";
-  if (recent != null && broader != null && direction(recent) !== direction(broader)) {
+        ? "গত এক সপ্তাহে"
+        : "over the past week";
+    if (value === 0) return bn ? when + " একই আছে" : "was unchanged " + when;
     return bn
-      ? `সর্বশেষ পাঁচটি দরের হিসাবে ${label} ${movement(recent)}। তবে ${broaderPeriod} দাম ${movement(broader)}।`
-      : `${label} ${movement(recent)} across the last five daily prices, but ${movement(broader)} ${broaderPeriod}.`;
-  }
-  const change = broader ?? recent ?? visible;
-  const period =
-    broader != null || recent == null
-      ? broaderPeriod
-      : bn
-        ? "সর্বশেষ পাঁচটি দরের হিসাবে"
-        : "across the last five daily prices";
-  if (change == null) return null;
-  return bn ? `${period} ${label} ${movement(change)}।` : `${label} ${movement(change)} ${period}.`;
+      ? when + " " + size + (value > 0 ? " বেড়েছে" : " কমেছে")
+      : (value > 0 ? "rose " : "fell ") + size + " " + when;
+  };
+  const week = returns["7"],
+    month = returns["30"];
+  const parts = [];
+  if (week != null) parts.push(describe(week, false));
+  if (month != null) parts.push(describe(month, true));
+  if (!parts.length) return null;
+  const opposite = week != null && month != null && week * month < 0;
+  return (
+    label +
+    " " +
+    parts.join(opposite ? (bn ? ", তবে " : ", but ") : bn ? " এবং " : " and ") +
+    (bn ? "।" : ".")
+  );
 }
 
 export function isRecent(date: string | null | undefined, now: string, days: number) {
@@ -126,4 +109,20 @@ export function verifiedRevision(quote: Quote | null | undefined, bhoriGrams: st
   if (!(age >= 0 && age <= 7 * DAY)) return null;
   const change = Number(quote.change_per_gram) * Number(bhoriGrams);
   return Number.isFinite(change) && Math.abs(change) >= 0.01 ? { change, date: quote.as_of } : null;
+}
+export function below52WeekHigh(points: readonly Point[], asOf: string) {
+  const end = Date.parse(asOf.slice(0, 10));
+  const start = end - 364 * DAY;
+  if (!points.length || Date.parse(points[0].date) > start) return null;
+  const weeks = new Set<number>();
+  let high = 0;
+  let close: number | null = null;
+  for (const point of points) {
+    const day = Date.parse(point.date);
+    if (day <= start || day > end || !(point.value > 0)) continue;
+    weeks.add(Math.floor((end - day) / (7 * DAY)));
+    high = Math.max(high, point.value);
+    if (day === end) close = point.value;
+  }
+  return close != null && weeks.size === 52 ? (1 - close / high) * 100 : null;
 }

@@ -41,6 +41,12 @@ export type GoldRate = {
   friday_estimate?: { per_bhori: string; gold_date: string; fx_date: string } | null;
 };
 export type Overview = {
+  jewellery_presets?: {
+    kind: "making" | "exchange" | "buyback";
+    percent: string | number;
+    as_of: string;
+    source_url: string;
+  }[];
   assets: Quote[];
   gold_rates: GoldRate[];
   bhori_grams: string;
@@ -102,6 +108,9 @@ export function money(
   );
   return (amount < 0 ? "−" : "") + (currency === "BDT" ? "৳" : "$") + formatted;
 }
+export function wholeTaka(locale: AppLocale, value: number | string | null | undefined) {
+  return money(locale, value == null || value === "" ? null : Math.round(Number(value)));
+}
 export function percent(locale: AppLocale, value: number | null | undefined) {
   return value == null ? "—" : (value > 0 ? "+" : "") + numeral(locale, value) + "%";
 }
@@ -115,6 +124,21 @@ export function dateLabel(locale: AppLocale, value?: string | null, includeTime 
     ...(includeTime ? ({ hour: "2-digit", minute: "2-digit" } as const) : {}),
   }).format(new Date(value));
 }
+// A carried estimate can use older inputs than the latest provider timestamps.
+export function carriedEstimateNote(locale: AppLocale, data: Overview | undefined, purity: string) {
+  const rate = data?.gold_rates.find(row => row.purity === purity);
+  const estimate = rate?.friday_estimate;
+  const gold = data?.assets.find(asset => asset.slug === "gold");
+  if (!estimate || (gold?.freshness === "fresh" && rate.spot_per_bhori)) return "";
+  const fx = data?.assets.find(asset => asset.slug === "usd-bdt");
+  if (estimate.gold_date === gold?.as_of?.slice(0, 10) && estimate.fx_date === fx?.as_of?.slice(0, 10)) return "";
+  const goldDate = dateLabel(locale, estimate.gold_date);
+  const fxDate = dateLabel(locale, estimate.fx_date);
+  return locale === "bn"
+    ? `শুক্রবারের হিসাব: সোনার দর ${goldDate}, ডলার রেট ${fxDate}।`
+    : `Friday estimate uses gold from ${goldDate} and USD/BDT from ${fxDate}.`;
+}
+
 const assetLabels: Record<string, [string, string]> = {
   gold: ["Spot gold", "আন্তর্জাতিক সোনা"],
   silver: ["Silver", "রুপা"],

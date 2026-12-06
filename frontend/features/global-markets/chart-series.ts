@@ -1,4 +1,20 @@
-import type { History } from "./market-data";
+import type { History, Point } from "./market-data";
+
+// Match the API's date windows when the calendar selects a historical endpoint.
+function returnsAt(points: Point[], last: Point | undefined, crypto: boolean) {
+  if (!last) return {};
+  const day = 86_400_000;
+  const end = Date.parse(last.date);
+  return Object.fromEntries(
+    [7, 30, 90, 365].map((days) => {
+      const target = end - days * day;
+      const base = points.findLast((point) => Date.parse(point.date) <= target);
+      const eligible =
+        base && base.value > 0 && target - Date.parse(base.date) <= (crypto ? 0 : 4 * day);
+      return [days, eligible ? Number(((last.value / base.value - 1) * 100).toFixed(4)) : null];
+    }),
+  );
+}
 
 export function displayHistory(
   raw: History | undefined,
@@ -32,7 +48,11 @@ export function displayHistory(
       as_of: last?.time ?? null,
       low: points.length ? Math.min(...points.map((p) => p.low ?? p.value)) : null,
       high: points.length ? Math.max(...points.map((p) => p.high ?? p.value)) : null,
-      returns: {},
+      returns: returnsAt(
+        raw.points,
+        raw.points.findLast((p) => p.date === last?.date),
+        ["bitcoin", "ethereum"].includes(raw.asset),
+      ),
       trend: null,
       support: null,
       resistance: null,

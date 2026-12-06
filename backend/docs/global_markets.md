@@ -120,10 +120,10 @@ The Wealth workspace now leads with a purity-specific Bangladesh gold valuation,
 ### Operator checklist
 
 - Apply Alembic through `e9r0s1t2u3v4` before restarting the API and scheduler. This revision records each observed official board document, rate, detection time and pending flag separately from verification. An unchanged board preserves its original detection time. A network failure preserves the last detection. A new detection never authorizes publication or supplies a verified calculator rate.
-- Keep the existing server-side Gold-API credential and the two shared history reservations per 15 minutes. Slider changes, calendar exploration and chart interactions read stored data or run local arithmetic. The FDR option calls the existing Wealth calculation service using a public example principal.
+- Keep the existing server-side Gold-API credential and the two shared history reservations per 15 minutes. Slider changes, calendar exploration and chart interactions read stored data or run local arithmetic.
 - Keep public BAJUS display off until rights and supported board access are confirmed. Manually reviewed historical notices and current verified prices have different meanings. If a current local price is missing, the hero may use the explicitly named international equivalent. Stale local and international inputs are ineligible for their corresponding valuation bases. Traditional gold requires a published local rate or an explicit custom rate.
 - Historical international units use troy ounces. The chart can display grams and bhori, with the same conversion applied to OHLC, observed ranges and averages. Local charts display BDT per bhori. Calendar cells measure the first-to-last observed price in each covered month. Peak drawdown uses the sequence of observation values. Month filters omit full-period technical signals.
-- Time Machine compares the same starting and ending dates for the selected markets. Its optional DSEX series is read-only, finalized and excludes dividends. FDR uses the entered nominal annual rate, annual compounding, actual days divided by 365 and zero source tax. Metal and FX paths exclude fees and dealing spreads. Longer date presets require actual coverage.
+- Time Machine compares the same starting and ending dates for the selected markets. The series are gold, silver and USD/BDT. Metal and FX paths exclude fees and dealing spreads. Longer date presets require actual coverage.
 - The scenario lab multiplies the international metal value by both percentage factors. Purchase extras and resale deductions in Jewellery Studio are user-supplied. Wealth handoffs always carry the metal valuation and its provenance.
 
 ### Local review and acceptance
@@ -146,7 +146,7 @@ Local design review scores are 9/10 for organization, usefulness and interactivi
 - The gold and currency view joins completed gold/USD and USD/BDT observations on exact dates. All three indices start at 100 on the first shared day. The BDT index multiplies the two factors. The breakdown separates the gold move, FX move and interaction. The scenario handoff carries the observed changes and dates into a hypothetical calculation at today's available metal value.
 - The independent broad dollar comparison uses the Federal Reserve Board H.10 nominal index (DTWEXBGS). Its daily dates have a publication lag. The scheduler claims one refresh per day through the existing database reservation and reconciles a trailing 420-day window. Failed downloads preserve stored data. No extra Gold-API calls or FRED key are required. The rolling Pearson coefficient uses the last 30 or 90 paired returns ending at the selected observation within the displayed period. It requires one more price than returns, eligible gaps of at most four calendar days, and nonzero variance in both series. [Series and source attribution](https://fred.stlouisfed.org/series/DTWEXBGS)
 - Calendar returns use the previous month's last observation where available. Best and lowest months require both endpoints within four calendar days of month-end and an ended calendar month. Partial months retain their observed coverage. Local cells count dated revisions. Historical premiums use actual notice prices and same-date BDT metal references adjusted for purity. Daily references can differ from intraday publication prices.
-- Investment Time Machine opens with the shared-date comparison. DSEX and assumed FDR are optional. Jewellery Studio itemizes additional tax and workmanship on purchase, or a quoted deduction on resale. Both Wealth drafts carry the underlying metal valuation.
+- Investment Time Machine opens with the shared-date comparison. Jewellery Studio itemizes additional tax and workmanship on purchase, or a quoted deduction on resale. Both Wealth drafts carry the underlying metal valuation.
 
 ### Local review checkpoints
 
@@ -162,7 +162,7 @@ Local design review scores are 9/10 for organization, usefulness and interactivi
 - The hero shows the published BAJUS rate and international metal value for the selected purity per bhori. Local vs Global Gold explains the price difference and the VAT treatment recorded on the notice. Traditional gold has no fixed purity for a spot equivalent.
 - The briefing uses the latest comparable metal and USD/BDT changes with their individual comparison dates. A stale quote cannot supply an observation for this strip.
 - Compare Markets measures percentage change from the first shared date. Gold vs Dollar starts each line at 100. The date slider controls the readout, the currency contribution breakdown and the changes passed to the Lab. For gold and FX percentage changes G and F, the BDT return is G + F + G × F / 100. The three contributions are displayed in percentage points.
-- Time Machine compares historical BDT values on shared dates. The marker shows the original capital. DSEX excludes dividends, and the optional FDR models a user-selected annual rate before tax. A missing DSEX series leaves the other comparisons available.
+- Time Machine compares historical BDT values on shared dates. The marker shows the original capital.
 - Jewellery Studio offers the metal value as an editable draft in Snapshot and Zakat. Workmanship, additional tax and resale deductions belong to the selected jewellery scenario.
 
 ### Release procedure
@@ -173,3 +173,21 @@ Use the existing deployment configuration for the database, Redis, public API UR
 2. Run the existing migrations with `docker compose run --rm backend-migrate`.
 3. Restart the application services with `docker compose up -d backend-api backend-scheduler frontend`.
 4. Check the overview, broad-dollar comparison and authenticated sync health. On a new database the broad index appears after the first successful scheduled download. Import reviewed BAJUS notices separately via the existing operator procedure.
+
+## Global Markets 2.2
+
+The hero compares the selected local purity with world gold in taka. It links to the reviewed circular and keeps both input dates on the Friday fallback. Displayed per-bhori prices use whole taka. Valuation details and handoffs retain precision. The local comparison identifies VAT treatment and excludes workmanship and stones from the world estimate.
+
+Market Insights uses plotted closes for line extrema and a dated day's high and low for candles. The editorial sentence and return chips use the same 7/30/90/365-day series. The BAJUS chart gives its earliest notice date. Silver can show its latest completed change in taka when its live change is unavailable. The chart groups date measurement and condenses source and coverage information. Gold & Dollar shows gold's return followed by the currency contribution on the changed gold value. Both add to the compounded BDT return.
+
+Reviewed BAJUS imports accept an optional `metal` of `gold` (default) or `silver`. Each notice requires all four purities, the official PDF, effective date, BDT/gram unit and VAT treatment. The overview adds `silver_rates` using the same publication flag and verification expiry as gold. There is no automatic historical import. From the backend directory, run `python -m app.jobs.global_markets import-bajus-csv reviewed.csv` for reviewed notices. CSV headers are `metal,effective,source_url,unit,vat,22k,21k,18k,traditional`. The whole file is validated before writes. Each notice is one transaction and the batch can be retried.
+
+Optional `GLOBAL_MARKETS_JEWELLERY_PRESETS` accepts a JSON array with `kind` (making, exchange or buyback), `percent`, `as_of` and an official HTTPS `source_url`. The overview exposes the latest eligible entry per kind in `jewellery_presets` when publication is enabled. Leave the array empty until a dated policy and publication permission are confirmed. Local silver rates remain API-only. Buy and Sell show dated policy shortcuts when a reviewed preset is configured. The making-charge amount follows the metal value until manually edited. The BAJUS chart lists up to ten recent 22K entries, expanded from 768 px and collapsed on smaller displays. Market Insights compares the selected closing date with the highest close over 52 weeks only when all weeks have stored prices. The hero carries the leading recent development, and the personal valuation tools precede Investment Time Machine.
+
+My Gold Value includes a collapsed world-gold scenario that shares the entered metal weight and purity. The scenario starts from the international metal estimate in BDT. Historical scenarios open it and prefill both price changes. Net worth and Zakat drafts continue to use the base metal valuation. Selecting a calendar month anchors the return chips to that month’s last stored price; missing comparison prices stay blank.
+
+## Global Markets 2.3
+
+The hero identifies verified BAJUS notices and keeps the weekend estimate status short. Local vs global and Data sources retain the dated references. The BAJUS selector shows the latest change per bhori and disables periods with duplicate notice coverage. Investment results display whole taka. Chart settings expand beneath the timeframe controls, and the valuation form uses the full Wealth workspace width on desktop.
+
+The workspace groups current prices, chart analysis and personal tools. Phone layouts fold Market Insights statistics under the summary. Time Machine compares only gold, silver and US dollars. Provider links sit beside chart dates, and the BAJUS notice and VAT disclosures remain with their prices.

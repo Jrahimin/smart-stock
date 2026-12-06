@@ -11,6 +11,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { MeasureDates } from "./market-calendar";
 import { useEffect, useRef, useState } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import {
@@ -40,6 +41,7 @@ export function PriceChart({
   history,
   compare,
   zoomRange,
+  wholeBdt,
   onMeasure,
   locale,
   candles,
@@ -52,6 +54,7 @@ export function PriceChart({
   history: History;
   compare?: History;
   onMeasure?: (range: [string, string] | null) => void;
+  wholeBdt: boolean;
   zoomRange: [string, string] | null;
   locale: AppLocale;
   candles: boolean;
@@ -93,6 +96,8 @@ export function PriceChart({
     const range = chart.timeScale().getVisibleRange();
     for (const pane of chart.panes())
       for (const series of [...pane.getSeries()]) chart.removeSeries(series);
+    const price = (v: number | null) =>
+      money(locale, wholeBdt && v != null ? Math.round(v) : v, history.currency);
     chart.applyOptions({
       autoSize: true,
       layout: {
@@ -111,8 +116,7 @@ export function PriceChart({
       },
       localization: {
         locale: locale === "bn" ? "bn-BD" : "en-GB",
-        priceFormatter: (value: number) =>
-          compare ? percent(locale, value) : money(locale, value, history.currency),
+        priceFormatter: (value: number) => (compare ? percent(locale, value) : price(value)),
       },
       handleScroll: {
         mouseWheel: false,
@@ -127,7 +131,7 @@ export function PriceChart({
     const format = (p: Point) =>
       dateLabel(locale, p.time, p.quality === "notice_time") +
       " · " +
-      money(locale, p.value, history.currency) +
+      price(p.value) +
       ((history.asset === "gold" || history.asset === "silver") && p.quality === "reference"
         ? " · " + globalMarketsLanguage[locale].dailyReferenceRate
         : "");
@@ -234,12 +238,7 @@ export function PriceChart({
       for (const p of points) {
         const bar =
           candles && p.open != null
-            ? " · O " +
-              money(locale, p.open, history.currency) +
-              " H " +
-              money(locale, p.high, history.currency) +
-              " L " +
-              money(locale, p.low, history.currency)
+            ? " · O " + price(p.open) + " H " + price(p.high) + " L " + price(p.low)
             : "";
         note(timestamp(p.date), p.value, format(p) + bar);
       }
@@ -303,7 +302,7 @@ export function PriceChart({
       node.removeEventListener("pointerdown", resumePointer, true);
       chart.unsubscribeCrosshairMove(crosshair);
     };
-  }, [history, compare, locale, candles, overlay, asOf, verifiedAt, theme, label, otherLabel]);
+  }, [history, compare, locale, candles, overlay, asOf, verifiedAt, theme, label, otherLabel, wholeBdt]);
 
   function pickObservation(event: React.MouseEvent<HTMLDivElement>) {
     const chart = chartRef.current;
@@ -325,7 +324,7 @@ export function PriceChart({
     if (start.time === point.time) return;
     const pair: [Point, Point] = start.time < point.time ? [start, point] : [point, start];
     setMeasured(pair);
-    setMeasuring(false);
+    setStart(null);
     onMeasure([pair[0].time, pair[1].time]);
   }
 
@@ -345,7 +344,7 @@ export function PriceChart({
           label +
           (locale === "bn"
             ? " · দরের ইতিহাস জানতে তীরচিহ্নের বোতাম ব্যবহার করুন"
-            : " · Use the arrow keys to inspect observations")
+            : " · Use the arrow keys to explore daily prices")
         }
       >
         <div className="gm-crosshair" aria-live={keyboard ? "polite" : "off"}>
@@ -354,28 +353,30 @@ export function PriceChart({
         <div className="gm-canvas" ref={container} onClickCapture={pickObservation} />
       </div>
       {onMeasure && (
-        <div className="gm-buttons gm-chart-measure">
-          <button
-            aria-pressed={measuring}
-            onClick={() => {
-              setStart(null);
+        <details
+          className="gm-disclosure"
+          onToggle={(e) => {
+            setMeasuring(e.currentTarget.open);
+            setStart(null);
+          }}
+        >
+          <summary>{locale === "bn" ? "দুই তারিখ তুলনা" : "Compare two dates"}</summary>
+          <small>
+            {locale === "bn"
+              ? "চার্টে দুই দিন বাছুন অথবা নিচে তারিখ দিন।"
+              : "Pick two points on the chart or enter the dates below."}
+          </small>
+          <MeasureDates
+            wholeBdt={wholeBdt}
+            points={history.points}
+            locale={locale}
+            currency={history.currency}
+            onMeasure={(range) => {
               setMeasured(null);
-              setMeasuring(!measuring);
-              onMeasure(null);
+              setStart(null);
+              onMeasure(range);
             }}
-          >
-            {measuring
-              ? start
-                ? locale === "bn"
-                  ? "শেষ দিন বাছুন"
-                  : "Pick end date"
-                : locale === "bn"
-                  ? "শুরুর দিন বাছুন"
-                  : "Pick start date"
-              : locale === "bn"
-                ? "চার্টে দুই দিন মাপুন"
-                : "Measure two points"}
-          </button>
+          />
           {measured && zoomRange && (
             <>
               <small>
@@ -392,7 +393,7 @@ export function PriceChart({
               </button>
             </>
           )}
-        </div>
+        </details>
       )}
     </>
   );

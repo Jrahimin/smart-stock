@@ -33,6 +33,7 @@ from app.modules.global_markets.schemas import (
     GoldRate,
     History,
     IndexObservation,
+    LocalSilverRate,
     Indicators,
     Overview,
     Period,
@@ -58,7 +59,11 @@ def friday_gold_close(rows: list[GlobalPrice], friday: date, now: datetime) -> G
             and row.source_at <= now
             and (
                 (row.kind == "daily" and row.quality == "ohlc" and row.period_at.date() == friday)
-                or (row.kind == "quote" and row.source_at.date() == friday and row.source_at.hour >= 18)
+                or (
+                    row.kind == "quote"
+                    and row.source_at.date() == friday
+                    and row.source_at.hour >= 18
+                )
             )
         ),
         key=lambda row: (row.kind == "daily", row.source_at),
@@ -207,7 +212,8 @@ class MarketService:
             friday_estimate = None
             if friday_gold and friday_fx and p != "traditional":
                 friday_estimate = FridayGoldEstimate(
-                    per_bhori=gold_bdt_per_gram(friday_gold.price, friday_fx.price, p) * BHORI_GRAMS,
+                    per_bhori=gold_bdt_per_gram(friday_gold.price, friday_fx.price, p)
+                    * BHORI_GRAMS,
                     gold_date=friday,
                     fx_date=friday_fx.source_at.date(),
                 )
@@ -228,6 +234,26 @@ class MarketService:
         return Overview(
             assets=[q for q in quotes.values() if q.category != "local"],
             gold_rates=rates,
+            silver_rates=[
+                LocalSilverRate(
+                    purity=p,
+                    official=q,
+                    per_gram=q.price,
+                    per_bhori=q.price * BHORI_GRAMS if q.price is not None else None,
+                )
+                for p in PURITIES
+                if (q := quotes.get("bajus-silver-" + p)) is not None
+            ],
+            jewellery_presets=list(
+                {
+                    preset.kind: preset
+                    for preset in sorted(
+                        self.settings.global_markets_jewellery_presets, key=lambda item: item.as_of
+                    )
+                    if self.settings.global_markets_bajus_public
+                    and preset.as_of <= now.astimezone(DHAKA).date()
+                }.values()
+            ),
             bhori_grams=BHORI_GRAMS,
             bajus_public=self.settings.global_markets_bajus_public,
             generated_at=now,

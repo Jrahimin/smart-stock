@@ -9,11 +9,13 @@ export function MeasureDates({
   points,
   locale,
   currency,
+  wholeBdt,
   onMeasure,
 }: {
   points: Point[];
   locale: AppLocale;
   currency: Currency;
+  wholeBdt: boolean;
   onMeasure: (range: [string, string] | null) => void;
 }) {
   const [start, setStart] = useState(points[0].date);
@@ -25,8 +27,7 @@ export function MeasureDates({
   const valid = start >= min && end <= max && first && last && last.time > first.time;
   const bn = locale === "bn";
   return (
-    <details className="gm-disclosure">
-      <summary>{bn ? "দুই দিনের দর তুলনা করুন" : "Measure between dates"}</summary>
+    <div>
       <div className="gm-input-row">
         <label>
           {bn ? "শুরু" : "From"}
@@ -55,12 +56,16 @@ export function MeasureDates({
             " → " +
             dateLabel(locale, last.time) +
             " · " +
-            money(locale, last.value - first.value, currency) +
+            money(
+              locale,
+              wholeBdt ? Math.round(last.value - first.value) : last.value - first.value,
+              currency,
+            ) +
             " · " +
             percent(locale, (last.value / first.value - 1) * 100)
           : bn
             ? "দুটি আলাদা দরের দিন বেছে নিন।"
-            : "Choose two distinct observations within the available dates."}
+            : "Choose two different days with prices."}
       </p>
       <div className="gm-buttons">
         <button
@@ -84,9 +89,9 @@ export function MeasureDates({
       <small>
         {bn
           ? "ছুটির দিনে তার আগের সর্বশেষ দর নেওয়া হয়।"
-          : "Dates without an observation use the preceding available price."}
+          : "When a day has no price, we use the previous available price."}
       </small>
-    </details>
+    </div>
   );
 }
 
@@ -159,7 +164,7 @@ export function MarketCalendar({
     <section className="gm-panel gm-feature">
       <h2>
         <MarketArt name="market-calendar" icon />
-        {bn ? "মাসভিত্তিক বাজারচিত্র" : "Market Calendar"}
+        {bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"}
       </h2>
       <p className="gm-note">
         {label} · {bn ? "চার্টে দেখতে মাস বেছে নিন" : "Choose a month to see it on the chart"}
@@ -207,7 +212,7 @@ export function MarketCalendar({
       ) : (
         <>
           {years.length > 0 && (
-            <label>
+            <label className="gm-calendar-year">
               {bn ? "বছর" : "Year"}{" "}
               <select value={year} onChange={(e) => setChosenYear(e.target.value)}>
                 {years.map((y) => (
@@ -244,15 +249,6 @@ export function MarketCalendar({
               </button>
             ))}
           </div>
-          {!local && ranked.length > 1 && (
-            <p className="gm-note">
-              {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}
-              {percent(locale, ranked[0].change)}
-              {" · "}
-              {bn ? "সবচেয়ে দুর্বল মাস" : "Weakest month"} · {monthName(ranked.at(-1)!.key)}{" "}
-              {percent(locale, ranked.at(-1)!.change)}
-            </p>
-          )}
           {picked && (
             <p>
               {dateLabel(locale, picked.base.date)} → {dateLabel(locale, picked.last.date)} ·{" "}
@@ -261,6 +257,15 @@ export function MarketCalendar({
             </p>
           )}
           <p className="gm-note">
+          {!local && ranked.length > 1 && (
+            <span>
+              {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}
+              {percent(locale, ranked[0].change)}
+              {" · "}
+              {bn ? "সবচেয়ে দুর্বল মাস" : "Weakest month"} · {monthName(ranked.at(-1)!.key)}{" "}
+              {percent(locale, ranked.at(-1)!.change)}
+            {" "}</span>
+          )}
             {loading ? (
               bn ? (
                 "লোড হচ্ছে…"
@@ -271,9 +276,9 @@ export function MarketCalendar({
               <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
             ) : months.size && local ? (
               bn ? (
-                "প্রতি মাসে প্রকাশিত বিজ্ঞপ্তির সংখ্যা।"
+                months.size === 1 ? "প্রতি মাসে কতটি বিজ্ঞপ্তি এসেছে তা দেখানো হয়েছে। আরও বিজ্ঞপ্তি যোগ হলে অন্য মাসের দরও দেখা যাবে।" : "প্রতি মাসে প্রকাশিত বিজ্ঞপ্তির সংখ্যা।"
               ) : (
-                "Counts recorded rate notices by month."
+                months.size === 1 ? "Notice count by month. More months will appear as notices are added." : "Notice count by month."
               )
             ) : months.size ? (
               bn ? (
@@ -284,7 +289,7 @@ export function MarketCalendar({
             ) : bn ? (
               "এই বাজারের রেকর্ড এখনও পাওয়া যায়নি।"
             ) : (
-              "No recorded observations are available for this market yet."
+              "There are no saved prices for this market yet."
             )}
           </p>
         </>

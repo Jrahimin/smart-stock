@@ -1,6 +1,6 @@
 .gm-workspace {
   --gold-line: color-mix(in srgb, var(--warning) 40%, var(--border));
-  gap: 14px;
+  gap: 32px;
   min-width: 0;
 }
 .gm-workspace h1,
@@ -108,8 +108,7 @@ html[lang="bn"] .gm-workspace h1 {
   text-decoration: underline;
 }
 .gm-source a,
-.gm-links a,
-.gm-reference a {
+.gm-links a {
   color: var(--wealth-accent-muted);
 }
 .gm-source svg,
@@ -178,24 +177,6 @@ html[lang="bn"] .gm-workspace h1 {
   align-items: center;
   margin-top: auto;
   font-weight: 650;
-}
-.gm-reference {
-  display: flex;
-  gap: 10px 32px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--soft-surface);
-}
-.gm-reference div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-.gm-reference small {
-  color: var(--muted);
 }
 .gm-history {
   grid-template-columns: minmax(0, 1fr);
@@ -365,9 +346,6 @@ html[lang="bn"] .gm-workspace h1 {
   .gm-chart-state {
     height: 235px;
   }
-  .gm-reference {
-    gap: 8px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .gm-workspace *,
@@ -429,9 +407,6 @@ html[lang="bn"] .gm-workspace h1 {
 #gold-valuation {
   scroll-margin-top: 72px;
 }
-.gm-reference {
-  flex-wrap: wrap;
-}
 
 .gm-notices summary {
   cursor: pointer;
@@ -445,7 +420,7 @@ html[lang="bn"] .gm-workspace h1 {
 }
 .gm-pair {
   display: grid;
-  align-items: start;
+  align-items: stretch;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
   gap: 14px;
 }
@@ -498,8 +473,7 @@ html[lang="bn"] .gm-workspace h1 {
 }
 .gm-feature a,
 .gm-launch,
-.gm-disclosure summary,
-.gm-reference summary {
+.gm-disclosure summary {
   color: var(--wealth-accent-muted);
   cursor: pointer;
 }
@@ -547,7 +521,9 @@ html[lang="bn"] .gm-workspace h1 {
   align-items: center;
 }
 .gm-slider input[type="number"] {
-  width: 75px;
+  width: calc(8ch + 24px);
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
 }
 .gm-feature input[type="range"] {
   accent-color: var(--wealth-accent);
@@ -559,9 +535,6 @@ html[lang="bn"] .gm-workspace h1 {
 }
 .gm-disclosure[open] > * {
   margin-block: 7px;
-}
-.gm-reference[open] > div {
-  margin-top: 8px;
 }
 .gm-machine {
   scroll-margin-top: 76px;
@@ -654,10 +627,6 @@ html[lang="bn"] .gm-workspace h1 {
 }
 .gm-machine-row[data-asset="silver"] {
   --machine-asset: var(--info);
-}
-.gm-machine-row[data-asset="FDR"],
-.gm-machine-row[data-asset="DSEX"] {
-  --machine-asset: var(--primary);
 }
 .gm-machine-value {
   display: flex;
@@ -798,17 +767,9 @@ html[lang="bn"] .gm-workspace h1 {
   display: grid;
   gap: 4px;
 }
-.gm-chart-options {
-  position: relative;
-  font-size: 13px;
-}
-.gm-chart-options summary,
 .gm-source summary {
   cursor: pointer;
   color: var(--wealth-accent-muted);
-}
-.gm-chart-options[open] > * {
-  margin: 4px;
 }
 .gm-source[open] p {
   padding-block: 6px;
@@ -836,7 +797,8 @@ html[lang="bn"] .gm-workspace h1 {
     font-size: 16px;
   }
   .gm-section-head h2 svg {
-    display: none;
+    width: 16px;
+    height: 16px;
   }
   .gm-workspace .gm-section-head .gm-buttons button {
     padding: 4px;
@@ -862,7 +824,7 @@ html[lang="bn"] .gm-workspace h1 {
   .gm-chart-heading select {
     padding: 5px;
   }
-  .gm-chart-options summary {
+  .gm-options-toggle {
     padding: 5px;
   }
 }
@@ -878,7 +840,7 @@ html[lang="bn"] .gm-workspace h1 {
 .gm-unavailable-tile > * {
   display: block;
 }
-.gm-chart-options summary:focus-visible {
+.gm-options-toggle:focus-visible {
   outline: 2px solid var(--wealth-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1267,13 +1229,7 @@ html[lang="bn"] .gm-workspace h1 {
   height: 13px;
   border-left: 2px dashed var(--foreground);
 }
-.gm-capital-key::before {
-  content: "";
-  display: inline-block;
-  border-left: 2px dashed var(--foreground);
-  height: 10px;
-  margin-inline-end: 6px;
-}
+
 .gm-contribution i {
   display: block;
   height: 3px;
@@ -1735,3 +1691,167 @@ html[lang="bn"] .gm-workspace h1 {
 .gm-dynamics-action:hover {
   border-color: var(--wealth-accent-muted);
 }
+
+.gm-analysis .gm-return-chips {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0}
+.gm-analysis .gm-return-chips div {display:grid;gap:3px;padding:7px 3px;text-align:center;border:1px solid var(--border);border-radius:6px}
+.gm-return-chips dd {margin:0;font-weight:700}
+.gm-chart-footnote {font-size:.78rem;line-height:1.6;color:var(--muted);margin:.5rem 0}
+.gm-chart-body > .gm-analysis {align-self:start;align-content:start;gap:12px}
+
+.gm-board .gm-hero-brief {margin: .25rem 0 0; color: inherit; font-size: .78rem; line-height: 1.4;}
+.gm-policy {display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; font-size:.78rem;}
+.gm-policy button {border:1px solid var(--border); background:var(--soft-surface); color:inherit; border-radius:6px; padding:.35rem .55rem;}
+.gm-policy button[aria-pressed=true] {border-color:var(--wealth-accent);}
+
+#gold-valuation {width:100%;max-width:none;min-width:0}
+#gold-valuation > header {flex-wrap:wrap;justify-content:flex-start;gap:6px 12px}
+#gold-valuation > header .gm-buttons {margin-inline-start:auto}
+.gm-valuation-grid,.gm-scenario-grid {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(12px,2vw,24px);align-items:start}
+.gm-valuation-inputs,.gm-valuation-total,.gm-scenario-inputs,.gm-scenario-outcome,.gm-whatif-body {display:grid;gap:9px;min-width:0}
+.gm-whatif {border-top:1px solid var(--border);padding-top:12px}
+.gm-whatif > summary {color:var(--wealth-accent-muted);font-weight:650;cursor:pointer;padding-block:3px}
+.gm-whatif-body {padding-top:10px;scroll-margin-top:75px}
+#gold-valuation .gm-result {min-height:0}
+@media(max-width:650px){
+  .gm-valuation-grid,.gm-scenario-grid {grid-template-columns:1fr;gap:10px}
+  .gm-scenario-grid {
+    grid-template-areas: "gold" "value" "dollar" "presets" "note";
+    row-gap: 6px;
+  }
+  .gm-scenario-inputs,
+  .gm-scenario-outcome { display: contents; }
+  .gm-scenario-inputs .gm-slider:first-child { grid-area: gold; }
+  .gm-scenario-inputs .gm-slider:nth-child(2) { grid-area: dollar; }
+  .gm-scenario-inputs .gm-buttons { grid-area: presets; }
+  .gm-scenario-outcome .gm-note { grid-area: note; }
+  .gm-scenario-outcome .gm-result {
+    grid-area: value;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 8px 12px;
+  }
+  .gm-scenario-outcome .gm-result strong { font-variant-numeric: tabular-nums; }
+  .gm-scenario-outcome .gm-result small:last-child { grid-column: 1 / -1; }
+}
+
+/* Keep the same reading edges in both themes and when the Wealth navigation sticks. */
+.gm-workspace :is(#market-history, #gold-valuation, #investment-time-machine, #gold-dollar-lab) {
+  scroll-margin-block-start: 86px;
+}
+.gm-workspace .gm-panel { box-sizing: border-box; }
+.gm-board-title, .gm-board .gm-purities { align-self: start; }
+.gm-hero-quotes { align-items: stretch; }
+.gm-board .gm-hero-quote dd .gm-verified { display: inline; white-space: nowrap; }
+.gm-assets > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.gm-assets > button > small { min-height: 36px; }
+.gm-assets > button > strong { line-height: 1.4; white-space: nowrap; }
+.gm-assets > button > span { min-width: 0; min-height: 18px; }
+.gm-assets .gm-tile-status {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-assets .pulse-sparkline { flex-shrink: 0; margin-inline-start: auto; }
+.gm-history > .gm-section-head { align-items: center; }
+.gm-chart-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block: 8px; }
+.gm-chart-tools > #gm-chart-settings { flex-basis: 100%; padding-block-start: 8px; border-top: 1px solid var(--border); }
+.gm-chart-tools button:disabled { opacity: .45; cursor: default; }
+.gm-analysis .gm-return-chips { margin-block: 0; }
+.gm-dynamics-figure .gm-series-card, .gm-dynamics-summary .gm-dynamics-readout span {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.gm-slider input[type="number"]::-webkit-inner-spin-button,
+.gm-slider input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.gm-feature .gm-note, .gm-analysis .gm-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.gm-valuation-inputs .gm-input-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: end; }
+.gm-valuation-inputs label :is(select,input) { margin-block-start: auto; }
+.gm-valuation-total, .gm-valuation-inputs { gap: 12px; }
+.gm-whatif { padding-block-start: 16px; }
+@media (min-width: 701px) {
+  .gm-valuation-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .gm-panel.gm-feature, .gm-history { padding: 24px; gap: 16px; }
+}
+@media (max-width: 700px) {
+  .gm-workspace { gap: 16px; }
+  .gm-workspace :is(#market-history, #gold-valuation, #investment-time-machine, #gold-dollar-lab) { scroll-margin-block-start: 112px; }
+  .gm-chart-tools .gm-frames { flex-basis: 100%; }
+  .gm-assets > button { flex: 0 0 192px; min-width: 0; }
+  .gm-assets > button > strong { font-size: 16px; }
+}
+
+/* Surface tints group related tasks while preserving the shared Wealth panel colours. */
+.gm-zone {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--zone-tint) 9%, var(--soft-surface));
+}
+.gm-zone-overview { --zone-tint: var(--warning); }
+.gm-zone-history { --zone-tint: var(--muted); }
+.gm-zone-personal { --zone-tint: var(--wealth-accent); }
+.gm-zone-overview > .gm-assets { order: initial; margin: 0; }
+.gm-lens-stats { display: grid; gap: 12px; }
+.gm-stats-toggle { display: none; }
+.gm-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--soft-surface);
+}
+.gm-toolbar .gm-chart-heading, .gm-toolbar .gm-chart-tools { display: contents; }
+.gm-toolbar .gm-chart-heading > div:first-child { margin: 0; }
+.gm-toolbar .gm-chart-heading h3 { font-size: 15px; }
+.gm-toolbar select { width: auto; max-width: 100%; }
+.gm-toolbar .gm-frames { margin-inline: auto; }
+.gm-toolbar :is(.gm-launch, .gm-options-toggle) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin: 0;
+}
+.gm-toolbar #gm-chart-settings { order: 5; }
+@media (max-width: 700px) {
+  .gm-workspace .gm-zone { gap: 8px; padding: 4px; border-radius: 14px; }
+  .gm-zone-overview .gm-board { padding: 8px; }
+  .gm-zone-overview .gm-hero-body { row-gap: 6px; }
+  .gm-zone-overview .gm-hero-brief { display: none; }
+  .gm-zone-overview .gm-purities button { min-height: 32px; }
+  .gm-zone-overview .gm-assets { padding: 2px; }
+  .gm-zone-overview .gm-assets > button { flex: 0 0 max(46%, 168px); gap: 2px; padding: 6px 8px; }
+  .gm-zone-overview .gm-assets > button > small { min-height: 26px; }
+  .gm-zone-overview .gm-assets small .gm-icon { width: 26px; height: 26px; }
+  .gm-zone-overview .gm-assets strong { font-size: 14px; }
+  .gm-toolbar { gap: 4px; padding: 6px; }
+  .gm-toolbar .gm-chart-heading > div:first-child { flex: 1 1 54px; min-width: 0; }
+  .gm-toolbar .gm-chart-heading h3 { font-size: 13px; overflow-wrap: anywhere; }
+  .gm-toolbar .gm-chart-heading p { font-size: 10px; }
+  .gm-toolbar .gm-chart-heading select { width: auto; font-size: 12px; }
+  .gm-toolbar .gm-frames { order: 4; width: 100%; flex-basis: 100%; }
+  .gm-toolbar :is(.gm-launch, .gm-options-toggle) { min-width: 34px; min-height: 36px; }
+  .gm-toolbar :is(.gm-launch, .gm-options-toggle) span {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  .gm-stats-toggle { display: inline-flex; justify-self: start; padding: 6px; color: var(--wealth-accent-muted); }
+  .gm-lens-stats[data-open="false"] { display: none; }
+}
+
+.gm-calendar-year { width: 50%; }

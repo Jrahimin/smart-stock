@@ -1,3 +1,4 @@
+from app.modules.global_markets.presets import JewelleryPreset
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -72,9 +73,18 @@ class GoldRate(BaseModel):
     friday_estimate: FridayGoldEstimate | None = None
 
 
+class LocalSilverRate(BaseModel):
+    purity: str
+    per_gram: Decimal | None
+    per_bhori: Decimal | None
+    official: Quote
+
+
 class Overview(BaseModel):
     assets: list[Quote]
     gold_rates: list[GoldRate]
+    silver_rates: list[LocalSilverRate] = []
+    jewellery_presets: list[JewelleryPreset] = []
     bhori_grams: Decimal
     bajus_public: bool
     generated_at: datetime

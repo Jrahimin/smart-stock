@@ -18,29 +18,16 @@ vi.mock("./queries", () => ({
   }),
 }));
 
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ enabled, queryKey }: { enabled: boolean; queryKey: string[] }) =>
-    enabled && queryKey.includes("dsex")
-      ? {
-          data: [
-            { date: "2026-07-01", value: 5000 },
-            { date: "2026-07-21", value: 4800 },
-          ],
-        }
-      : {},
-}));
-
-it("keeps the chosen lookback and the main comparison when DSEX coverage is shorter", () => {
+it("compares gold, silver and dollars over the selected lookback", () => {
   render(<TimeMachine locale="en" />);
-  fireEvent.click(screen.getByText("Compare with DSEX or an FDR"));
-  fireEvent.click(screen.getByRole("button", { name: "DSEX" }));
-  const results = screen.getByRole("list");
-  expect(within(results).getByText("DSEX")).toBeTruthy();
-  expect(screen.getByText("Valued on 21 Jul 2026")).toBeTruthy();
+  const results = within(screen.getByRole("list"));
+  expect(results.getAllByRole("listitem")).toHaveLength(3);
+  for (const name of ["Spot gold", "Silver", "US dollar"]) {
+    expect(results.getByText(name)).toBeTruthy();
+  }
+  expect(screen.queryByText(/DSEX|FDR/i)).toBeNull();
   expect(screen.getByRole("button", { name: "1Y" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "1M" }));
-  expect(within(results).queryByText("DSEX")).toBeNull();
-  expect(within(results).getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByText("Started on 4 Nov 2026")).toBeTruthy();
   expect(screen.getByText("Valued on 4 Dec 2026")).toBeTruthy();
-  expect(screen.getByText("DSEX has insufficient data for this period.")).toBeTruthy();
 });

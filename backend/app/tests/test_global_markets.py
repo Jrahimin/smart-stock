@@ -130,6 +130,34 @@ def test_bajus_effective_day_is_dhaka_date_and_intraday_is_preserved():
     assert timed.quality == "notice_time" and timed.period_at.minute == 30
 
 
+def test_batch_accepts_gold_and_silver_on_same_date_but_rejects_duplicate(tmp_path):
+    from app.jobs.global_markets import read_notice_csv
+
+    path = tmp_path / "reviewed.csv"
+    header = "metal,effective,source_url,unit,vat,22k,21k,18k,traditional\n"
+    fields = ",2026-05-12,https://www.bajus.org/storage/rates.pdf,BDT/gram,included,100,95,80,75\n"
+    path.write_text(header + "gold" + fields + "silver" + fields)
+    gold, silver = read_notice_csv(path)
+    assert gold.observations(NOW)[0].asset == "bajus-22k"
+    prices = silver.observations(NOW)
+    assert len(prices) == 4
+    assert all(p.asset.startswith("bajus-silver-") and p.vat == "included" for p in prices)
+    with path.open("a") as stream:
+        stream.write("silver" + fields)
+    with pytest.raises(ValueError, match="CSV row 4"):
+        read_notice_csv(path)
+
+
+def test_jewellery_policy_requires_a_dated_official_source():
+    from app.modules.global_markets.presets import JewelleryPreset
+
+    sample = dict(kind="making", percent=5, as_of=DAY, source_url=NOTICE["source_url"])
+    assert JewelleryPreset(**sample).as_of == DAY
+    for invalid in ({"source_url": "https://example.com"}, {"percent": 101}, {"as_of": None}):
+        with pytest.raises(ValidationError):
+            JewelleryPreset(**(sample | invalid))
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -286,7 +314,9 @@ async def test_weekend_gold_valuation_uses_friday_close_then_resumes_spot():
     assert (gold.price, gold.freshness, gold.as_of.date()) == (3800, "awaiting_quote", friday)
     assert gold.valid_until is None
     assert result.gold_rates[0].spot_per_bhori.quantize(Decimal("0.01")) == Decimal("163284.00")
-    assert (await service.overview(reopened + timedelta(days=1))).assets[0].freshness == "awaiting_quote"
+    assert (await service.overview(reopened + timedelta(days=1))).assets[
+        0
+    ].freshness == "awaiting_quote"
     repo.recent.return_value = [close, fresh, fx]
     result = await service.overview(reopened)
     assert result.assets[0].freshness == "fresh" and result.assets[0].price == 3900

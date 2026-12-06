@@ -1,12 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { calculateWealthTool } from "@/lib/api/wealth-api";
-import { backendApiGetFresh } from "@/lib/api/backend-api-client";
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
 import { alignedDates } from "./discovery-math";
-import { assetLabel, dateLabel, money, percent } from "./market-data";
+import { assetLabel, dateLabel, wholeTaka, percent } from "./market-data";
 import { useMarketHistory } from "./queries";
 import { MarketArt } from "./market-art";
 
@@ -41,14 +37,14 @@ export function TimeMachine({ locale }: { locale: AppLocale }) {
     >
       <header>
         <div>
-          <h2 id="gm-machine-heading">{bn ? "আগে বিনিয়োগ করলে?" : "Investment Time Machine"}</h2>
+          <h2 id="gm-machine-heading"><MarketArt name="investment-time-machine-v2" icon />{bn ? "আগে বিনিয়োগ করলে?" : "If you’d invested earlier…"}</h2>
           <p>
             {bn
-              ? "একই টাকা সোনা, রুপা বা ডলারে রাখলে কত হতো?"
-              : "What would the same investment be worth in gold, silver or dollars?"}
+              ? "সোনা, রুপা বা ডলারে ১ লাখ টাকা রাখলে আজ কত হতো?"
+              : "What ৳1 lakh in gold, silver or dollars would be worth today"}
           </p>
         </div>
-        <MarketArt name="investment-time-machine-v2" />
+
       </header>
       <HistoricalValues locale={locale} />
     </section>
@@ -63,20 +59,6 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
   const [amount, setAmount] = useState("100000");
   const [date, setDate] = useState("");
   const queries = [gold, silver, fx];
-  const [includeIndex, setIncludeIndex] = useState(false);
-  const [fdrRate, setFdrRate] = useState("8");
-  const [fdr, setFdr] = useState(false);
-  const index = useQuery({
-    queryKey: ["global-markets", "comparison", "dsex"],
-    queryFn: ({ signal }) =>
-      backendApiGetFresh<{ date: string; value: number }[]>(
-        "/global-markets/comparison/dsex",
-        undefined,
-        { signal },
-      ),
-    enabled: includeIndex,
-    staleTime: 300000,
-  });
   const series = queries.flatMap((q) =>
     q.data && q.data.points.length > 1
       ? [{ asset: q.data.asset, points: q.data.points as { date: string; value: number }[] }]
@@ -88,33 +70,11 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
   const defaultStart = dates[0] && dates[0] > yearAgo ? dates[0] : yearAgo;
   const requestedStart = date || defaultStart;
   const windowDates = dates.filter((day) => day >= requestedStart);
-  const indexDays = new Set(includeIndex ? index.data?.map((p) => p.date) : []);
-  const matchedIndexDates = windowDates.filter((day) => indexDays.has(day));
-  const indexCovered = matchedIndexDates.length > 1;
-  if (indexCovered && index.data) {
-    series.push({ asset: "DSEX", points: index.data });
-  }
-  const comparisonDates = indexCovered ? matchedIndexDates : windowDates;
-  const first = comparisonDates[0];
-  const last = comparisonDates.at(-1);
-  const indexShortenedPeriod = indexCovered && (first !== windowDates[0] || last !== marketEnd);
+  const first = windowDates[0];
+  const last = windowDates.at(-1);
   const validAmount =
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= 1 && Number(amount) <= 10000000;
   const comparable = first && last && first < last && (!date || date >= dates[0]);
-  const duration = first && last ? (Date.parse(last) - Date.parse(first)) / (86400000 * 365) : 0;
-  const annualRate = Number(fdrRate);
-  const validFdrRate = annualRate >= 0.01 && annualRate <= 30;
-  const projection = useQuery({
-    queryKey: ["global-markets", "fdr", duration, fdrRate],
-    enabled: fdr && Boolean(comparable) && validFdrRate,
-    staleTime: 300000,
-    queryFn: () =>
-      calculateWealthTool(
-        "fdr",
-        { principal: 100000, annual_rate: annualRate, years: duration, source_tax_rate: 0 },
-        { country_code: "BD", compounding_periods_per_year: 1 },
-      ),
-  });
   if (queries.some((q) => q.isLoading))
     return <p role="status">{bn ? "পুরোনো দর লোড হচ্ছে…" : "Loading historical prices…"}</p>;
   const rows =
@@ -128,11 +88,6 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
           })
           .sort((a, b) => b.value - a.value)
       : [];
-  if (fdr && projection.data && comparable && validAmount && validFdrRate) {
-    const factor = Number(projection.data.headline_value) / 100000;
-    rows.push({ slug: "FDR", value: Number(amount) * factor, change: (factor - 1) * 100 });
-    rows.sort((a, b) => b.value - a.value);
-  }
   const principal = Number(amount);
   // Reserve a little room beyond the largest value so the starting line stays visible.
   const barMax = Math.max(rows[0]?.value ?? 0, principal) * 1.06;
@@ -153,7 +108,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
             {bn ? "বিনিয়োগের পরিমাণ (৳)" : "Starting amount (৳)"}
             <input
               inputMode="decimal"
-              value={amount}
+              value={amount.replace(/\B(?=(\d{2})*\d{3}(?:\.|$))/g, ",")}
               onChange={(e) => setAmount(normalizeMoneyInput(e.target.value))}
             />
           </label>
@@ -168,7 +123,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
                 aria-pressed={principal === value}
                 onClick={() => setAmount(String(value))}
               >
-                {money(locale, value)}
+                {wholeTaka(locale, value)}
               </button>
             ))}
           </div>
@@ -213,7 +168,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
             <>
               <div className="gm-machine-baseline">
                 <small className="gm-capital-key">
-                  {bn ? "শুরুর বিনিয়োগ" : "Starting amount"} <b>{money(locale, principal)}</b>
+                  {bn ? "শুরুর বিনিয়োগ" : "Starting amount"} <b>{wholeTaka(locale, principal)}</b>
                 </small>
                 <small>
                   {bn ? "শুরু" : "Started on"} {dateLabel(locale, first)}
@@ -224,7 +179,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
                   <li className="gm-machine-row" data-asset={row.slug} key={row.slug}>
                     <strong>{assetLabel(locale, row.slug)}</strong>
                     <div className="gm-machine-value">
-                      <strong>{money(locale, row.value)}</strong>
+                      <strong>{wholeTaka(locale, row.value)}</strong>
                       <span
                         data-direction={
                           Math.abs(row.change) < 0.005 ? "flat" : row.change > 0 ? "up" : "down"
@@ -238,18 +193,14 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
                       <i style={{ left: baseline + "%" }} />
                     </div>
                     <small>
-                      {bn ? "লাভ বা ক্ষতি" : "Gain or loss"} · {money(locale, row.value - principal)}
+                      {bn ? "লাভ বা ক্ষতি" : "Gain or loss"} · {wholeTaka(locale, row.value - principal)}
                     </small>
                   </li>
                 ))}
               </ul>
-              {(indexShortenedPeriod || first !== requestedStart) && (
+              {first !== requestedStart && (
                 <small>
-                  {indexShortenedPeriod
-                    ? bn
-                      ? "DSEX যোগ হওয়ায় সব বাজারের মিল থাকা তারিখগুলো ধরা হয়েছে।"
-                      : "Adding DSEX limits the comparison to dates all markets share."
-                    : bn
+                  {bn
                       ? "শুরুর তারিখে সব দর নেই। প্রথম মিল পাওয়া দিনের দর দেখানো হয়েছে।"
                       : "The comparison starts on the first date with prices for every selected market."}
                 </small>
@@ -268,54 +219,6 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
           )}
         </div>
       </div>
-      <details className="gm-disclosure">
-        <summary>
-          {bn ? "DSEX ও FDR তুলনায় যোগ করুন" : "Compare with DSEX or an FDR"}{" "}
-          <ChevronDown size={15} aria-hidden="true" />
-        </summary>
-        <div className="gm-buttons">
-          <button aria-pressed={includeIndex} onClick={() => setIncludeIndex(!includeIndex)}>
-            DSEX
-          </button>
-          <button aria-pressed={fdr} onClick={() => setFdr(!fdr)}>
-            FDR
-          </button>
-        </div>
-        {includeIndex && (
-          <small>{bn ? "DSEX মূল্যসূচক। লভ্যাংশ বাদ।" : "DSEX price index, excluding dividends."}</small>
-        )}
-        {includeIndex && index.isLoading && (
-          <small role="status">{bn ? "DSEX লোড হচ্ছে…" : "Loading DSEX…"}</small>
-        )}
-        {includeIndex && !index.isLoading && !indexCovered && (
-          <small>
-            {bn
-              ? "এই সময়ে তুলনার জন্য যথেষ্ট DSEX তথ্য নেই।"
-              : "DSEX has insufficient data for this period."}
-          </small>
-        )}
-        {fdr && (
-          <label>
-            {bn
-              ? "কাল্পনিক FDR হার (%), বার্ষিক চক্রবৃদ্ধি, করের আগে"
-              : "FDR scenario rate (%), annual compounding, before tax"}
-            <input
-              type="number"
-              min="0.01"
-              max="30"
-              step="any"
-              value={fdrRate}
-              aria-invalid={!validFdrRate}
-              onChange={(e) => setFdrRate(e.target.value)}
-            />
-            {!validFdrRate
-              ? bn
-                ? "বার্ষিক হার ০.০১% থেকে ৩০%-এর মধ্যে দিন।"
-                : "Enter an annual rate between 0.01% and 30%."
-              : projection.isError && (bn ? "FDR হিসাব পাওয়া যায়নি।" : "FDR calculation unavailable.")}
-          </label>
-        )}
-      </details>
       {queries.some((q) => q.isError) && (
         <button onClick={() => queries.filter((q) => q.isError).forEach((q) => void q.refetch())}>
           {bn ? "অনুপস্থিত দর আবার দেখুন" : "Retry missing markets"}
@@ -323,8 +226,8 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
       )}
       <p className="gm-note">
         {bn
-          ? "একই তারিখের টাকায় রূপান্তরিত দর ব্যবহার করা হয়েছে। কর, ফি ও কেনাবেচার দরের ফারাক বাদ।"
-          : "Uses BDT values on shared observation dates. Figures exclude taxes, fees and dealing spreads."}
+          ? "হিসাব টাকায়। কর, ফি ও কেনাবেচার দামের ফারাক ধরা হয়নি।"
+          : "In taka, before taxes, fees and buy/sell spreads."}
       </p>
     </>
   );

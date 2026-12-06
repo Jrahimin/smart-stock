@@ -1,10 +1,11 @@
+import { displayHistory } from "./chart-series";
 import { describe, expect, it } from "vitest";
 import type { History, Point, Quote } from "./market-data";
 import {
+  below52WeekHigh,
   comparableQuote,
   completedMove,
   historicalInsight,
-  priceChanges,
   rankBriefMoves,
   verifiedRevision,
 } from "./market-editorial";
@@ -18,27 +19,14 @@ const history = (rows: Point[], changes: History["indicators"]["returns"] = {}) 
   ({ points: rows, indicators: { returns: changes } }) as History;
 
 describe("market editorial", () => {
-  it("distinguishes a five-price rebound from a broader decline in both languages", () => {
-    const series = history(points, { "30": -12.5 });
-    const changes = priceChanges(series);
-    expect(changes.recent).toBeCloseTo(5);
-    expect(changes.visible).toBeCloseTo(-12.5);
-    expect(historicalInsight("en", "Gold", series, changes)).toBe(
-      "Gold rose 5% across the last five daily prices, but fell 12.5% over 30 days.",
+  it("uses the same weekly and monthly returns as the chips", () => {
+    const series = history(points, { "7": 3.98, "30": -4.28 });
+    expect(historicalInsight("en", "Gold", series)).toBe(
+      "Gold rose 4% over the past week, but fell 4% over the past month.",
     );
-    expect(historicalInsight("bn", "সোনার দাম", series, changes)).toContain("৫% বেড়েছে");
-    expect(historicalInsight("bn", "সোনার দাম", series, changes)).toContain("১২.৫% কমেছে");
+    expect(historicalInsight("bn", "সোনার দাম", series)).toContain("৪% কমেছে");
+    expect(historicalInsight("en", "Gold", history(points))).toBeNull();
   });
-
-  it("does not infer a trend from one point and uses the displayed period for short histories", () => {
-    const single = history(points.slice(0, 1));
-    const pair = history(points.slice(-2));
-    expect(historicalInsight("en", "Gold", single, priceChanges(single))).toBeNull();
-    expect(historicalInsight("en", "Gold", pair, priceChanges(pair))).toContain(
-      "over the displayed period",
-    );
-  });
-
   it("uses fresh compared quotes and completed observations with recent, nearby reference dates", () => {
     const quote = {
       as_of: "2026-12-05T04:00:00Z",
@@ -87,4 +75,33 @@ describe("market editorial", () => {
     expect(verifiedRevision({ ...notice, notice_pending: true }, "11.664", now)).toBeNull();
     expect(verifiedRevision(notice, "11.664", "2026-12-12T00:00:00Z")).toBeNull();
   });
+});
+
+it("uses full weeks of closes and ignores highs after the selected date", () => {
+  const prices = Array.from({ length: 366 }, (_, i) => ({
+    date: new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10),
+    value: i === 365 ? 500 : i === 364 ? 75 : 100,
+  })) as Point[];
+  const day = prices[364].date;
+  expect(below52WeekHigh(prices, day)).toBe(25);
+  expect(below52WeekHigh(prices.slice(3), day)).toBeNull();
+  expect(
+    below52WeekHigh(
+      prices.filter((_, i) => i < 30 || i > 47),
+      day,
+    ),
+  ).toBeNull();
+});
+
+it("anchors calendar-month returns to the last displayed close and excludes distant baselines", () => {
+  const source = history(
+    [
+      ["2026-10-30", 100],
+      ["2026-11-23", 150],
+      ["2026-11-30", 120],
+      ["2026-12-01", 300],
+    ].map(([date, value]) => ({ date, time: date, value })) as Point[],
+  );
+  const result = displayHistory(source, "2026-11", 11.664);
+  expect(result?.indicators.returns).toEqual({ 7: -20, 30: 20, 90: null, 365: null });
 });

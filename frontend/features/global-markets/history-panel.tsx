@@ -2,16 +2,18 @@
 import { globalMarketsLanguage } from "./global-markets-language";
 
 import dynamic from "next/dynamic";
+import type { ReactNode } from "react";
 import { useRef, useState, useMemo, useEffect } from "react";
-import { ChartNoAxesCombined } from "lucide-react";
+import { ChartNoAxesCombined, Maximize2, Minimize2, Settings2 } from "lucide-react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { MiniSparkline } from "@/components/charts/mini-sparkline";
-import { MarketCalendar, MeasureDates } from "./market-calendar";
+import { MarketCalendar } from "./market-calendar";
 import { GoldDynamics, type HistoricalScenario } from "./gold-dynamics";
 import { LocalComparison } from "./gold-lab";
 import { MarketArt } from "./market-art";
 import { displayHistory } from "./chart-series";
-import { MarketBrief } from "./market-brief";
+import { comparableQuote, completedMove } from "./market-editorial";
+import { RecentNotices } from "./recent-notices";
 import { MarketLens } from "./market-lens";
 import { useMarketHistory } from "./queries";
 import {
@@ -20,6 +22,7 @@ import {
   compareSeries,
   dateLabel,
   money,
+  wholeTaka,
   numeral,
   percent,
   purityLabel,
@@ -48,12 +51,14 @@ export function HistoryPanel({
   data,
   locale,
   purity,
+  hero,
   initialMarket,
   onScenario,
 }: {
   data: Overview;
   locale: AppLocale;
   purity: string;
+  hero: ReactNode;
   initialMarket?: string;
   onScenario: (scenario: HistoricalScenario) => void;
 }) {
@@ -75,14 +80,36 @@ export function HistoryPanel({
     available[0] ??
     overviewAssets[0];
   const label = (q: Quote) =>
-    q.category === "local" ? "BAJUS · " + purityLabel(locale, purity) : assetLabel(locale, q.slug);
+    q.category === "local"
+      ? (locale === "bn" ? "বাজুস · " : "BAJUS · ") + purityLabel(locale, purity)
+      : assetLabel(locale, q.slug);
   const currency: Currency = selected?.currency === "BDT" || bdt ? "BDT" : "USD";
   const isLocal = selected?.category === "local";
   const options = data.assets.filter((q) => q.slug !== selected?.slug);
   const otherAsset = options.find((q) => q.slug === other) ?? options[0];
+  const year = useMarketHistory(selected?.slug ?? null, "all", currency);
+  const noticeRanges = useMemo(() => {
+    const equivalent = new Map<Period, Period>();
+    if (!isLocal || !year.data?.points.length) return equivalent;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.generated_at));
+    const day = Date.parse(today);
+    const durations = { "1w": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365,
+      ytd: (day - Date.parse(today.slice(0, 4) + "-01-01")) / 86400000 + 1, all: Infinity };
+    const byCount = new Map<number, Period>();
+    for (const [key] of [...frames].sort(([a], [b]) => durations[a] - durations[b])) {
+      const cutoff = day - (durations[key] - 1) * 86400000;
+      const count = year.data.points.filter(point => Date.parse(point.date) >= cutoff).length;
+      const shorter = byCount.get(count);
+      if (shorter) equivalent.set(key, shorter);
+      else byCount.set(count, key);
+    }
+    return equivalent;
+  }, [isLocal, year.data, data.generated_at]);
+  const chartPeriod = noticeRanges.get(period) ?? period;
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const first = useMarketHistory(
     mode === "dynamics" ? null : (selected?.slug ?? null),
-    period,
+    chartPeriod,
     currency,
   );
   const second = useMarketHistory(
@@ -125,7 +152,6 @@ export function HistoryPanel({
       /* Public chart preferences are optional. */
     }
   }, [preferencesReady, selection, period, weightUnit, bdt]);
-  const year = useMarketHistory(selected?.slug ?? null, "all", currency);
   const panel = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
@@ -150,6 +176,13 @@ export function HistoryPanel({
     setExpanded(false);
   };
   const bn = locale === "bn";
+  const silver = data.assets.find((q) => q.slug === "silver");
+  const silverHistory = useMarketHistory(
+    silver && !comparableQuote(silver, data.generated_at) ? "silver" : null,
+    "all",
+    "BDT",
+  );
+  const silverMove = completedMove(silverHistory.data?.points ?? [], data.generated_at);
   const seriesKey = [selected?.slug, period, month, mode, currency].join("/");
   const [measurement, setMeasurement] = useState<{
     key: string;
@@ -169,6 +202,8 @@ export function HistoryPanel({
     () => displayHistory(source.data, month, factor),
     [source.data, month, factor],
   );
+  const wholeBdt =
+    currency === "BDT" && (isLocal || (selected?.unit === "troy_oz" && weightUnit === "bhori"));
   const signals = history?.indicators;
   const comparing = mode === "compare";
   const hasHistory =
@@ -180,66 +215,60 @@ export function HistoryPanel({
   const error = source.isError || (comparing && second.isError);
   const canCandle = Boolean(history?.points.some((p) => p.open !== null));
   const canOverlay = Boolean(history?.points.some((p) => p.sma20 !== null));
-  const hasReferenceNotes =
-    (history?.asset === "gold" || history?.asset === "silver" || comparing) &&
-    [history, comparing ? second.data : undefined].some(
-      (series) =>
-        (series?.asset === "gold" || series?.asset === "silver") &&
-        series.points.some((p) => p.quality === "reference"),
-    );
-  const hasSampleNotes = history?.points.some((p) => p.quality === "sample");
-  const hasFxNotes = Boolean(history?.fx_missing);
-  if (!selected) return null;
-  const chartPanel = (
-    <section ref={panel} className="gm-panel gm-history" id="market-history">
-      <div className="gm-assets" role="group" aria-label={copy.selectAMarket}>
-        {!local?.price && (
-          <div className="gm-unavailable-tile">
-            <small>
-              BAJUS <MarketArt icon name="local-gold" />
-            </small>
-            <b>{purityLabel(locale, purity)}</b>
-            <a href="https://www.bajus.org/gold-price">
-              {bn ? "যাচাই করা দর নেই ↗" : "Verified rate unavailable ↗"}
-            </a>
-          </div>
-        )}
-        {overviewAssets.map((q) => (
-          <button
-            key={q.slug}
-            aria-pressed={mode !== "dynamics" && q.slug === selected.slug}
-            onClick={() => {
-              setMonth("");
-              if (mode === "dynamics" || q.category === "local") setMode("price");
-              setSelection(q.category === "local" ? "local" : q.slug);
-            }}
-          >
-            <small>
-              <span className="gm-tile-name">
-                {" "}
-                {label(q)}
-                {q.unit === "troy_oz" && (
-                  <span className="gm-tile-unit"> / {unitLabel(locale, q.unit)}</span>
-                )}
-              </span>
-              {(q.category === "local" || ["gold", "silver", "usd-bdt"].includes(q.slug)) && (
-                <MarketArt
-                  icon
-                  name={q.category === "local" ? "local-gold" : q.slug === "gold" ? "spot-gold" : q.slug}
-                />
+  if (!selected) return hero;
+  const localChange = local?.change_per_gram == null ? null : Number(local.change_per_gram) * Number(data.bhori_grams);
+  const noticeDate = local?.as_of && new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", {
+    day: "numeric", month: "short", timeZone: "Asia/Dhaka",
+  }).format(new Date(local.as_of));
+  const changeLabel = localChange == null || !noticeDate ? copy.heroLastNotice
+    : [localChange > 0 ? "▲" : localChange < 0 ? "▼" : "", wholeTaka(locale, Math.abs(localChange)), "·", noticeDate].filter(Boolean).join(" ");
+  const marketCards = (
+    <div className="gm-assets" role="group" aria-label={copy.selectAMarket}>
+      {!local?.price && (
+        <div className="gm-unavailable-tile">
+          <small>
+            {bn ? "বাজুস" : "BAJUS"} <MarketArt icon name="local-gold" />
+          </small>
+          <b>{purityLabel(locale, purity)}</b>
+          <a href="https://www.bajus.org/gold-price">
+            {bn ? "যাচাই করা দর নেই ↗" : "Verified rate unavailable ↗"}
+          </a>
+        </div>
+      )}
+      {overviewAssets.map((q) => (
+        <button
+          key={q.slug}
+          aria-pressed={mode !== "dynamics" && q.slug === selected.slug}
+          onClick={() => {
+            setMonth("");
+            if (mode === "dynamics" || q.category === "local") setMode("price");
+            setSelection(q.category === "local" ? "local" : q.slug);
+          }}
+        >
+          <small>
+            <span className="gm-tile-name">
+              {" "}
+              {label(q)}
+              {q.unit === "troy_oz" && (
+                <span className="gm-tile-unit"> / {unitLabel(locale, q.unit)}</span>
               )}
-            </small>
-            <strong>
-              {money(
-                locale,
-                q.category === "local" && q.price
-                  ? Number(q.price) * Number(data.bhori_grams)
-                  : (q.price ?? q.last_close),
-                q.currency,
-              )}
-            </strong>
-            <span>
-              {q.price == null && q.last_close
+            </span>
+            {(q.category === "local" || ["gold", "silver", "usd-bdt"].includes(q.slug)) && (
+              <MarketArt
+                icon
+                name={q.category === "local" ? "local-gold" : q.slug === "gold" ? "spot-gold" : q.slug}
+              />
+            )}
+          </small>
+          <strong>
+            {q.category === "local" ? changeLabel : money(locale, q.price ?? q.last_close, q.currency)}
+          </strong>
+          <span>
+            <span className="gm-tile-status" title={q.slug === "silver" && silverMove ? dateLabel(locale, silverMove.date) : undefined}>{q.slug === "silver" && !comparableQuote(q, data.generated_at) && silverMove
+              ? (bn ? "টাকায় " : "In taka ") +
+                percent(locale, silverMove.change) +
+                (q.freshness === "stale" ? copy.delayed : " · " + dateLabel(locale, silverMove.date))
+              : q.price == null && q.last_close
                 ? copy.lastClose + " · " + dateLabel(locale, q.close_date)
                 : q.category === "local"
                   ? (bn ? "প্রতি ভরি" : "per bhori") + (q.freshness === "stale" ? copy.delayed : "")
@@ -252,16 +281,20 @@ export function HistoryPanel({
                           (q.change_from_date
                             ? (bn ? " · তুলনা " : " · vs ") + dateLabel(locale, q.change_from_date)
                             : "")
-                        : q.symbol}
-              <MiniSparkline
-                compact
-                points={q.sparkline}
-                tone={q.change_pct == null ? "neutral" : q.change_pct < 0 ? "negative" : "positive"}
-              />
-            </span>
-          </button>
-        ))}
-      </div>
+                        : q.symbol}</span>
+            <MiniSparkline
+              compact
+              points={q.sparkline}
+              tone={q.change_pct == null ? "neutral" : q.change_pct < 0 ? "negative" : "positive"}
+            />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+  const chartPanel = (
+    <section ref={panel} className="gm-panel gm-history" id="market-history">
+      {expanded && marketCards}
       <div className="gm-section-head">
         <h2>
           <ChartNoAxesCombined size={20} />
@@ -289,7 +322,7 @@ export function HistoryPanel({
               setMode("dynamics");
             }}
           >
-            Gold &amp; Dollar
+            {bn ? "সোনা ও ডলার" : "Gold & Dollar"}
           </button>
         </div>
       </div>
@@ -307,7 +340,7 @@ export function HistoryPanel({
             ref={expandButton}
             onClick={() => (expanded ? closeExpanded() : setExpanded(true))}
           >
-            {expanded ? "Close chart" : "Fullscreen"}
+            {expanded ? (bn ? "চার্ট বন্ধ করুন" : "Close chart") : bn ? "পূর্ণ পর্দা" : "Fullscreen"}
           </button>
           <GoldDynamics
             locale={locale}
@@ -320,61 +353,124 @@ export function HistoryPanel({
         </div>
       ) : (
         <>
-          <div className="gm-chart-heading">
-            <div>
-              <h3>
-                {label(selected)}
-                {comparing && otherAsset ? " / " + label(otherAsset) : ""}
-              </h3>
-              <p>
-                {comparing
-                  ? copy.returnFromTheFirstSharedObservation
-                  : isLocal
-                    ? "BDT / " + copy.bhoriUnit
-                    : currency +
-                      " / " +
-                      (factor !== 1
-                        ? weightUnit === "bhori"
-                          ? copy.bhoriUnit
-                          : copy.gram
-                        : unitLabel(locale, selected.unit))}
-              </p>
-            </div>
-            {!comparing && selected.unit === "troy_oz" && (
-              <select
-                aria-label={copy.unit}
-                value={weightUnit}
-                onChange={(e) => setWeightUnit(e.target.value)}
-              >
-                <option value="troy_oz">{unitLabel(locale, "troy_oz")}</option>
-                <option value="gram">{copy.gram}</option>
-                <option value="bhori">{copy.bhoriUnit}</option>
-              </select>
-            )}
-            {comparing && otherAsset ? (
-              <label className="gm-inline">
-                {copy.compareWith}
-                <select value={otherAsset.slug} onChange={(e) => setOther(e.target.value)}>
-                  {options.map((q) => (
-                    <option value={q.slug} key={q.slug}>
-                      {label(q)}
-                    </option>
-                  ))}
+          <div className="gm-toolbar">
+            <div className="gm-chart-heading">
+              <div>
+                <h3>
+                  {label(selected)}
+                  {comparing && otherAsset ? " / " + label(otherAsset) : ""}
+                </h3>
+                <p>
+                  {comparing
+                    ? copy.returnFromTheFirstSharedObservation
+                    : isLocal
+                      ? "BDT / " + copy.bhoriUnit
+                      : currency +
+                        " / " +
+                        (factor !== 1
+                          ? weightUnit === "bhori"
+                            ? copy.bhoriUnit
+                            : copy.gram
+                          : unitLabel(locale, selected.unit))}
+                </p>
+              </div>
+              {!comparing && selected.unit === "troy_oz" && (
+                <select
+                  aria-label={copy.unit}
+                  value={weightUnit}
+                  onChange={(e) => setWeightUnit(e.target.value)}
+                >
+                  <option value="troy_oz">{unitLabel(locale, "troy_oz")}</option>
+                  <option value="gram">{copy.gram}</option>
+                  <option value="bhori">{copy.bhoriUnit}</option>
                 </select>
-              </label>
-            ) : null}
-            {!isLocal &&
-            data.assets.some((q) => q.slug === "usd-bdt") &&
-            (selected.currency === "USD" || comparing) ? (
-              <select
-                aria-label={copy.chartCurrency}
-                value={bdt ? "BDT" : "native"}
-                onChange={(e) => setBdt(e.target.value === "BDT")}
+              )}
+              {comparing && otherAsset ? (
+                <label className="gm-inline">
+                  {copy.compareWith}
+                  <select value={otherAsset.slug} onChange={(e) => setOther(e.target.value)}>
+                    {options.map((q) => (
+                      <option value={q.slug} key={q.slug}>
+                        {label(q)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {!isLocal &&
+              data.assets.some((q) => q.slug === "usd-bdt") &&
+              (selected.currency === "USD" || comparing) ? (
+                <select
+                  aria-label={copy.chartCurrency}
+                  value={bdt ? "BDT" : "native"}
+                  onChange={(e) => setBdt(e.target.value === "BDT")}
+                >
+                  <option value="native">{comparing ? copy.nativeCurrency : selected.currency}</option>
+                  <option value="BDT">BDT</option>
+                </select>
+              ) : null}
+            </div>
+            <div className="gm-chart-tools">
+              <div className="gm-buttons gm-frames" role="group" aria-label={copy.timeframe}>
+                {frames.map(([key, en, bn]) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setMonth("");
+                      setPeriod(key);
+                    }}
+                    disabled={noticeRanges.has(key)}
+                    aria-pressed={!month && key === chartPeriod}
+                  >
+                    {locale === "bn" ? bn : en}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="gm-launch"
+                ref={expandButton}
+                onClick={() => (expanded ? closeExpanded() : setExpanded(true))}
               >
-                <option value="native">{comparing ? copy.nativeCurrency : selected.currency}</option>
-                <option value="BDT">BDT</option>
-              </select>
-            ) : null}
+                {expanded ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}
+                <span>{expanded ? (bn ? "চার্ট বন্ধ করুন" : "Close chart") : bn ? "পূর্ণ পর্দা" : "Fullscreen"}</span>
+              </button>
+              {!comparing && !isLocal && (busy || canCandle || canOverlay) && (
+                <>
+                  <button type="button" className="gm-options-toggle" aria-expanded={optionsOpen} aria-controls="gm-chart-settings" onClick={() => setOptionsOpen(!optionsOpen)}>
+                    <Settings2 aria-hidden="true" size={16} />
+                    <span>{bn ? "চার্টের সেটিংস" : "Chart options"}</span>
+                  </button>
+                  <div id="gm-chart-settings" hidden={!optionsOpen}>
+                  {busy && <small role="status">{copy.loadingHistory}</small>}
+
+                  <div className="gm-buttons">
+                    {canCandle && (
+                      <button aria-pressed={candles} onClick={() => setCandles(!candles)}>
+                        {copy.candles}
+                      </button>
+                    )}
+                    {canOverlay &&
+                      (["sma20", "sma50", "sma200"] as const)
+                        .filter((key) => history?.points.some((p) => p[key] != null))
+                        .map((key) => (
+                          <button
+                            key={key}
+                            title={
+                              bn
+                                ? numeral(locale, Number(key.slice(3)), 0) + "টি ধারাবাহিক দরের গড়"
+                                : "Average of " + key.slice(3) + " consecutive daily prices"
+                            }
+                            aria-pressed={overlay === key}
+                            onClick={() => setOverlay(overlay === key ? null : key)}
+                          >
+                            {"MA" + key.slice(3)}
+                          </button>
+                        ))}
+                  </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
           {comparing && otherAsset && (
             <div className="gm-legend">
@@ -389,65 +485,15 @@ export function HistoryPanel({
               {dateLabel(locale, matched.at(-1)!.time)}
             </p>
           )}
-          <div className="gm-chart-tools">
-            <div className="gm-buttons gm-frames" role="group" aria-label={copy.timeframe}>
-              {frames.map(([key, en, bn]) => (
-                <button
-                  key={key}
-                  onClick={() => {
-                    setMonth("");
-                    setPeriod(key);
-                  }}
-                  aria-pressed={!month && key === period}
-                >
-                  {locale === "bn" ? bn : en}
-                </button>
-              ))}
-            </div>
-            <button
-              className="gm-launch"
-              ref={expandButton}
-              onClick={() => (expanded ? closeExpanded() : setExpanded(true))}
-            >
-              {expanded ? "Close chart" : "Fullscreen"}
-            </button>
-            {!comparing && !isLocal && (busy || canCandle || canOverlay) && (
-              <details className="gm-chart-options">
-                <summary>Chart options</summary>
-                {busy && <small role="status">{copy.loadingHistory}</small>}
-
-                <div className="gm-buttons">
-                  {canCandle && (
-                    <button aria-pressed={candles} onClick={() => setCandles(!candles)}>
-                      {copy.candles}
-                    </button>
-                  )}
-                  {canOverlay &&
-                    (["sma20", "sma50", "sma200"] as const)
-                      .filter((key) => history?.points.some((p) => p[key] != null))
-                      .map((key) => (
-                        <button
-                          key={key}
-                          title={
-                            bn
-                              ? numeral(locale, Number(key.slice(3)), 0) + "টি ধারাবাহিক দরের গড়"
-                              : "Average of " + key.slice(3) + " consecutive observations"
-                          }
-                          aria-pressed={overlay === key}
-                          onClick={() => setOverlay(overlay === key ? null : key)}
-                        >
-                          {"MA" + key.slice(3)}
-                        </button>
-                      ))}
-                </div>
-              </details>
-            )}
-          </div>
           <div className="gm-chart-body">
             <div className="gm-chart-main">
               {!comparing && history?.points.length === 1 && !history.carry_in ? (
                 <div className="gm-chart-state">
-                  <strong>{money(locale, history.points[0].value, currency)}</strong>
+                  <strong>
+                    {wholeBdt
+                      ? wholeTaka(locale, history.points[0].value)
+                      : money(locale, history.points[0].value, currency)}
+                  </strong>
                   <span>
                     {dateLabel(locale, history.points[0].time)} ·{" "}
                     {isLocal ? copy.oneRecordedNotice : copy.oneCompletedObservation}
@@ -461,6 +507,7 @@ export function HistoryPanel({
                       ? (range) => setMeasurement({ key: seriesKey, range })
                       : undefined
                   }
+                  wholeBdt={Boolean(wholeBdt)}
                   zoomRange={measurement?.key === seriesKey ? measurement.range : null}
                   history={history}
                   compare={comparing ? second.data : undefined}
@@ -507,111 +554,53 @@ export function HistoryPanel({
                   ) : null}
                 </div>
               )}
-              {!comparing && history && history.points.length > 1 && (
-                <MeasureDates
-                  key={selected.slug + period + month}
-                  onMeasure={(range) => setMeasurement({ key: seriesKey, range })}
-                  points={history.points}
-                  locale={locale}
-                  currency={currency}
-                />
-              )}
+
               {isLocal && history && history.points.length > 1 && (
                 <p className="gm-note">{copy.noticeCoverage}</p>
               )}
-              {isLocal && history && history.points.length > 0 && (
-                <details className="gm-notices">
-                  <summary>{copy.recordedNotices}</summary>
-
-                  {[...history.points].reverse().map((point, i, points) => {
-                    const previous = points[i + 1] ?? history.carry_in;
-                    return (
-                      <div key={point.time}>
-                        <span>{dateLabel(locale, point.time, point.quality === "notice_time")}</span>
-                        <strong>
-                          {money(locale, point.value)} / {copy.bhoriUnit}
-                        </strong>
-                        {previous && (
-                          <span>
-                            {copy.changePerBhori} {money(locale, point.value - previous.value)}
-                          </span>
-                        )}
-                        {point.notice_url && (
-                          <a href={point.notice_url} target="_blank" rel="noreferrer">
-                            {copy.bajusRateNotice}
-                          </a>
-                        )}
-                      </div>
-                    );
-                  })}
-                </details>
+              {isLocal && !comparing && (
+                <RecentNotices locale={locale} bhoriGrams={Number(data.bhori_grams)} />
               )}
-              <div className="gm-chart-context">
-                <div className="gm-chart-meta">
-                  <span>
-                    <b>{bn ? "সর্বশেষ দর" : "Latest quote"}</b>
-                    {selected.provider} ·{" "}
-                    {dateLabel(locale, selected.as_of, selected.quality === "sample")}
-                  </span>
-                  <span>
-                    {selected.freshness === "awaiting_quote"
-                      ? copy.awaitingQuote
-                      : selected.freshness === "stale"
-                        ? copy.lastKnownQuoteDelayed
-                        : selected.freshness === "closed"
-                          ? copy.marketClosed
-                          : isLocal
-                            ? copy.lastVerifiedNotice
-                            : copy.sourceObservation}
-                  </span>
-                </div>
-                {!comparing && history && history.points.length > 0 && (
-                  <p className="gm-chart-meta">
-                    <b>{bn ? "চার্টে দেখানো সময়" : "Chart coverage"}</b>
-                    {dateLabel(locale, history.points[0].time)} –{" "}
-                    {dateLabel(locale, history.points.at(-1)!.time)} ·{" "}
-                    {numeral(locale, history.points.length)}{" "}
-                    {isLocal ? copy.rateNotices : copy.observations}
-                  </p>
+              <p className="gm-chart-footnote">
+                {isLocal && (bn ? "সর্বশেষ বিজ্ঞপ্তি · " : "Latest notice · ")}
+                <a href={selected.source_url} target="_blank" rel="noreferrer">{isLocal && bn ? "বাজুস" : selected.provider}</a> · {dateLabel(locale, selected.as_of)}
+                {selected.freshness === "closed"
+                  ? " · " + copy.marketClosed
+                  : selected.freshness === "stale"
+                    ? copy.delayed
+                    : selected.freshness === "awaiting_quote"
+                      ? " · " + copy.awaitingQuote
+                      : ""}
+                {history && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    {numeral(
+                      locale,
+                      comparing && second.data
+                        ? compareSeries(history.points, second.data.points).length
+                        : history.points.length,
+                    )}{" "}
+                    {isLocal ? copy.rateNotices : bn ? "দিনের দর" : "trading days"}
+                  </>
                 )}
-                {comparing &&
-                  history &&
-                  second.data &&
-                  (() => {
-                    const shared = compareSeries(history.points, second.data.points);
-                    return shared.length ? (
-                      <p className="gm-chart-meta">
-                        <b>{bn ? "মিল থাকা সময়" : "Shared coverage"}</b>
-                        {dateLabel(locale, shared[0].time)} – {dateLabel(locale, shared.at(-1)!.time)} ·{" "}
-                        {numeral(locale, shared.length)} {copy.sharedObservations} · {label(selected)}{" "}
-                        {percent(locale, shared.at(-1)!.first)} · {otherAsset && label(otherAsset)}{" "}
-                        {percent(locale, shared.at(-1)!.second)}
-                      </p>
-                    ) : null;
-                  })()}
-              </div>
-              {(hasReferenceNotes || hasSampleNotes || hasFxNotes) && (
-                <details className="gm-chart-notes">
-                  <summary>{bn ? "চার্টের তথ্য ও উৎস" : "Chart data & sources"}</summary>
-                  {hasReferenceNotes && (
-                    <p className="gm-note">
-                      {copy.metalReferenceHistory}{" "}
-                      <a href="https://frankfurter.dev/#historical-rates">Frankfurter</a>
-                    </p>
-                  )}
-                  {hasSampleNotes && (
-                    <p className="gm-note">
-                      {copy.sampledDaysUseTheLastObservedQuoteNearTheEndOfTheUTCDay}
-                    </p>
-                  )}
-                  {hasFxNotes ? (
-                    <p className="gm-note">{copy.datesWithoutAMatchingFXObservationAreOmitted}</p>
-                  ) : null}
-                </details>
-              )}
+                {isLocal && year.data?.points[0] && (
+                  <>
+                    {" "}
+                    · {bn ? "প্রথম বিজ্ঞপ্তি" : "Since"} {dateLabel(locale, year.data.points[0].time)}
+                  </>
+                )}
+
+              </p>
             </div>
             {!comparing && !isLocal && history && signals?.as_of && (
-              <MarketLens history={history} locale={locale} month={month} />
+              <MarketLens
+                allPrices={year.data?.points}
+                wholeBdt={Boolean(wholeBdt)}
+                history={history}
+                locale={locale}
+                candles={candles && canCandle}
+              />
             )}
           </div>
         </>
@@ -620,57 +609,48 @@ export function HistoryPanel({
   );
   return (
     <>
-      {expanded ? (
-        <dialog
-          className="gm-expanded-chart"
-          aria-label={copy.marketHistory}
-          ref={modal}
-          onCancel={(e) => {
-            e.preventDefault();
-            closeExpanded();
-          }}
-        >
-          {chartPanel}
-        </dialog>
-      ) : (
-        chartPanel
-      )}
-      <MarketBrief
-        data={data}
-        locale={locale}
-        local={local}
-        purity={purity}
-        onMarket={(market, inTaka) => {
-          setMode("price");
-          setSelection(market);
-          if (market === "gold" || market === "silver") setBdt(inTaka);
-          setMonth("");
-        }}
-      />
-      <div className="gm-pair">
-        <LocalComparison data={data} purity={purity} locale={locale} />
-        <MarketCalendar
-          label={label(selected)}
-          loadError={year.isError}
-          loading={year.isPending}
-          retry={() => void year.refetch()}
-          noticeSlug={local?.slug}
-          local={isLocal}
-          locale={locale}
-          points={year.data?.points ?? []}
-          selected={month}
-          onMonth={(m) => {
-            setSelection(isLocal ? "local" : selected.slug);
-            setMonth(m);
-            setMode("price");
-            panel.current?.scrollIntoView({
-              block: "start",
-              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "instant"
-                : "smooth",
-            });
-          }}
-        />
+      <div className="gm-zone gm-zone-overview">{hero}{!expanded && marketCards}</div>
+      <div className="gm-zone gm-zone-history">
+        {expanded ? (
+          <dialog
+            className="gm-expanded-chart"
+            aria-label={copy.marketHistory}
+            ref={modal}
+            onCancel={(e) => {
+              e.preventDefault();
+              closeExpanded();
+            }}
+          >
+            {chartPanel}
+          </dialog>
+        ) : (
+          chartPanel
+        )}
+        <div className="gm-pair">
+          <LocalComparison data={data} purity={purity} locale={locale} />
+          <MarketCalendar
+            label={label(selected)}
+            loadError={year.isError}
+            loading={year.isPending}
+            retry={() => void year.refetch()}
+            noticeSlug={local?.slug}
+            local={isLocal}
+            locale={locale}
+            points={year.data?.points ?? []}
+            selected={month}
+            onMonth={(m) => {
+              setSelection(isLocal ? "local" : selected.slug);
+              setMonth(m);
+              setMode("price");
+              panel.current?.scrollIntoView({
+                block: "start",
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                  ? "instant"
+                  : "smooth",
+              });
+            }}
+          />
+        </div>
       </div>
     </>
   );

@@ -58,7 +58,7 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
         <span aria-hidden="true" className="wealth-sub-nav-brand-icon">
           ◆
         </span>
-        <span className="wealth-sub-nav-brand-text">Wealth Workspace</span>
+        <span className="wealth-sub-nav-brand-text">{locale === "bn" ? "সম্পদ পরিকল্পনা" : "Wealth Workspace"}</span>
       </span>
 
       <span aria-hidden="true" className="wealth-sub-nav-divider" />

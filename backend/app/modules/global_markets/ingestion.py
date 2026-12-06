@@ -8,7 +8,14 @@ import httpx
 
 from app.core.core_config import get_settings
 from app.core.database_session import AsyncSessionLocal
-from app.modules.global_markets.catalog import BROAD_DOLLAR, CATALOG, LOCAL, Asset, public_assets
+from app.modules.global_markets.catalog import (
+    BROAD_DOLLAR,
+    CATALOG,
+    LOCAL,
+    SILVER_LOCAL,
+    Asset,
+    public_assets,
+)
 from app.modules.global_markets.providers import (
     BajusNotice,
     ProviderError,
@@ -223,13 +230,14 @@ async def import_notice(notice: BajusNotice, *, session_factory=AsyncSessionLoca
 async def verify_bajus(client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal) -> str:
     if not get_settings().global_markets_bajus_public:
         return "disabled"
+    instruments = (*LOCAL, *SILVER_LOCAL)
     now = datetime.now(UTC)
     async with session_factory.begin() as session:
         repo = MarketRepository(session)
-        await repo.register(list(LOCAL))
+        await repo.register(list(instruments))
         if not await repo.claim(LOCAL[0].slug, now, timedelta(hours=6)):
             return "not due"
-        for a in LOCAL[1:]:
+        for a in instruments[1:]:
             await repo.claim(a.slug, now, timedelta(hours=6))
     reason = None
     retry = now + timedelta(hours=6)
@@ -241,27 +249,44 @@ async def verify_bajus(client: httpx.AsyncClient, *, session_factory=AsyncSessio
             retry = max(retry, now + timedelta(seconds=exc.retry_seconds))
     async with session_factory.begin() as session:
         repo = MarketRepository(session)
-        slugs = [a.slug for a in LOCAL]
+        slugs = [a.slug for a in instruments]
         await repo.lock_assets(slugs)
         if reason is None:
             records = await repo.recent(slugs, now)
             latest = {r.asset: r for r in sorted(records, key=lambda r: r.source_at)}
-            if any(
-                a.slug not in latest
-                or unquote(latest[a.slug].source_url) != url
-                or latest[a.slug].price != rates[a.slug.removeprefix("bajus-")]
-                for a in LOCAL
-            ):
-                reason = "Published BAJUS notice needs review"
-            for state in await repo.assets(slugs):
-                observed = rates[state.slug.removeprefix("bajus-")]
-                if state.detected_notice_url != url or state.detected_rate != observed:
-                    state.detected_notice_at = now
-                state.detected_notice_url = url
-                state.detected_rate = observed
-                state.notice_pending = reason is not None
-        for a in LOCAL:
-            await repo.finish(a.slug, now, error=reason, retry=retry)
+            states = {a.slug: a for a in await repo.assets(slugs)}
+            pending = False
+            for group in (LOCAL, SILVER_LOCAL):
+                if group == SILVER_LOCAL and not any(
+                    a.slug in latest or a.slug.removeprefix("bajus-") in rates for a in group
+                ):
+                    continue
+                mismatch = any(
+                    a.slug not in latest
+                    or unquote(latest[a.slug].source_url) != url
+                    or latest[a.slug].price != rates.get(a.slug.removeprefix("bajus-"))
+                    for a in group
+                )
+                for a in group:
+                    state = states.get(a.slug)
+                    observed = rates.get(a.slug.removeprefix("bajus-"))
+                    if state is not None:
+                        if state.detected_notice_url != url or state.detected_rate != observed:
+                            state.detected_notice_at = now
+                        state.detected_notice_url = url
+                        state.detected_rate = observed
+                        state.notice_pending = mismatch
+                    await repo.finish(
+                        a.slug,
+                        now,
+                        error="Published BAJUS notice needs review" if mismatch else None,
+                        retry=retry,
+                    )
+                pending |= mismatch
+            reason = "Published BAJUS notice needs review" if pending else None
+        else:
+            for a in instruments:
+                await repo.finish(a.slug, now, error=reason, retry=retry)
     if reason:
         logger.warning("BAJUS verification: %s", reason)
     return reason or "verified"

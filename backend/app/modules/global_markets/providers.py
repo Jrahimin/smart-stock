@@ -212,6 +212,7 @@ class BajusNotice(BaseModel):
     source_url: str = Field(max_length=512)
     unit: Literal["BDT/gram"]
     vat: VatBasis
+    metal: Literal["gold", "silver"] = "gold"
     rates: dict[str, Decimal]
 
     @field_validator("source_url")
@@ -230,7 +231,7 @@ class BajusNotice(BaseModel):
     @model_validator(mode="after")
     def validate_rates(self):
         if set(self.rates) != set(PURITIES):
-            raise ValueError("A notice must contain the four published gold categories")
+            raise ValueError("A notice must contain the four published purity categories")
         values = [number(self.rates[p]) for p in PURITIES]
         if values != sorted(values, reverse=True):
             raise ValueError("Check the order of the published purity rates")
@@ -241,14 +242,15 @@ class BajusNotice(BaseModel):
         stamp = self.effective if timed else datetime.combine(self.effective, time.min, DHAKA)
         if stamp > now:
             raise ValueError("Notice is not yet effective")
+        prefix = "bajus-silver-" if self.metal == "silver" else "bajus-"
         return [
             Observation(
-                asset=f"bajus-{p}",
+                asset=f"{prefix}{p}",
                 kind="event",
                 period_at=stamp,
                 source_at=stamp,
                 price=number(v),
-                provider=CATALOG[f"bajus-{p}"].provider,
+                provider=CATALOG[f"{prefix}{p}"].provider,
                 quality="notice_time" if timed else "notice_date",
                 source_url=self.source_url,
                 vat=self.vat,
@@ -281,21 +283,27 @@ async def published_notice(client: httpx.AsyncClient) -> tuple[str, dict[str, De
         raise ValueError("Missing rate notice")
     notice = BajusNotice.official_url(links[0])
     rates = {}
+    silver = {}
     for tr in soup.select("table tr"):
         cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"], recursive=False)]
         if len(cells) < 2:
             continue
-        product = re.fullmatch(r"(22 KARAT|21 KARAT|18 KARAT|TRADITIONAL) Gold", cells[0], re.I)
+        product = re.fullmatch(
+            r"(22 KARAT|21 KARAT|18 KARAT|TRADITIONAL) (Gold|Silver)", cells[0], re.I
+        )
         if product:
             amount = re.fullmatch(r"([\d,]+(?:\.\d+)?)\s*BDT\s*/\s*GRAM", cells[-1], re.I)
             if not amount:
                 raise ValueError("Unknown published unit")
             purity = product[1].lower().replace(" karat", "k")
-            if purity in rates:
+            target = silver if product[2].lower() == "silver" else rates
+            if purity in target:
                 raise ValueError("Duplicate published rate")
-            rates[purity] = number(amount[1].replace(",", ""))
+            target[purity] = number(amount[1].replace(",", ""))
     if set(rates) != set(PURITIES):
         raise ValueError("Incomplete published gold board")
+    if set(silver) == set(PURITIES):
+        rates.update({"silver-" + p: v for p, v in silver.items()})
     return unquote(notice), rates
 
 
