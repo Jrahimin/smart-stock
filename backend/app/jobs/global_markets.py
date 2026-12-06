@@ -4,12 +4,20 @@ import argparse
 import asyncio
 import csv
 from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from app.modules.global_markets.catalog import CATALOG
+from sqlalchemy.dialects.postgresql import insert
+
+from app.core.database_session import AsyncSessionLocal
+from app.models import GlobalPrice
+from app.modules.global_markets.catalog import BHORI_GRAMS, CATALOG, PURITIES
+from app.modules.global_markets.repository import MarketRepository
+from app.modules.global_markets.schemas import Observation
 from app.modules.global_markets.ingestion import (
     backfill,
     backfill_metal_reference,
@@ -19,9 +27,61 @@ from app.modules.global_markets.ingestion import (
     sync_quotes,
     verify_bajus,
 )
-from app.modules.global_markets.providers import BajusNotice
+from app.modules.global_markets.providers import DHAKA, BajusNotice
 
 _scheduler: AsyncIOScheduler | None = None
+
+
+def read_historical_gold_csv(path: Path) -> list[Observation]:
+    observations = []
+    seen = set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for line, row in enumerate(csv.DictReader(stream), start=2):
+            try:
+                older = "date_as_published" in row
+                if older:
+                    day = date.fromisoformat(row["date_as_published"])
+                else:
+                    # The supplied archive does not establish exact times for same-day changes.
+                    label = row["date_label_as_published"]
+                    if "(" in label:
+                        continue
+                    day = datetime.strptime(label, "%d %B %Y").date()
+                if day >= datetime.now(DHAKA).date():
+                    continue
+                if day in seen:
+                    raise ValueError("Duplicate date")
+                seen.add(day)
+                url = row["source_url"]
+                parsed = urlsplit(url)
+                expected_host = "www.alaminjewellers.com" if older else "bajus.info"
+                if parsed.scheme != "https" or parsed.hostname != expected_host:
+                    raise ValueError("Unexpected source URL")
+                stamp = datetime.combine(day, datetime.min.time(), DHAKA)
+                for purity in PURITIES:
+                    value = row[f"{purity}_bdt_per_{'gram' if older else 'bhori'}"]
+                    if older and not value.strip():
+                        continue
+                    amount = Decimal(value)
+                    if not amount.is_finite() or amount <= 0:
+                        raise ValueError("Invalid rate")
+                    observations.append(Observation(
+                        asset=f"bajus-{purity}", kind="daily", period_at=stamp,
+                        source_at=stamp, price=(amount if older else amount / BHORI_GRAMS).quantize(Decimal("0.00000001")),
+                        provider=expected_host, source_url=url, quality="reference", vat="unspecified",
+                    ))
+            except (KeyError, ValueError, InvalidOperation) as exc:
+                raise ValueError(f"CSV row {line}: {exc}") from exc
+    if not observations:
+        raise ValueError("No unambiguous historical prices")
+    return observations
+
+
+async def import_historical_gold(rows: list[Observation]) -> None:
+    async with AsyncSessionLocal.begin() as session:
+        await MarketRepository(session).register([CATALOG[f"bajus-{p}"] for p in PURITIES])
+        stmt = insert(GlobalPrice).values([row.model_dump() for row in rows])
+        await session.execute(stmt.on_conflict_do_nothing(index_elements=["asset", "kind", "period_at"]))
 
 
 def start_global_markets_scheduler() -> None:
@@ -98,7 +158,14 @@ async def main() -> None:
     notice.add_argument("file", type=Path)
     batch = commands.add_parser("import-bajus-csv")
     batch.add_argument("file", type=Path)
+    historical = commands.add_parser("import-gold-history-csv")
+    historical.add_argument("file", type=Path)
     args = parser.parse_args()
+    if args.command == "import-gold-history-csv":
+        rows = read_historical_gold_csv(args.file)
+        await import_historical_gold(rows)
+        print(f"Processed {len(rows)} historical rates")
+        return
     if args.command == "import-bajus-csv":
         for item in read_notice_csv(args.file):
             print(f"Stored {await import_notice(item)} {item.metal} rates for {item.effective}")

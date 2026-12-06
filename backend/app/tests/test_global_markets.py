@@ -111,6 +111,18 @@ async def test_fx_history_ignores_extra_dates_and_preserves_requested_rates():
     assert result[0].price == Decimal("120")
 
 
+async def test_local_history_prefers_official_notice_without_replacing_current_quote():
+    reference = row("bajus-22k", DAY, 100, kind="daily")
+    reference.quality = "reference"
+    notice = row("bajus-22k", DAY, 120, kind="event", hour=1)
+    notice.quality = "notice_time"
+    repo = SimpleNamespace(records=AsyncMock(return_value=[reference, notice]), prior_event=AsyncMock(return_value=None))
+    service = MarketService(repo, SETTINGS)
+    history = await service.history("bajus-22k", "1w", "BDT", NOW)
+    assert [p.value for p in history.points] == [120]
+    assert service.quote(CATALOG["bajus-22k"], [reference, notice], NOW).price == 120
+
+
 async def test_completed_daily_bar_validates_window_and_range():
     d = DAY - timedelta(days=2)
 
@@ -501,3 +513,20 @@ async def test_broad_dollar_csv_keeps_calendar_gaps_and_validates_series():
         csv = csv.replace("DTWEXBGS", "DXY")
         with pytest.raises(ValueError, match="Unexpected FRED series"):
             await broad_dollar_history(client, DAY - timedelta(days=4), DAY)
+
+
+def test_historical_archive_import_preserves_units_sources_and_missing_values(tmp_path):
+    from app.jobs.global_markets import read_historical_gold_csv
+
+    path = tmp_path / "archive.csv"
+    path.write_text(
+        "date_as_published,22k_bdt_per_gram,21k_bdt_per_gram,18k_bdt_per_gram,"
+        "traditional_bdt_per_gram,source_url\n"
+        "2007-03-07,1620,1547,,1372,https://www.alaminjewellers.com/gold-price-history-bangladesh/\n",
+        encoding="utf-8",
+    )
+    rows = read_historical_gold_csv(path)
+    assert {row.asset for row in rows} == {"bajus-22k", "bajus-21k", "bajus-traditional"}
+    assert next(row for row in rows if row.asset == "bajus-22k").price == Decimal("1620")
+    assert all(row.kind == "daily" and row.quality == "reference" for row in rows)
+    assert all(row.provider == "www.alaminjewellers.com" for row in rows)

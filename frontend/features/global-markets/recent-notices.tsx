@@ -23,6 +23,7 @@ export function RecentNotices({ locale, bhoriGrams }: { locale: AppLocale; bhori
       const previous = data.points[i - 1] ?? data.carry_in;
       return { point, change: previous ? (point.value - previous.value) * bhoriGrams : null };
     })
+    .filter((row) => row.point.quality === "notice_date" || row.point.quality === "notice_time")
     .filter((row) => row.change !== 0)
     .slice(-10)
     .reverse();

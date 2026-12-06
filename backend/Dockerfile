@@ -40,6 +40,7 @@ LABEL org.opencontainers.image.version=$APP_VERSION
 COPY backend/app ./app
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini .
+COPY backend/docs/research/bajus-history ./docs/research/bajus-history
 COPY backend/gunicorn_conf.py .
 COPY deploy/scripts /app/deploy/scripts
 

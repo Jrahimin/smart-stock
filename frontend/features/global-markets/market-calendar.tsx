@@ -242,7 +242,7 @@ export function MarketCalendar({
                 {monthName(p.key)}
                 <b>
                   {local
-                    ? numeral(locale, p.rows.length) + (bn ? " বিজ্ঞপ্তি" : " notices")
+                    ? numeral(locale, p.rows.length) + (bn ? " দর" : " prices")
                     : percent(locale, p.change)}
                 </b>
                 {!local && !p.complete && <small>{bn ? "আংশিক" : "Partial"}</small>}
@@ -253,7 +253,7 @@ export function MarketCalendar({
             <p>
               {dateLabel(locale, picked.base.date)} → {dateLabel(locale, picked.last.date)} ·{" "}
               {numeral(locale, picked.rows.length)}{" "}
-              {local ? (bn ? "বিজ্ঞপ্তি" : "notices") : bn ? "দিনের দর" : "prices"}
+              {local ? (bn ? "দর" : "prices") : bn ? "দিনের দর" : "prices"}
             </p>
           )}
           <p className="gm-note">
@@ -275,11 +275,7 @@ export function MarketCalendar({
             ) : loadError ? (
               <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
             ) : months.size && local ? (
-              bn ? (
-                months.size === 1 ? "প্রতি মাসে কতটি বিজ্ঞপ্তি এসেছে তা দেখানো হয়েছে। আরও বিজ্ঞপ্তি যোগ হলে অন্য মাসের দরও দেখা যাবে।" : "প্রতি মাসে প্রকাশিত বিজ্ঞপ্তির সংখ্যা।"
-              ) : (
-                months.size === 1 ? "Notice count by month. More months will appear as notices are added." : "Notice count by month."
-              )
+              null
             ) : months.size ? (
               bn ? (
                 "আগের মাসের শেষ দর থেকে পরিবর্তন। সেই দর না থাকলে মাসের প্রথম পাওয়া দর থেকে আংশিক হিসাব।"

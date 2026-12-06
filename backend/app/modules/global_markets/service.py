@@ -134,7 +134,9 @@ class MarketService:
             q.valid_until = stamp + lifetime
         if latest and asset.category == "local":
             prior = max(
-                (r for r in rows if r.source_at < stamp), key=lambda r: r.source_at, default=None
+                (r for r in rows if r.kind == "event" and r.source_at < stamp),
+                key=lambda r: r.source_at,
+                default=None,
             )
             if prior:
                 q.change_per_gram = latest.price - prior.price
@@ -291,6 +293,11 @@ class MarketService:
         start_at = datetime.combine(start, time.min, DHAKA) if local else midnight(start)
         if local:
             events = await self.repo.records(slug, start_at, now)
+            official_dates = {r.source_at.astimezone(DHAKA).date() for r in events if r.kind == "event"}
+            events = [r for r in events if r.kind == "event" or (
+                r.kind == "daily" and r.quality == "reference"
+                and r.source_at.astimezone(DHAKA).date() not in official_dates
+            )]
             prior = await self.repo.prior_event(slug, start_at)
             if prior and not events:
                 states = await self.repo.assets([slug])
@@ -302,8 +309,8 @@ class MarketService:
                 currency=display,
                 period=period,
                 start_date=start,
-                points=[point(r) for r in events],
-                carry_in=point(prior) if prior else None,
+                points=[point(r, local_history=True) for r in events],
+                carry_in=point(prior, local_history=True) if prior else None,
                 indicators=Indicators(),
             )
         since = midnight(min(today - timedelta(days=420), start))

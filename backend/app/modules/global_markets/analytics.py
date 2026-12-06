@@ -44,14 +44,14 @@ def metal_weekend_friday(now: datetime) -> date:
     return now.date() - timedelta(days=days_since_friday)
 
 
-def point(row: GlobalPrice) -> Point:
-    local = row.kind == "event"
+def point(row: GlobalPrice, *, local_history: bool = False) -> Point:
+    local = row.kind == "event" or local_history
     when = row.source_at.astimezone(DHAKA if local else UTC)
     return Point(
         date=when.date(),
         time=when if local else row.period_at,
         value=float(row.price),
-        notice_url=row.source_url if local else None,
+        notice_url=row.source_url if row.kind == "event" else None,
         quality=row.quality,
         open=row.open,
         high=row.high,

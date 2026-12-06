@@ -203,10 +203,10 @@ class MarketRepository:
             select(GlobalPrice)
             .where(
                 GlobalPrice.asset == slug,
-                GlobalPrice.kind == "event",
+                GlobalPrice.kind.in_(["event", "daily"]),
                 GlobalPrice.period_at < start,
             )
-            .order_by(GlobalPrice.period_at.desc())
+            .order_by(GlobalPrice.period_at.desc(), (GlobalPrice.kind == "event").desc())
             .limit(1)
         )
 

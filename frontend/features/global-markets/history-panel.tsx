@@ -81,7 +81,7 @@ export function HistoryPanel({
     overviewAssets[0];
   const label = (q: Quote) =>
     q.category === "local"
-      ? (locale === "bn" ? "বাজুস · " : "BAJUS · ") + purityLabel(locale, purity)
+      ? (locale === "bn" ? "বাংলাদেশের সোনার ইতিহাস · " : "Bangladesh gold history · ") + purityLabel(locale, purity)
       : assetLabel(locale, q.slug);
   const currency: Currency = selected?.currency === "BDT" || bdt ? "BDT" : "USD";
   const isLocal = selected?.category === "local";
@@ -555,9 +555,6 @@ export function HistoryPanel({
                 </div>
               )}
 
-              {isLocal && history && history.points.length > 1 && (
-                <p className="gm-note">{copy.noticeCoverage}</p>
-              )}
               {isLocal && !comparing && (
                 <RecentNotices locale={locale} bhoriGrams={Number(data.bhori_grams)} />
               )}
@@ -581,13 +578,13 @@ export function HistoryPanel({
                         ? compareSeries(history.points, second.data.points).length
                         : history.points.length,
                     )}{" "}
-                    {isLocal ? copy.rateNotices : bn ? "দিনের দর" : "trading days"}
+                    {isLocal ? (bn ? "দর" : "prices") : bn ? "দিনের দর" : "trading days"}
                   </>
                 )}
                 {isLocal && year.data?.points[0] && (
                   <>
                     {" "}
-                    · {bn ? "প্রথম বিজ্ঞপ্তি" : "Since"} {dateLabel(locale, year.data.points[0].time)}
+                    · {bn ? "শুরু" : "Since"} {dateLabel(locale, year.data.points[0].time)}
                   </>
                 )}
 
