@@ -585,7 +585,7 @@ async def test_crypto_backfill_uses_spare_capacity_while_public_flag_is_off(monk
     windows = [(call.args[1].slug, (call.args[3] - call.args[2]).days) for call in fetch.call_args_list]
     assert windows[:4] == [("gold", 0), ("silver", 0), ("gold", 6), ("silver", 6)]
     assert set(windows[4:6]) == {(slug, 0) for slug in ("bitcoin", "ethereum")}
-    assert bulk.await_count == 2
+    assert bulk.await_count == 0  # The recent OHLC windows run before bulk history.
 
 
 def test_crypto_volatility_uses_calendar_days_and_resets_on_a_missing_sunday():
@@ -632,6 +632,19 @@ async def test_history_reservation_stops_after_first_available_rolling_slot():
     ]
 
 
+async def test_backfill_cannot_consume_priority_reservations():
+    from app.modules.global_markets.ingestion import reserve_history
+
+    async def reserve(channel, now, seconds):
+        return channel in {"gold-history", "gold-history-slot-1", "gold-history-slot-2", "gold-rolling-slot-7", "gold-rolling-slot-8"}
+
+    repo = SimpleNamespace(reserve=AsyncMock(side_effect=reserve))
+    assert not await reserve_history(repo, NOW)
+    assert await reserve_history(repo, NOW, priority=True)
+    assert all(call.args[0] not in {"gold-rolling-slot-7", "gold-rolling-slot-8"}
+               for call in repo.reserve.call_args_list[:8])
+
+
 async def test_crypto_average_history_rejects_duplicate_dates():
     from app.modules.global_markets.providers import crypto_daily_averages
 
@@ -641,3 +654,51 @@ async def test_crypto_average_history_rejects_duplicate_dates():
     ])) as c:
         with pytest.raises(ValueError, match="duplicate"):
             await crypto_daily_averages(c, CATALOG["bitcoin"], DAY - timedelta(days=2), DAY - timedelta(days=1), "key")
+
+
+async def test_average_batches_resume_missing_dates_without_overwriting_ohlc(monkeypatch):
+    from contextlib import asynccontextmanager
+    from app.modules.global_markets import ingestion
+
+    yesterday = datetime.now(UTC).date() - timedelta(days=1)
+    first = yesterday - timedelta(days=3)
+    saved = {midnight(first)}
+    calls = []
+
+    class Repo:
+        def __init__(self, session):
+            pass
+
+        async def reserve(self, channel, now, seconds):
+            return True
+
+        async def daily_periods(self, slug, start, end):
+            return saved.copy()
+
+        async def deferred_channels(self, prefix, now):
+            return {prefix} if prefix.startswith("crypto-averages:") else set()
+
+        async def register(self, assets):
+            pass
+
+        async def save(self, rows):
+            saved.update(r.period_at for r in rows)
+
+    @asynccontextmanager
+    async def transaction():
+        yield object()
+
+    async def history(client, asset, start, end, key):
+        calls.append((start, end))
+        day = start if len(calls) == 1 else end
+        return [SimpleNamespace(period_at=midnight(day))]
+
+    monkeypatch.setattr(ingestion, "MarketRepository", Repo)
+    monkeypatch.setattr(ingestion, "get_settings", lambda: Settings(_env_file=None, global_markets_gold_api_key="key"))
+    monkeypatch.setattr(ingestion, "crypto_daily_averages", history)
+    monkeypatch.setattr(ingestion, "reserve_history", AsyncMock(return_value=True))
+    factory = SimpleNamespace(begin=transaction)
+    await ingestion.backfill_crypto_averages(None, CATALOG["bitcoin"], session_factory=factory)
+    await ingestion.backfill_crypto_averages(None, CATALOG["bitcoin"], session_factory=factory)
+    assert calls == [(first + timedelta(days=1), yesterday), (first + timedelta(days=2), yesterday)]
+    assert midnight(first) in saved

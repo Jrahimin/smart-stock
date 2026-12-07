@@ -36,13 +36,17 @@ logger = logging.getLogger(__name__)
 FAILURES = (ProviderError, ValueError, TypeError, KeyError, DecimalException, OverflowError)
 
 
-async def reserve_history(repo: MarketRepository, now: datetime) -> bool:
+async def reserve_history(repo: MarketRepository, now: datetime, *, priority: bool = False) -> bool:
     if not await repo.reserve("gold-history", now, 1):
         return False
-    if not (await repo.reserve("gold-history-slot-1", now, 900)
-            or await repo.reserve("gold-history-slot-2", now, 900)):
+    short_slots = (2, 1) if priority else (1,)
+    for i in short_slots:
+        if await repo.reserve(f"gold-history-slot-{i}", now, 900):
+            break
+    else:
         return False
-    for i in range(1, 9):
+    slots = [7, 8, 1, 2, 3, 4, 5, 6] if priority else range(1, 7)
+    for i in slots:
         if await repo.reserve(f"gold-rolling-slot-{i}", now, 3600):
             return True
     return False
@@ -159,6 +163,7 @@ async def backfill(
     *,
     session_factory=AsyncSessionLocal,
     month_ends_only: bool = False,
+    priority: bool = False,
 ) -> str:
     now = datetime.now(UTC)
     if not start <= end < now.date() or (end - start).days > 400:
@@ -200,7 +205,7 @@ async def backfill(
             day = next((d for d in missing if prefix + d.isoformat() not in deferred), None)
             if day is None:
                 return "unavailable dates deferred"
-            if not await reserve_history(repo, now):
+            if not await reserve_history(repo, now, priority=priority):
                 return "quota window reserved"
         try:
             rows = [await daily_bar(client, asset, day, key)]
@@ -263,27 +268,55 @@ async def backfill_crypto_averages(client: httpx.AsyncClient, asset: Asset, *, s
     key = get_settings().global_markets_gold_api_key
     if asset.category != "crypto" or asset not in ingestion_assets(get_settings()) or not key:
         raise ValueError("Crypto history is disabled or missing an API key")
-    marker = "crypto-averages:" + asset.slug
+    marker = "crypto-batches:" + asset.slug
+    prefix = "avg-missing:" + asset.slug + ":"
     async with session_factory.begin() as session:
         repo = MarketRepository(session)
         if not await repo.reserve(marker, now, 900):
             return "complete or already running"
+        existing = await repo.daily_periods(asset.slug, midnight(start), midnight(end))
+        # Only a completed legacy bulk import establishes the earliest known date.
+        legacy_complete = await repo.deferred_channels("crypto-averages:" + asset.slug, now)
+        if existing and legacy_complete:
+            start = min(existing).date()
+        unavailable = await repo.deferred_channels(prefix, now)
+        missing = [start + timedelta(days=i) for i in range((end - start).days + 1)
+                   if midnight(start + timedelta(days=i)) not in existing
+                   and prefix + (start + timedelta(days=i)).isoformat() not in unavailable]
+        if not missing:
+            return "complete"
+        first = missing[0]
+        split_marker = "avg-split:" + asset.slug + ":" + first.isoformat()
+        split = await repo.deferred_channels(split_marker, now)
+        batch_end = first
+        if not split:
+            for day in missing[1:]:
+                if day != batch_end + timedelta(days=1) or (day - first).days >= 90:
+                    break
+                batch_end = day
         if not await reserve_history(repo, now):
             return "quota window reserved"
     try:
-        rows = await crypto_daily_averages(client, asset, start, end, key)
-        earliest_year = 2011 if asset.slug == "bitcoin" else 2015
-        if not rows or rows[0].period_at.year > earliest_year or rows[-1].period_at.date() != end:
-            raise ValueError("Incomplete daily-average response")
-        dates = {r.period_at.date() for r in rows}
-        gaps = (end - rows[0].period_at.date()).days + 1 - len(dates)
+        try:
+            rows = await crypto_daily_averages(client, asset, first, batch_end, key)
+        except ProviderError as exc:
+            if str(exc) != "Provider HTTP 404":
+                raise
+            rows = []
         async with session_factory.begin() as session:
             repo = MarketRepository(session)
             await repo.register([asset])
             for i in range(0, len(rows), 300):
                 await repo.save(rows[i:i + 300])
-            await repo.postpone(marker, now + timedelta(days=36500))
-        return f"processed {len(rows)} averages from {rows[0].period_at.date()} through {end}; {gaps} missing days"
+            if not rows:
+                if first != batch_end:
+                    await repo.postpone(split_marker, now + timedelta(days=36500))
+                else:
+                    retry = "avg-retry:" + asset.slug + ":" + first.isoformat()
+                    if not await repo.reserve(retry, now, 36500 * 86400):
+                        await repo.postpone(prefix + first.isoformat(), now + timedelta(days=36500))
+                        logger.warning("Global market average %s unavailable for %s after two empty responses", asset.slug, first)
+        return f"processed {len(rows)} averages for {first} through {batch_end}"
     except FAILURES as exc:
         if isinstance(exc, ProviderError) and str(exc) in {"HTTP 429", "Provider HTTP 401", "Provider HTTP 403"}:
             delay = exc.retry_seconds if str(exc) == "HTTP 429" else 3600
@@ -473,7 +506,8 @@ async def scheduled_history():
             for asset in assets:
                 try:
                     status = await backfill(
-                        client, asset, yesterday - timedelta(days=days), yesterday
+                        client, asset, yesterday - timedelta(days=days), yesterday,
+                        priority=days == 0,
                     )
                 except FAILURES as exc:
                     logger.warning(
@@ -494,7 +528,7 @@ async def scheduled_history():
                 if status.startswith("stored "):
                     logger.info("Global market OHLC %s: %s", asset.slug, status)
                     await asyncio.sleep(1.05)
-            if assets is crypto and days == 0:
+            if assets is crypto and days == 90:
                 for asset in crypto:
                     try:
                         status = await backfill_crypto_averages(client, asset)

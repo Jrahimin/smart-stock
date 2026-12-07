@@ -69,7 +69,8 @@ export function MarketCalendar({
       last,
       base,
       complete,
-      change: last.time !== base.time ? (last.value / base.value - 1) * 100 : null,
+      change: last.time !== base.time && (!continuous || last.quality === base.quality)
+        ? (last.value / base.value - 1) * 100 : null,
     };
   }).filter((p) => p.key.startsWith(year ?? ""));
   const ranked = periods

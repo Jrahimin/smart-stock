@@ -63,3 +63,17 @@ it("requires exact month-end baselines for a continuously traded asset", () => {
   expect(february.textContent).toContain("-10%");
   expect(february.textContent).not.toContain("Partial");
 });
+
+it.each(["en", "bn"] as const)("does not compare an average with a close in %s", (locale) => {
+  const points = [
+    { date: "2025-12-31", time: "2025-12-31", value: 100, quality: "daily_average" },
+    { date: "2026-01-31", time: "2026-01-31", value: 110, quality: "ohlc" },
+    { date: "2026-02-28", time: "2026-02-28", value: 121, quality: "ohlc" },
+  ] as Point[];
+  render(<MarketCalendar points={points} locale={locale} local={false} continuous
+    loadError={false} loading={false} retry={() => {}} onMonth={() => {}}
+    selected="" label="Bitcoin" />);
+  expect(screen.getByRole("button", { name: /January|জানুয়ারি/ }).textContent).toContain("—");
+  expect(screen.getByRole("button", { name: /February|ফেব্রুয়ারি/ }).textContent)
+    .toContain(locale === "bn" ? "+১০%" : "+10%");
+});

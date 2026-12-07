@@ -263,7 +263,8 @@ export function HistoryPanel({
   );
   const firstPrice = history?.points[0];
   const lastPrice = history?.points.at(-1);
-  const periodChange = firstPrice && lastPrice && history!.points.length > 1 && firstPrice.value > 0
+  const periodChange = firstPrice && lastPrice && history!.points.length > 1 && firstPrice.value > 0 &&
+    (selected?.category !== "crypto" || firstPrice.quality === lastPrice.quality)
     ? (lastPrice.value / firstPrice.value - 1) * 100 : null;
   const sameDates = firstPrice && lastPrice && matched.length > 1 &&
     matched[0].time === firstPrice.date && matched.at(-1)!.time === lastPrice.date;

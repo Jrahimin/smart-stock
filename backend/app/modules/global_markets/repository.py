@@ -61,6 +61,13 @@ class MarketRepository:
             )
         )
 
+    async def daily_periods(self, slug: str, start: datetime, end: datetime) -> set[datetime]:
+        return set(await self.session.scalars(select(GlobalPrice.period_at).where(
+            GlobalPrice.asset == slug, GlobalPrice.kind == "daily",
+            GlobalPrice.period_at.between(start, end),
+            GlobalPrice.quality.in_(("daily_average", "ohlc")),
+        )))
+
     async def deferred_channels(self, prefix: str, now: datetime) -> set[str]:
         return set(
             await self.session.scalars(
