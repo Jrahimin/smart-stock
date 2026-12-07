@@ -653,6 +653,22 @@ async def test_crypto_history_order_uses_last_persisted_candle(monkeypatch):
     assert [a.slug for a in await ingestion.order_crypto_for_history(assets)] == ["bitcoin", "ethereum"]
 
 
+async def test_latest_ohlc_ingestion_reads_database_rows():
+    from app.modules.global_markets.repository import MarketRepository
+
+    class Rows:
+        def keys(self):
+            return ("asset", "timestamp")
+
+        def __iter__(self):
+            return iter([("bitcoin", NOW), ("ethereum", NOW - timedelta(minutes=15))])
+
+    session = SimpleNamespace(execute=AsyncMock(return_value=Rows()))
+    assert await MarketRepository(session).latest_ohlc_ingestion(["bitcoin", "ethereum"]) == {
+        "bitcoin": NOW, "ethereum": NOW - timedelta(minutes=15)
+    }
+
+
 async def test_backfill_cannot_consume_priority_reservations():
     from app.modules.global_markets.ingestion import reserve_history
 

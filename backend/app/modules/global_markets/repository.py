@@ -22,7 +22,7 @@ class MarketRepository:
             .where(GlobalPrice.asset.in_(slugs), GlobalPrice.kind == "daily", GlobalPrice.quality == "ohlc")
             .group_by(GlobalPrice.asset)
         )
-        return dict(rows)
+        return {slug: timestamp for slug, timestamp in rows}
 
     async def dsex_observations(self, start: date, end: date) -> list[IndexObservation]:
         summary = DailyMarketSummary
