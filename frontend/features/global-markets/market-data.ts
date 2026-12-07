@@ -55,6 +55,7 @@ export type Overview = {
   generated_at: string;
 };
 export type Point = {
+  fx_date?: string | null;
   date: string;
   time: string;
   notice_url?: string | null;

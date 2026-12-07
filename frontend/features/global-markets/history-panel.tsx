@@ -11,6 +11,7 @@ import { MarketCalendar } from "./market-calendar";
 import { GoldDynamics, type HistoricalScenario } from "./gold-dynamics";
 import { LocalComparison } from "./gold-lab";
 import { MarketArt } from "./market-art";
+import { observedDrawdown } from "./discovery-math";
 import { displayHistory } from "./chart-series";
 import { MarketLens } from "./market-lens";
 import { YearPicker } from "./year-picker";
@@ -169,7 +170,7 @@ export function HistoryPanel({
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem("wealth-global-markets-chart") ?? "{}");
-      if (!initialMarket && typeof saved.asset === "string") setSelection(saved.asset);
+      if (!initialMarket && typeof saved.asset === "string") setSelection(current => current ?? saved.asset);
       const choice = localStorage.getItem("wealth-global-markets-period") ?? saved.period;
       if (["3y", "5y", "7y", "10y"].includes(choice)) {
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.generated_at));
@@ -270,10 +271,13 @@ export function HistoryPanel({
     currency === "BDT" && (isLocal || (selected?.unit === "troy_oz" && weightUnit === "bhori"));
   const signals = history?.indicators;
   const comparing = mode === "compare";
+  const sharedPrices = comparing && history && second.data ? compareSeries(history.points, second.data.points) : [];
+  const shownCount = comparing ? sharedPrices.length : history?.points.length ?? 0;
+  const compareCrypto = selected?.category === "crypto" || otherAsset?.category === "crypto";
   const hasHistory =
     history &&
     (comparing
-      ? second.data && compareSeries(history.points, second.data.points).length > 1
+      ? sharedPrices.length > 1
       : history.points.length > 0 || history.carry_in);
   const busy = source.isPending || (comparing && second.isPending);
   const error = source.isError || (comparing && second.isError);
@@ -288,7 +292,7 @@ export function HistoryPanel({
     ? (localChange! / previousLocalPrice) * 100
     : null;
   const marketCards = (
-    <div className="gm-assets" role="group" aria-label={copy.selectAMarket}>
+    <div className="gm-assets" data-crypto={data.assets.some((q) => q.category === "crypto")} role="group" aria-label={copy.selectAMarket}>
       {!local && (
         <div className="gm-unavailable-tile">
           <small>
@@ -301,6 +305,7 @@ export function HistoryPanel({
       {overviewAssets.map((q) => (
         <button
           key={q.slug}
+          disabled={!preferencesReady}
           aria-pressed={mode !== "dynamics" && q.slug === selected.slug}
           onClick={() => {
             setMonth("");
@@ -322,6 +327,7 @@ export function HistoryPanel({
                 <span className="gm-tile-unit"> / {unitLabel(locale, q.unit)}</span>
               )}
             </span>
+            {q.category === "crypto" && <span className="gm-coin-icon" data-coin={q.symbol} aria-hidden="true">{q.symbol === "BTC" ? "₿" : "Ξ"}</span>}
             {(q.category === "local" || ["gold", "silver", "usd-bdt"].includes(q.slug)) && (
               <MarketArt
                 icon
@@ -354,7 +360,9 @@ export function HistoryPanel({
                           (q.change_from_date
                             ? (bn ? " · তুলনা " : " · vs ") + dateLabel(locale, q.change_from_date)
                             : "")
-                        : q.symbol}</span>
+                        : q.category === "crypto" && q.price == null
+                          ? (bn ? "দাম এখনও পাওয়া যায়নি" : "Price unavailable")
+                          : q.symbol}</span>
             <MiniSparkline
               compact
               points={q.sparkline}
@@ -446,7 +454,7 @@ export function HistoryPanel({
                           ? weightUnit === "bhori"
                             ? copy.bhoriUnit
                             : copy.gram
-                          : unitLabel(locale, selected.unit))}
+                          : selected.category === "crypto" ? selected.symbol : unitLabel(locale, selected.unit))}
                 </p>
               </div>
               {!comparing && selected.unit === "troy_oz" && (
@@ -582,8 +590,14 @@ export function HistoryPanel({
           </div>
           {comparing && otherAsset && (
             <div className="gm-legend">
-              <span>{label(selected)}</span>
-              <span>{label(otherAsset)}</span>
+              <span data-asset={selected.slug}>{label(selected)}</span>
+              <span data-asset={otherAsset.slug}>{label(otherAsset)}</span>
+              {compareCrypto && sharedPrices.length > 1 && history && second.data &&
+                new Set(history.points.map(p => p.quality)).size === 1 &&
+                new Set(second.data.points.map(p => p.quality)).size === 1 && <small>
+                {bn ? "একই তারিখগুলোর দরে সর্বোচ্চ পতন" : "Largest decline on shared dates"} · {label(selected)} {percent(locale, observedDrawdown(sharedPrices.map(p => ({ value: 100 + p.first }))))}
+                {" · "}{label(otherAsset)} {percent(locale, observedDrawdown(sharedPrices.map(p => ({ value: 100 + p.second }))))}
+              </small>}
             </div>
           )}
           {!comparing && !busy && !error && periodChange != null && firstPrice && lastPrice && (
@@ -606,7 +620,7 @@ export function HistoryPanel({
           )}
           <div className="gm-chart-body">
             <div className="gm-chart-main">
-              {!comparing && history?.points.length === 1 && !history.carry_in ? (
+              {!comparing && history?.points.length === 1 && !history.carry_in && !(candles && canCandle) ? (
                 <div className="gm-chart-state">
                   <strong>
                     {wholeBdt
@@ -616,6 +630,7 @@ export function HistoryPanel({
                   <span>
                     {dateLabel(locale, history.points[0].time)} ·{" "}
                     {isLocal ? copy.oneLocalRate : copy.oneCompletedObservation}
+                    {selected.category === "crypto" && history.points[0].fx_date && " · USD/BDT " + dateLabel(locale, history.points[0].fx_date)}
                   </span>
                 </div>
               ) : hasHistory && history ? (
@@ -690,16 +705,18 @@ export function HistoryPanel({
                   <>
                     {" "}
                     ·{" "}
-                    {numeral(
-                      locale,
-                      comparing && second.data
-                        ? compareSeries(history.points, second.data.points).length
-                        : history.points.length,
-                    )}{" "}
+                    {numeral(locale, shownCount)}{" "}
                     {isLocal
                       ? (bn ? "দর" : history.points.length === 1 ? "price" : "prices")
-                      : bn ? "দিনের দর" : "trading days"}
+                      : bn ? "দিনের দর" : shownCount === 1 ? "trading day" : "trading days"}
                   </>
+                )}
+                {selected.category === "crypto" && currency === "BDT" && !!history?.fx_missing && (
+                  <> · {bn ? "ডলার রেট না থাকায় কিছু দিনের দাম দেখানো যায়নি।" : "Some dates lack a recent USD/BDT reference."}</>
+                )}
+                {(history?.points.some((p) => p.quality === "daily_average") ||
+                  (comparing && second.data?.points.some((p) => p.quality === "daily_average"))) && (
+                  <> · {bn ? "চার্টে দৈনিক গড় ও শেষ দর থাকতে পারে।" : "Chart may include daily averages and closing prices."}</>
                 )}
                 {range && history && history.points.length > 0 && (
                   <> · {bn ? "পাওয়া দর" : "Available prices"}: {dateLabel(locale, history.points[0].time)} – {dateLabel(locale, history.points.at(-1)?.time)}</>
@@ -749,11 +766,13 @@ export function HistoryPanel({
         <div className="gm-pair">
           <LocalComparison data={data} purity={purity} locale={locale} />
           <MarketCalendar
+            continuous={selected?.category === "crypto"}
             label={label(selected)}
             loadError={year.isError}
             loading={year.isPending}
             retry={() => void year.refetch()}
-            localSlug={local?.slug}
+            key={selected?.category === "crypto" ? selected.slug : "markets"}
+            localSlug={selected?.category === "crypto" ? undefined : local?.slug}
             local={isLocal}
             locale={locale}
             points={year.data?.points ?? []}

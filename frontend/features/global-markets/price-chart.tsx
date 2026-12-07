@@ -75,14 +75,17 @@ export function PriceChart({
   useEffect(() => {
     if (!container.current) return;
     const node = container.current;
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(node);
     const color = (name: string) => css.getPropertyValue(name).trim();
     const local = history.asset.startsWith("bajus-");
-    const line = compare
+    const coinColor = (asset: string) =>
+      asset === "bitcoin" || asset === "ethereum" ? color("--gm-" + asset) : null;
+    const cryptoColor = coinColor(history.asset);
+    const line = cryptoColor ?? (compare
       ? color("--wealth-accent")
       : local || history.asset === "gold"
         ? color("--warning")
-        : color("--wealth-accent");
+        : color("--wealth-accent"));
     const chart = chartRef.current;
     if (!chart) return;
     const range = chart.timeScale().getVisibleRange();
@@ -124,6 +127,8 @@ export function PriceChart({
       dateLabel(locale, p.time, p.quality === "notice_time" || p.quality === "local_reference") +
       " · " +
       price(p.value) +
+      (cryptoColor && p.fx_date ? " · USD/BDT " + dateLabel(locale, p.fx_date) : "") +
+      (p.quality === "daily_average" ? (locale === "bn" ? " · দৈনিক গড়" : " · daily average") : "") +
       ((history.asset === "gold" || history.asset === "silver") && p.quality === "reference"
         ? " · " + globalMarketsLanguage[locale].dailyReferenceRate
         : "");
@@ -134,12 +139,18 @@ export function PriceChart({
       const first = chart.addSeries(LineSeries, { ...ornaments, color: line, lineWidth: 2 });
       const second = chart.addSeries(LineSeries, {
         ...ornaments,
-        color: color("--info"),
+        color: coinColor(compare.asset) ?? color("--info"),
         lineWidth: 2,
         lineStyle: 2,
       });
       first.setData(shared.map((p) => ({ time: timestamp(p.time), value: p.first })));
       second.setData(shared.map((p) => ({ time: timestamp(p.time), value: p.second })));
+      const fxDates = new Map<string, string>();
+      for (const series of [history, compare]) {
+        if (coinColor(series.asset)) {
+          for (const point of series.points) if (point.fx_date) fxDates.set(point.date, point.fx_date);
+        }
+      }
       for (const p of shared)
         note(
           timestamp(p.time),
@@ -152,7 +163,8 @@ export function PriceChart({
             " · " +
             otherLabel +
             " " +
-            percent(locale, p.second),
+            percent(locale, p.second) +
+            (fxDates.has(p.time) ? " · USD/BDT " + dateLabel(locale, fxDates.get(p.time)) : ""),
         );
     } else if (local) {
       const series = chart.addSeries(LineSeries, {

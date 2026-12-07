@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { globalMarketsLanguage } from "./global-markets-language";
 
+import { observedDrawdown } from "./discovery-math";
 import { dateLabel, money, numeral, percent, type History } from "./market-data";
 import { below52WeekHigh, historicalInsight, priceSubject } from "./market-editorial";
 
@@ -21,8 +22,10 @@ export function MarketLens({
   const [showStats, setShowStats] = useState(false);
   const statsId = useId();
   const { currency, indicators: signals } = history;
-  const belowHigh = signals.as_of && allPrices ? below52WeekHigh(allPrices, signals.as_of) : null;
+  const belowHigh = signals.as_of && allPrices && !allPrices.some((p) => p.quality === "daily_average")
+    ? below52WeekHigh(allPrices, signals.as_of) : null;
   const bn = locale === "bn";
+  const hasAverages = history.points.some((p) => p.quality === "daily_average");
   const copy = globalMarketsLanguage[locale];
   const subject = priceSubject(locale, history.asset, currency === "BDT");
   const insight = historicalInsight(locale, subject, history);
@@ -33,6 +36,8 @@ export function MarketLens({
   const price = (v: number | null | undefined) =>
     money(locale, wholeBdt && v != null ? Math.round(v) : v, currency);
   const technicalStats = [
+    ...(["bitcoin", "ethereum"].includes(history.asset) && history.points.length > 1 && new Set(history.points.map((p) => p.quality)).size === 1
+      ? [[bn ? "এই সময়ে সর্বোচ্চ পতন" : "Largest decline in this period", percent(locale, observedDrawdown(history.points))]] : []),
     ["RSI (14)", numeral(locale, signals.rsi14)],
     [
       copy.annualizedVolatility20,
@@ -46,7 +51,7 @@ export function MarketLens({
       <h3>{bn ? "বাজারের চিত্র" : "Market Insights"}</h3>
       {insight && <p className="gm-insight-lead">{insight}</p>}
       <small className="gm-note">
-        {bn ? "দৈনিক শেষ দর · " : "Daily closes up to "}
+        {hasAverages ? (bn ? "দৈনিক দর · " : "Daily prices up to ") : (bn ? "দৈনিক শেষ দর · " : "Daily closes up to ")}
         {dateLabel(locale, signals.as_of)}
       </small>
       <button className="gm-stats-toggle" aria-controls={statsId} aria-expanded={showStats} onClick={() => setShowStats(!showStats)}>

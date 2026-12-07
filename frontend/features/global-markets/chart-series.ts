@@ -10,7 +10,8 @@ function returnsAt(points: Point[], last: Point | undefined, crypto: boolean) {
       const target = end - days * day;
       const base = points.findLast((point) => Date.parse(point.date) <= target);
       const eligible =
-        base && base.value > 0 && target - Date.parse(base.date) <= (crypto ? 0 : 4 * day);
+        base && base.value > 0 && target - Date.parse(base.date) <= (crypto ? 0 : 4 * day) &&
+        (!crypto || points.filter((p) => p.date >= base.date && p.date <= last.date).every((p) => p.quality === last.quality));
       return [days, eligible ? Number(((last.value / base.value - 1) * 100).toFixed(4)) : null];
     }),
   );

@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     mail_from: str = "noreply@smart-stock.local"
     run_scheduler: bool = False
     global_markets_sync_enabled: bool = True
-    global_markets_assets: str = "gold,silver,usd-bdt"
+    global_markets_assets: str = "gold,silver,usd-bdt,bitcoin,ethereum"
     global_markets_quote_minutes: int = Field(default=15, ge=15, le=240)
     global_markets_gold_api_key: str | None = None
     global_markets_bajus_public: bool = True

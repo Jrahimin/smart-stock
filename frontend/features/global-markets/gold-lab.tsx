@@ -307,6 +307,8 @@ export function LocalComparison({
           copy.localRateIncludesVAT}
         {rate?.official?.vat === "excluded" &&
           copy.localRateExcludesVAT}
+        {rate?.official && (!rate.official.vat || rate.official.vat === "unspecified") &&
+          (bn ? "দেশীয় দরে ভ্যাট ধরা আছে কি না উৎসে বলা নেই। " : "The source does not specify whether the local rate includes VAT. ")}
         {bn
           ? "আন্তর্জাতিক হিসাবে শুধু ধাতুর দাম ধরা হয়। গয়নার মজুরি ও পাথরের দাম আলাদা।"
           : "The international estimate covers the metal. Jewellery workmanship and stones are separate."}

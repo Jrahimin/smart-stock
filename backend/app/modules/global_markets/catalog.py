@@ -44,10 +44,11 @@ SILVER_LOCAL = tuple(
 CATALOG = {asset.slug: asset for asset in (*MARKETS, *LOCAL, *SILVER_LOCAL)}
 
 
-def public_assets(settings: Settings) -> list[Asset]:
+def ingestion_assets(settings: Settings) -> list[Asset]:
     enabled = {slug.strip() for slug in settings.global_markets_assets.split(",")}
-    return [
-        a
-        for a in MARKETS
-        if a.slug in enabled and (a.category != "crypto" or settings.global_markets_crypto_public)
-    ] + ([*LOCAL, *SILVER_LOCAL] if settings.global_markets_bajus_public else [])
+    markets = [a for a in MARKETS if a.slug in enabled]
+    return markets + ([*LOCAL, *SILVER_LOCAL] if settings.global_markets_bajus_public else [])
+
+
+def public_assets(settings: Settings) -> list[Asset]:
+    return [a for a in ingestion_assets(settings) if a.category != "crypto" or settings.global_markets_crypto_public]

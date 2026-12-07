@@ -219,6 +219,31 @@ async def metal_reference_history(
     return list(result.values())
 
 
+async def crypto_daily_averages(client: httpx.AsyncClient, asset: Asset, start: date, end: date, key: str) -> list[Observation]:
+    if asset.category != "crypto" or not start <= end < datetime.now(UTC).date():
+        raise ValueError("Invalid completed crypto range")
+    url = f"{GOLD_API}/history"
+    data = await fetch_json(client, url, params={
+        "symbol": asset.symbol, "startTimestamp": int(midnight(start).timestamp()),
+        "endTimestamp": int((midnight(end) + timedelta(days=1, seconds=-1)).timestamp()),
+        "groupBy": "day", "aggregation": "avg", "orderBy": "asc",
+    }, headers={"x-api-key": key}, attempts=1)
+    if not isinstance(data, list):
+        raise ValueError("Invalid crypto history response")
+    result = []
+    seen = set()
+    for item in data:
+        day = datetime.fromisoformat(item["day"]).date()
+        if not start <= day <= end or day in seen:
+            raise ValueError("Invalid or duplicate crypto history date")
+        seen.add(day)
+        stamp = midnight(day)
+        result.append(Observation(asset=asset.slug, kind="daily", period_at=stamp,
+            source_at=stamp, price=number(item["avg_price"]), provider=asset.provider,
+            quality="daily_average", source_url=url))
+    return sorted(result, key=lambda r: r.period_at)
+
+
 async def daily_bar(client: httpx.AsyncClient, asset: Asset, day: date, key: str) -> Observation:
     start = midnight(day)
     end = start + timedelta(days=1, seconds=-1)

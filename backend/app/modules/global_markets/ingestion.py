@@ -15,12 +15,13 @@ from app.modules.global_markets.catalog import (
     LOCAL_GOLD_QUALITY,
     SILVER_LOCAL,
     Asset,
-    public_assets,
+    ingestion_assets,
 )
 from app.modules.global_markets.providers import (
     BajusNotice,
     ProviderError,
     broad_dollar_history,
+    crypto_daily_averages,
     daily_bar,
     fx_history,
     local_gold_rates,
@@ -33,6 +34,18 @@ from app.modules.global_markets.repository import MarketRepository
 
 logger = logging.getLogger(__name__)
 FAILURES = (ProviderError, ValueError, TypeError, KeyError, DecimalException, OverflowError)
+
+
+async def reserve_history(repo: MarketRepository, now: datetime) -> bool:
+    if not await repo.reserve("gold-history", now, 1):
+        return False
+    if not (await repo.reserve("gold-history-slot-1", now, 900)
+            or await repo.reserve("gold-history-slot-2", now, 900)):
+        return False
+    for i in range(1, 9):
+        if await repo.reserve(f"gold-rolling-slot-{i}", now, 3600):
+            return True
+    return False
 
 
 async def sync_local_gold(
@@ -85,7 +98,7 @@ async def sync_quotes(
     client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal
 ) -> dict[str, str]:
     settings = get_settings()
-    assets = [a for a in public_assets(settings) if a.category != "local"]
+    assets = [a for a in ingestion_assets(settings) if a.category != "local"]
     async with session_factory.begin() as session:
         await MarketRepository(session).register(assets)
     results = {}
@@ -145,11 +158,12 @@ async def backfill(
     end: date,
     *,
     session_factory=AsyncSessionLocal,
+    month_ends_only: bool = False,
 ) -> str:
     now = datetime.now(UTC)
     if not start <= end < now.date() or (end - start).days > 400:
         raise ValueError("Use a completed date range of up to 401 days")
-    if asset not in public_assets(get_settings()) or asset.category == "local":
+    if asset not in ingestion_assets(get_settings()) or asset.category == "local":
         raise ValueError("Asset is disabled or requires official notices")
     if asset.category == "fx":
         async with session_factory.begin() as session:
@@ -172,6 +186,8 @@ async def backfill(
             repo = MarketRepository(session)
             existing = await repo.ohlc_periods(asset.slug, midnight(start), midnight(end))
             days = [end - timedelta(days=i) for i in range((end - start).days + 1)]
+            if month_ends_only:
+                days = [d for d in days if (d + timedelta(days=1)).day == 1]
             missing = [
                 d
                 for d in days
@@ -184,12 +200,7 @@ async def backfill(
             day = next((d for d in missing if prefix + d.isoformat() not in deferred), None)
             if day is None:
                 return "unavailable dates deferred"
-            if not await repo.reserve("gold-history", now, 1):
-                return "quota window reserved"
-            if not (
-                await repo.reserve("gold-history-slot-1", now, 900)
-                or await repo.reserve("gold-history-slot-2", now, 900)
-            ):
+            if not await reserve_history(repo, now):
                 return "quota window reserved"
         try:
             rows = [await daily_bar(client, asset, day, key)]
@@ -230,7 +241,7 @@ async def backfill_metal_reference(
     *,
     session_factory=AsyncSessionLocal,
 ) -> str:
-    if asset.slug not in {"gold", "silver"} or asset not in public_assets(get_settings()):
+    if asset.slug not in {"gold", "silver"} or asset not in ingestion_assets(get_settings()):
         raise ValueError("Reference backfill supports enabled gold and silver only")
     if not start <= end < datetime.now(UTC).date() or (end - start).days > 400:
         raise ValueError("Use a completed date range of up to 401 days")
@@ -243,6 +254,42 @@ async def backfill_metal_reference(
         await repo.save(rows)
     latest = max(r.period_at for r in rows).date()
     return f"processed {len(rows)} reference observations through {latest}"
+
+
+async def backfill_crypto_averages(client: httpx.AsyncClient, asset: Asset, *, session_factory=AsyncSessionLocal) -> str:
+    now = datetime.now(UTC)
+    end = now.date() - timedelta(days=1)
+    start = date(2009, 1, 1) if asset.slug == "bitcoin" else date(2015, 1, 1)
+    key = get_settings().global_markets_gold_api_key
+    if asset.category != "crypto" or asset not in ingestion_assets(get_settings()) or not key:
+        raise ValueError("Crypto history is disabled or missing an API key")
+    marker = "crypto-averages:" + asset.slug
+    async with session_factory.begin() as session:
+        repo = MarketRepository(session)
+        if not await repo.reserve(marker, now, 900):
+            return "complete or already running"
+        if not await reserve_history(repo, now):
+            return "quota window reserved"
+    try:
+        rows = await crypto_daily_averages(client, asset, start, end, key)
+        earliest_year = 2011 if asset.slug == "bitcoin" else 2015
+        if not rows or rows[0].period_at.year > earliest_year or rows[-1].period_at.date() != end:
+            raise ValueError("Incomplete daily-average response")
+        dates = {r.period_at.date() for r in rows}
+        gaps = (end - rows[0].period_at.date()).days + 1 - len(dates)
+        async with session_factory.begin() as session:
+            repo = MarketRepository(session)
+            await repo.register([asset])
+            for i in range(0, len(rows), 300):
+                await repo.save(rows[i:i + 300])
+            await repo.postpone(marker, now + timedelta(days=36500))
+        return f"processed {len(rows)} averages from {rows[0].period_at.date()} through {end}; {gaps} missing days"
+    except FAILURES as exc:
+        if isinstance(exc, ProviderError) and str(exc) in {"HTTP 429", "Provider HTTP 401", "Provider HTTP 403"}:
+            delay = exc.retry_seconds if str(exc) == "HTTP 429" else 3600
+            async with session_factory.begin() as session:
+                await MarketRepository(session).postpone("gold-history", now + timedelta(seconds=delay))
+        raise
 
 
 async def import_notice(notice: BajusNotice, *, session_factory=AsyncSessionLocal) -> int:
@@ -382,7 +429,7 @@ async def scheduled_sync():
             logger.info("Global market quotes: %s", result)
         now = datetime.now(UTC)
         yesterday = now.date() - timedelta(days=1)
-        for asset in public_assets(settings):
+        for asset in ingestion_assets(settings):
             if asset.slug not in {"gold", "silver"}:
                 continue
             channel = f"metal-reference:{asset.slug}"
@@ -411,11 +458,18 @@ async def scheduled_history():
     settings = get_settings()
     if not settings.global_markets_gold_api_key:
         return
-    yesterday = datetime.now(UTC).date() - timedelta(days=1)
-    assets = [a for a in public_assets(settings) if a.category in {"metal", "crypto"}]
-    async with httpx.AsyncClient(timeout=10) as client:
-        # Fill the newest day for each asset before looking for earlier gaps.
-        for days in (0, 6):
+    now = datetime.now(UTC)
+    yesterday = now.date() - timedelta(days=1)
+    enabled = ingestion_assets(settings)
+    metals = [a for a in enabled if a.category == "metal"]
+    crypto = [a for a in enabled if a.category == "crypto"]
+    # Give existing metal synchronization first claim on each quota window.
+    # Alternate crypto order so a single spare reservation benefits both coins.
+    if int(now.timestamp()) // 900 % 2:
+        crypto.reverse()
+    windows = [(metals, 0), (metals, 6), (crypto, 0), (crypto, 30), (crypto, 90)]
+    async with httpx.AsyncClient(timeout=45) as client:
+        for assets, days in windows:
             for asset in assets:
                 try:
                     status = await backfill(
@@ -438,4 +492,41 @@ async def scheduled_history():
                 if status == "quota window reserved":
                     return
                 if status.startswith("stored "):
+                    logger.info("Global market OHLC %s: %s", asset.slug, status)
                     await asyncio.sleep(1.05)
+            if assets is crypto and days == 0:
+                for asset in crypto:
+                    try:
+                        status = await backfill_crypto_averages(client, asset)
+                        logger.info("Global market crypto averages %s: %s", asset.slug, status)
+                        if status == "quota window reserved":
+                            return
+                    except FAILURES as exc:
+                        logger.warning("Global market crypto averages %s: %s", asset.slug, exc)
+                        if isinstance(exc, ProviderError) and str(exc) in {"HTTP 429", "Provider HTTP 401", "Provider HTTP 403"}:
+                            return
+                    await asyncio.sleep(1.05)
+        for month_ends in (True, False):
+            for asset in crypto:
+                async with AsyncSessionLocal.begin() as session:
+                    first = await MarketRepository(session).first_observation(asset.slug)
+                if first is None:
+                    continue
+                earliest = first.date()
+                end = yesterday - timedelta(days=91)
+                while end >= earliest:
+                    start = max(earliest, end - timedelta(days=400))
+                    try:
+                        status = await backfill(client, asset, start, end, month_ends_only=month_ends)
+                    except FAILURES as exc:
+                        logger.warning("Global market crypto enrichment %s: %s", asset.slug, exc)
+                        if isinstance(exc, ProviderError) and str(exc) in {"HTTP 429", "Provider HTTP 401", "Provider HTTP 403"}:
+                            return
+                        break
+                    if status == "quota window reserved":
+                        return
+                    if status.startswith("stored "):
+                        logger.info("Global market OHLC %s: %s", asset.slug, status)
+                        await asyncio.sleep(1.05)
+                        return
+                    end = start - timedelta(days=1)

@@ -45,3 +45,21 @@ it("uses the singular label for a month with one saved price", () => {
   );
   expect(screen.getByText(/1 price$/)).toBeTruthy();
 });
+
+it("requires exact month-end baselines for a continuously traded asset", () => {
+  const points = [
+    {date: "2025-12-29", value: 50},
+    {date: "2026-01-01", value: 100},
+    {date: "2026-01-31", value: 110},
+    {date: "2026-02-28", value: 99},
+  ].map(p => ({ ...p, time: p.date })) as Point[];
+  render(<MarketCalendar points={points} locale="en" local={false} continuous
+    loadError={false} loading={false} retry={() => {}} onMonth={() => {}}
+    selected="" label="Bitcoin" />);
+  const january = screen.getByRole("button", { name: /January/ });
+  expect(january.textContent).toContain("+10%");
+  expect(january.textContent).toContain("Partial");
+  const february = screen.getByRole("button", { name: /February/ });
+  expect(february.textContent).toContain("-10%");
+  expect(february.textContent).not.toContain("Partial");
+});

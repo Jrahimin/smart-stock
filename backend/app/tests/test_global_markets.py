@@ -552,3 +552,92 @@ def test_historical_archive_import_preserves_units_sources_and_missing_values(tm
     assert next(row for row in rows if row.asset == "bajus-22k").price == Decimal("1620")
     assert all(row.kind == "daily" and row.quality == "reference" for row in rows)
     assert all(row.provider == "www.alaminjewellers.com" for row in rows)
+
+
+@pytest.mark.parametrize("slug", ["bitcoin", "ethereum"])
+async def test_crypto_weekend_conversion_uses_dated_prior_fx(slug):
+    settings = Settings(_env_file=None, global_markets_crypto_public=True)
+    friday = DAY - timedelta(days=4)
+    dates = [friday - timedelta(days=1), friday, friday + timedelta(days=2)]
+    market = [row(slug, d, 10, ohlc=(9, 11, 8)) for d in dates]
+    fx = [row("usd-bdt", friday - timedelta(days=7), 80), row("usd-bdt", friday, 100)]
+    repo = SimpleNamespace(records=AsyncMock(side_effect=[market, fx]))
+    result = await MarketService(repo, settings).history(slug, "1w", "BDT", NOW)
+    assert [(p.date, p.fx_date, p.value) for p in result.points] == [
+        (d, friday, 1000) for d in dates[1:]
+    ]
+    assert result.fx_missing == 1 and all(p.high is None for p in result.points)
+    assert not completed([row(slug, friday, 10, kind="quote", hour=23)], CATALOG[slug], NOW)
+    assert freshness(CATALOG[slug], midnight(dates[-1]), midnight(dates[-1]), 15) == "fresh"
+    assert slug not in MarketService(repo, SETTINGS).assets
+
+async def test_crypto_backfill_uses_spare_capacity_while_public_flag_is_off(monkeypatch):
+    from app.modules.global_markets import ingestion
+
+    settings = Settings(_env_file=None, global_markets_gold_api_key="test-key")
+    fetch = AsyncMock(side_effect=["complete"] * 7 + ["quota window reserved"])
+    bulk = AsyncMock(return_value="complete or already running")
+    monkeypatch.setattr(ingestion, "get_settings", lambda: settings)
+    monkeypatch.setattr(ingestion, "backfill", fetch)
+    monkeypatch.setattr(ingestion, "backfill_crypto_averages", bulk)
+    monkeypatch.setattr(ingestion.asyncio, "sleep", AsyncMock())
+    await ingestion.scheduled_history()
+    windows = [(call.args[1].slug, (call.args[3] - call.args[2]).days) for call in fetch.call_args_list]
+    assert windows[:4] == [("gold", 0), ("silver", 0), ("gold", 6), ("silver", 6)]
+    assert set(windows[4:6]) == {(slug, 0) for slug in ("bitcoin", "ethereum")}
+    assert bulk.await_count == 2
+
+
+def test_crypto_volatility_uses_calendar_days_and_resets_on_a_missing_sunday():
+    from math import log, sqrt
+    from statistics import stdev
+
+    values = [100 + i + i % 3 for i in range(21)]
+    rows = [row("ethereum", DAY - timedelta(days=21 - i), price) for i, price in enumerate(values)]
+    points = completed(rows, CATALOG["ethereum"], NOW)
+    result = market_indicators(points, points[0].date, True)
+    expected = stdev(log(b / a) for a, b in zip(values, values[1:])) * sqrt(365) * 100
+    assert result.volatility_pct == pytest.approx(expected)
+    incomplete = [p for p in points if p.date != DAY - timedelta(days=2)]
+    assert market_indicators(incomplete, points[0].date, True).volatility_pct is None
+
+
+async def test_crypto_history_averages_validate_and_preserve_daily_quality():
+    from app.modules.global_markets.providers import crypto_daily_averages
+
+    async with client(lambda _: httpx.Response(200, json=[
+        {"day": "2026-05-10 00:00:00", "avg_price": "101.25"},
+        {"day": "2026-05-11 00:00:00", "avg_price": "103"},
+    ])) as c:
+        rows = await crypto_daily_averages(c, CATALOG["bitcoin"], DAY - timedelta(days=2), DAY - timedelta(days=1), "test")
+    assert [r.quality for r in rows] == ["daily_average", "daily_average"]
+    assert rows[0].price == Decimal("101.25") and rows[0].open is None
+
+
+def test_crypto_indicators_do_not_cross_average_close_boundary():
+    points = completed([row("bitcoin", DAY - timedelta(days=30-i), 100+i) for i in range(30)], CATALOG["bitcoin"], NOW)
+    for p in points[:20]:
+        p.quality = "daily_average"
+    signals = market_indicators(points, points[0].date, True)
+    assert signals.returns[7] is not None and signals.returns[30] is None
+    assert signals.sma20 is None and signals.rsi14 is None
+
+async def test_history_reservation_stops_after_first_available_rolling_slot():
+    from app.modules.global_markets.ingestion import reserve_history
+
+    repo = SimpleNamespace(reserve=AsyncMock(return_value=True))
+    assert await reserve_history(repo, NOW)
+    assert [call.args[0] for call in repo.reserve.call_args_list] == [
+        "gold-history", "gold-history-slot-1", "gold-rolling-slot-1"
+    ]
+
+
+async def test_crypto_average_history_rejects_duplicate_dates():
+    from app.modules.global_markets.providers import crypto_daily_averages
+
+    async with client(lambda _: httpx.Response(200, json=[
+        {"day": "2026-05-11", "avg_price": "101"},
+        {"day": "2026-05-11", "avg_price": "102"},
+    ])) as c:
+        with pytest.raises(ValueError, match="duplicate"):
+            await crypto_daily_averages(c, CATALOG["bitcoin"], DAY - timedelta(days=2), DAY - timedelta(days=1), "key")

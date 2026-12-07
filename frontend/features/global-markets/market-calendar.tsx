@@ -7,6 +7,7 @@ import { MarketArt } from "./market-art";
 export function MarketCalendar({
   points,
   locale,
+  continuous = false,
   localSlug,
   loadError,
   loading,
@@ -16,6 +17,7 @@ export function MarketCalendar({
   label,
   local,
 }: {
+  continuous?: boolean;
   points: Point[];
   locale: AppLocale;
   localSlug?: string;
@@ -43,6 +45,7 @@ export function MarketCalendar({
   const monthNames = new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", { month: "long", timeZone: "UTC" });
   const monthName = (key: string) => monthNames.format(new Date(key + "-01"));
   const today = new Date().toISOString().slice(0, 10);
+  const tolerance = continuous ? 0 : 4 * 86400000;
   const periods = Array.from(months, ([key, rows]) => {
     const first = rows[0],
       last = rows.at(-1)!;
@@ -51,14 +54,14 @@ export function MarketCalendar({
     const monthEnd = new Date(Date.UTC(+key.slice(0, 4), +key.slice(5), 0));
     const monthStart = new Date(key + "-01");
     const complete = local
-      ? Date.parse(first.date) - monthStart.getTime() <= 4 * 86400000 &&
+      ? Date.parse(first.date) - monthStart.getTime() <= tolerance &&
         monthEnd.toISOString().slice(0, 10) < today &&
-        monthEnd.getTime() - Date.parse(last.date) <= 4 * 86400000
+        monthEnd.getTime() - Date.parse(last.date) <= tolerance
       : !!previous &&
-        priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000 &&
+        priorEnd.getTime() - Date.parse(previous.date) <= tolerance &&
         monthEnd.toISOString().slice(0, 10) < today &&
-        monthEnd.getTime() - Date.parse(last.date) <= 4 * 86400000;
-    const base = !local && previous && priorEnd.getTime() - Date.parse(previous.date) <= 4 * 86400000
+        monthEnd.getTime() - Date.parse(last.date) <= tolerance;
+    const base = !local && previous && priorEnd.getTime() - Date.parse(previous.date) <= tolerance
       ? previous : first;
     return {
       key,
@@ -152,6 +155,9 @@ export function MarketCalendar({
         </p>
       )}
       <p className="gm-note">
+      {continuous && points.some((p) => p.quality === "daily_average") && (
+        <span>{bn ? "দৈনিক গড় ও শেষ দর থাকতে পারে। " : "May include daily averages and closing prices. "}</span>
+      )}
       {ranked.length > 1 && (
         <span>
           {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}

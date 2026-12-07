@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { GoldBoard } from "./gold-board";
-import { GoldLab } from "./gold-lab";
+import { GoldLab, LocalComparison } from "./gold-lab";
 import { GoldValuation } from "./gold-valuation";
 import type { Overview, Quote } from "./market-data";
 
@@ -189,4 +190,9 @@ it("uses one weight for the valuation and world-price scenario, including small 
   fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "gram" } });
   fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "0.01" } });
   expect(disclosure.querySelector(".gm-result strong")?.textContent).toBe("৳86");
+});
+
+it.each(["en", "bn"] as const)("discloses an unspecified local VAT basis in %s", locale => {
+  render(<QueryClientProvider client={new QueryClient()}><LocalComparison data={market} purity="22k" locale={locale} /></QueryClientProvider>);
+  expect(screen.getByText(locale === "en" ? /source does not specify whether the local rate includes VAT/ : /দরে ভ্যাট ধরা আছে কি না উৎসে বলা নেই/)).toBeTruthy();
 });

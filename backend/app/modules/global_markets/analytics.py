@@ -69,7 +69,7 @@ def completed(rows: list[GlobalPrice], asset: Asset, now: datetime) -> list[Poin
         if day >= now.date() or row.kind == "event":
             continue
         if row.kind == "quote":
-            if row.source_at.hour < 20 or (asset.category == "metal" and day.weekday() >= 5):
+            if asset.category == "crypto" or row.source_at.hour < 20 or (asset.category == "metal" and day.weekday() >= 5):
                 continue
             if day in by_day and by_day[day].kind == "daily":
                 continue
@@ -88,10 +88,10 @@ def market_indicators(points: list[Point], start: date, crypto: bool) -> Indicat
     # A missing week breaks indicator continuity. Keep the actual dates on the price chart.
     run: list[Point] = []
     for p in points:
-        if run and any(
+        if run and (crypto and p.quality != run[-1].quality or any(
             crypto or (run[-1].date + timedelta(days=d)).weekday() < 5
             for d in range(1, (p.date - run[-1].date).days)
-        ):
+        )):
             run = []
         run.append(p)
         window = [item.value for item in run[-200:]]
@@ -104,7 +104,7 @@ def market_indicators(points: list[Point], start: date, crypto: bool) -> Indicat
         base = next((p for p in reversed(points) if p.date <= target), None)
         result.returns[days] = (
             pct(last.value, base.value)
-            if base and (target - base.date).days <= (0 if crypto else 4)
+            if base and (not crypto or (base.quality == last.quality and all(p.quality == last.quality for p in points if base.date <= p.date <= last.date))) and (target - base.date).days <= (0 if crypto else 4)
             else None
         )
     result.sma20 = last.sma20

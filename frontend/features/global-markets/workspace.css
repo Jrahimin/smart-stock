@@ -404,6 +404,9 @@ html[lang="bn"] .gm-workspace h1 {
   vertical-align: middle;
   background: var(--wealth-accent);
 }
+.gm-workspace { --gm-bitcoin: #ce781c; --gm-ethereum: #8979dc; }
+.gm-legend span[data-asset="bitcoin"]::before { background: var(--gm-bitcoin); }
+.gm-legend span[data-asset="ethereum"]::before { background: var(--gm-ethereum); }
 .gm-legend span + span::before {
   background: var(--info);
 }
@@ -1947,4 +1950,27 @@ html[lang="bn"] .gm-workspace h1 {
 .gm-calendar-prices {
   max-height: 320px;
   overflow-y: auto;
+}
+
+.gm-assets small .gm-coin-icon {
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: white;
+  background: #a65b12;
+  font: bold 21px/1 system-ui;
+}
+.gm-assets small .gm-coin-icon[data-coin="ETH"] { background: #6555a8; }
+@media (min-width: 761px) {
+  .gm-assets[data-crypto="true"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .gm-assets[data-crypto="true"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

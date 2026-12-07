@@ -1,3 +1,4 @@
+from bisect import bisect_right
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -26,6 +27,7 @@ from app.modules.global_markets.catalog import (
     PURITIES,
     TROY_OUNCE_GRAMS,
     Asset,
+    ingestion_assets,
     public_assets,
 )
 from app.modules.global_markets.providers import DHAKA, midnight
@@ -177,7 +179,8 @@ class MarketService:
                 return q
             # A change in the source's valuation time or method can look like a price move.
             native = completed([r for r in rows if r.provider == latest.provider], asset, now)
-            previous = next((p for p in reversed(native) if p.date < stamp.date()), None)
+            previous = next((p for p in reversed(native) if p.date < stamp.date()
+                             and (asset.category != "crypto" or p.quality == "ohlc")), None)
             if previous and (stamp.date() - previous.date).days <= (
                 1 if asset.category == "crypto" else 5
             ):
@@ -355,24 +358,26 @@ class MarketService:
             if "usd-bdt" not in self.assets:
                 raise UnsupportedCurrency("FX series unavailable")
             rates = completed(
-                await self.repo.records("usd-bdt", since, now), CATALOG["usd-bdt"], now
+                await self.repo.records("usd-bdt", since - timedelta(days=4), now), CATALOG["usd-bdt"], now
             )
             fx = {p.date: p.value for p in rates}
-            missing = sum(p.date >= start and p.date not in fx for p in points)
-            # A single reference rate per day cannot establish converted intraday highs or lows.
-            points = [
-                p.model_copy(
-                    update={
-                        "value": p.value * fx[p.date],
-                        "open": None,
-                        "high": None,
-                        "low": None,
-                        "volume": None,
-                    }
-                )
-                for p in points
-                if p.date in fx
-            ]
+            fx_days = sorted(fx)
+            converted = []
+            for p in points:
+                fx_day = p.date
+                if fx_day not in fx and asset.category == "crypto":
+                    index = bisect_right(fx_days, p.date) - 1
+                    if index >= 0 and (p.date - fx_days[index]).days <= 4:
+                        fx_day = fx_days[index]
+                if fx_day not in fx:
+                    missing += int(p.date >= start)
+                    continue
+                # One daily FX reference supports a converted close, not intraday extremes.
+                converted.append(p.model_copy(update={
+                    "value": p.value * fx[fx_day], "open": None, "high": None,
+                    "low": None, "volume": None, "fx_date": fx_day,
+                }))
+            points = converted
         signals = market_indicators(points, start, asset.category == "crypto")
         return History(
             asset=slug,
@@ -394,9 +399,11 @@ class MarketService:
         )
 
     async def health(self, now: datetime) -> list[SyncHealth]:
-        coverage = {a.slug: (a, *stats) for a, *stats in await self.repo.health(list(self.assets))}
+        monitored = ingestion_assets(self.settings)
+        coverage = {a.slug: (a, *stats) for a, *stats in await self.repo.health([a.slug for a in monitored])}
         result = []
-        for slug, spec in self.assets.items():
+        for spec in monitored:
+            slug = spec.slug
             a, count, first, last, daily, samples, events, bar, last_spot = coverage.get(
                 slug, (None, 0, None, None, 0, 0, 0, None, None)
             )

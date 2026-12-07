@@ -14,7 +14,7 @@ export function observationOnOrBefore(points: Point[], date: string) {
   return points.findLast((p) => p.date <= date);
 }
 
-export function observedDrawdown(points: Point[]) {
+export function observedDrawdown(points: Pick<Point, "value">[]) {
   if (points.length < 2) return null;
   let peak = points[0].value;
   let worst = 0;
