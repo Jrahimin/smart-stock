@@ -65,7 +65,7 @@ export function GoldBoard({
       status: data ? localRateStatus(locale, official) : copy.heroRateUnavailable,
     },
     {
-      label: copy.heroSpotEquivalent,
+      label: `${copy.heroSpotEquivalent} · ${purityLabel(locale, purity)}`,
       value: spot,
       status: spotStatus,
     },

@@ -223,6 +223,7 @@ export function HistoryPanel({
   const bn = locale === "bn";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.generated_at));
   const earliest = year.data?.points[0]?.date ?? "";
+  const latest = year.data?.points.at(-1)?.date ?? today;
   const firstYears = [year.data?.points[0]?.date, localHistory.data?.points[0]?.date]
     .filter((value): value is string => Boolean(value))
     .map((value) => Number(value.slice(0, 4)));
@@ -263,6 +264,13 @@ export function HistoryPanel({
   );
   const firstPrice = history?.points[0];
   const lastPrice = history?.points.at(-1);
+  const mixedCryptoPrices = selected?.category === "crypto" && !!history &&
+    new Set(history.points.map((point) => point.quality)).size > 1;
+  const comparableStart = mixedCryptoPrices && lastPrice
+    ? history?.points.slice(history.points.findLastIndex((point) => point.quality !== lastPrice.quality) + 1)[0]
+    : undefined;
+  const comparableChange = comparableStart && lastPrice && comparableStart !== lastPrice && comparableStart.value > 0
+    ? (lastPrice.value / comparableStart.value - 1) * 100 : null;
   const periodChange = firstPrice && lastPrice && history!.points.length > 1 && firstPrice.value > 0 &&
     (selected?.category !== "crypto" || firstPrice.quality === lastPrice.quality)
     ? (lastPrice.value / firstPrice.value - 1) * 100 : null;
@@ -323,7 +331,7 @@ export function HistoryPanel({
           <small>
             <span className="gm-tile-name">
               {" "}
-              {label(q)}
+              {label(q)}{q.slug === "gold" ? (bn ? " · ২৪ ক্যারেট" : " · 24K") : ""}
               {q.unit === "troy_oz" && (
                 <span className="gm-tile-unit"> / {unitLabel(locale, q.unit)}</span>
               )}
@@ -441,7 +449,7 @@ export function HistoryPanel({
             <div className="gm-chart-heading">
               <div>
                 <h3>
-                  {label(selected)}
+                  {label(selected)}{!comparing && selected.slug === "gold" ? (bn ? " · ২৪ ক্যারেট" : " · 24K") : ""}
                   {comparing && otherAsset ? " / " + label(otherAsset) : ""}
                 </h3>
                 <p>
@@ -531,9 +539,9 @@ export function HistoryPanel({
                 <label><span>From</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
                 <label><span>To</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
                 <button type="button" onClick={() => {
-                  const start = startInput.current?.value || "", end = endInput.current?.value || "";
-                  setRangeStart(start); setRangeEnd(end);
-                  if (!start || !end || start > end || start > today || end < earliest) { setRangeError(true); return; }
+                  const enteredStart = startInput.current?.value || "", enteredEnd = endInput.current?.value || "";
+                  const start = enteredStart || earliest, end = enteredEnd || latest;
+                  if ((!enteredStart && !enteredEnd) || !start || !end || start > end || start > today || end < earliest) { setRangeError(true); return; }
                   setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(start); setRangeEnd(end); setRangeError(false);
                 }}>Apply</button>
                 {rangeError && <small role="alert">{bn ? "উপলব্ধ সময়ের মধ্যে সঠিক তারিখ দিন।" : "Choose a valid range within the available history."}</small>}
@@ -617,6 +625,20 @@ export function HistoryPanel({
                 <span>BDT <b>{percent(locale, matched.at(-1)!.second)}</b></span>
                 <small>{bn ? "ডলার রেট বদলালে টাকার রিটার্নও বদলায়।" : "Changes in USD/BDT affect the taka return."}</small>
               </div>}
+            </div>
+          )}
+          {!comparing && !busy && !error && periodChange == null && mixedCryptoPrices && firstPrice && lastPrice && (
+            <div className="gm-period-insight" data-direction="flat">
+              <div className="gm-period-insight-main">
+                <span className="gm-period-insight-icon" aria-hidden="true">≈</span>
+                <div>
+                  <strong>{comparableChange == null
+                    ? (bn ? "এই সময়ের রিটার্ন এখনো পাওয়া যাচ্ছে না" : "Return unavailable for this period")
+                    : <>{bn ? "তুলনাযোগ্য দরে পরিবর্তন" : "Change across comparable prices"} · {percent(locale, comparableChange)}</>}</strong>
+                  <small>{comparableChange != null && comparableStart && <>{dateLabel(locale, comparableStart.date)} – {dateLabel(locale, lastPrice.date)} · </>}
+                    {bn ? "পুরো সময়ে দৈনিক গড় ও শেষ দর দুটোই আছে।" : "The full range includes daily averages and closing prices."}</small>
+                </div>
+              </div>
             </div>
           )}
           <div className="gm-chart-body">
