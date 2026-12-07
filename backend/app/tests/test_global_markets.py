@@ -454,6 +454,7 @@ async def test_history_scheduler_fetches_both_assets_then_stops_at_quota(monkeyp
     settings = Settings(_env_file=None, global_markets_gold_api_key="test-key")
     fetch = AsyncMock(side_effect=["stored 1", "stored 1", "quota window reserved"])
     monkeypatch.setattr(ingestion, "get_settings", lambda: settings)
+    monkeypatch.setattr(ingestion, "order_crypto_for_history", AsyncMock(side_effect=lambda assets: assets))
     monkeypatch.setattr(ingestion, "backfill", fetch)
     monkeypatch.setattr(ingestion.asyncio, "sleep", AsyncMock())
     await ingestion.scheduled_history()
@@ -466,6 +467,7 @@ async def test_history_scheduler_stops_immediately_on_provider_rate_limit(monkey
     settings = Settings(_env_file=None, global_markets_gold_api_key="test-key")
     fetch = AsyncMock(side_effect=ProviderError("HTTP 429", 3600))
     monkeypatch.setattr(ingestion, "get_settings", lambda: settings)
+    monkeypatch.setattr(ingestion, "order_crypto_for_history", AsyncMock(side_effect=lambda assets: assets))
     monkeypatch.setattr(ingestion, "backfill", fetch)
     await ingestion.scheduled_history()
     assert fetch.await_count == 1
@@ -578,6 +580,7 @@ async def test_crypto_backfill_uses_spare_capacity_while_public_flag_is_off(monk
     fetch = AsyncMock(side_effect=["complete"] * 7 + ["quota window reserved"])
     bulk = AsyncMock(return_value="complete or already running")
     monkeypatch.setattr(ingestion, "get_settings", lambda: settings)
+    monkeypatch.setattr(ingestion, "order_crypto_for_history", AsyncMock(side_effect=lambda assets: assets))
     monkeypatch.setattr(ingestion, "backfill", fetch)
     monkeypatch.setattr(ingestion, "backfill_crypto_averages", bulk)
     monkeypatch.setattr(ingestion.asyncio, "sleep", AsyncMock())
@@ -630,6 +633,24 @@ async def test_history_reservation_stops_after_first_available_rolling_slot():
     assert [call.args[0] for call in repo.reserve.call_args_list] == [
         "gold-history", "gold-history-slot-1", "gold-rolling-slot-1"
     ]
+
+
+async def test_crypto_history_order_uses_last_persisted_candle(monkeypatch):
+    from contextlib import asynccontextmanager
+    from app.modules.global_markets import ingestion
+
+    last_saved = {"bitcoin": NOW, "ethereum": NOW - timedelta(minutes=30)}
+    @asynccontextmanager
+    async def transaction():
+        yield object()
+
+    repo = SimpleNamespace(latest_ohlc_ingestion=AsyncMock(side_effect=lambda _: last_saved.copy()))
+    monkeypatch.setattr(ingestion, "AsyncSessionLocal", SimpleNamespace(begin=transaction))
+    monkeypatch.setattr(ingestion, "MarketRepository", lambda session: repo)
+    assets = [CATALOG["bitcoin"], CATALOG["ethereum"]]
+    assert [a.slug for a in await ingestion.order_crypto_for_history(assets)] == ["ethereum", "bitcoin"]
+    last_saved["ethereum"] = NOW + timedelta(minutes=15)
+    assert [a.slug for a in await ingestion.order_crypto_for_history(assets)] == ["bitcoin", "ethereum"]
 
 
 async def test_backfill_cannot_consume_priority_reservations():

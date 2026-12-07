@@ -101,7 +101,7 @@ def start_global_markets_scheduler() -> None:
     _scheduler.add_job(
         scheduled_history,
         "interval",
-        minutes=15,
+        seconds=910,
         id="global-markets-history",
         coalesce=True,
         max_instances=1,

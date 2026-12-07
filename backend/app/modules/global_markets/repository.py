@@ -16,6 +16,14 @@ class MarketRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    async def latest_ohlc_ingestion(self, slugs: list[str]) -> dict[str, datetime]:
+        rows = await self.session.execute(
+            select(GlobalPrice.asset, func.max(GlobalPrice.ingested_at))
+            .where(GlobalPrice.asset.in_(slugs), GlobalPrice.kind == "daily", GlobalPrice.quality == "ohlc")
+            .group_by(GlobalPrice.asset)
+        )
+        return dict(rows)
+
     async def dsex_observations(self, start: date, end: date) -> list[IndexObservation]:
         summary = DailyMarketSummary
         stmt = (

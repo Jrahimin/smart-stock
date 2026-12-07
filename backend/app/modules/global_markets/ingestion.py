@@ -487,6 +487,14 @@ async def scheduled_sync():
                     )
 
 
+async def order_crypto_for_history(assets: list[Asset]) -> list[Asset]:
+    if len(assets) < 2:
+        return assets
+    async with AsyncSessionLocal.begin() as session:
+        last_saved = await MarketRepository(session).latest_ohlc_ingestion([a.slug for a in assets])
+    return sorted(assets, key=lambda asset: last_saved.get(asset.slug, datetime.min.replace(tzinfo=UTC)))
+
+
 async def scheduled_history():
     settings = get_settings()
     if not settings.global_markets_gold_api_key:
@@ -497,9 +505,9 @@ async def scheduled_history():
     metals = [a for a in enabled if a.category == "metal"]
     crypto = [a for a in enabled if a.category == "crypto"]
     # Give existing metal synchronization first claim on each quota window.
-    # Alternate crypto order so a single spare reservation benefits both coins.
-    if int(now.timestamp()) // 900 % 2:
-        crypto.reverse()
+    # Prioritize the coin that has waited longest for a saved candle. The
+    # timestamps are persisted, so process restarts do not reset fairness.
+    crypto = await order_crypto_for_history(crypto)
     windows = [(metals, 0), (metals, 6), (crypto, 0), (crypto, 30), (crypto, 90)]
     async with httpx.AsyncClient(timeout=45) as client:
         for assets, days in windows:
