@@ -28,7 +28,7 @@ from app.modules.global_markets.service import MarketService, UnknownMarket
 
 NOW = datetime(2026, 5, 12, 12, tzinfo=UTC)
 DAY = NOW.date()
-SETTINGS = Settings(_env_file=None, global_markets_bajus_public=True)
+SETTINGS = Settings(_env_file=None, global_markets_bajus_public=True, global_markets_crypto_public=False)
 NOTICE = dict(
     effective="2026-05-12",
     source_url="https://www.bajus.org/storage/rates.pdf",
@@ -305,10 +305,15 @@ async def test_overview_purity_bhori_and_stale_or_missing_fx():
 
 @pytest.mark.parametrize("slug", ["bitcoin", "bajus-22k", "not-a-market"])
 async def test_disabled_or_unknown_market_is_private_on_direct_route(slug):
-    s = Settings(_env_file=None, global_markets_assets="gold,bitcoin", global_markets_bajus_public=False)
+    s = Settings(_env_file=None, global_markets_assets="gold,bitcoin", global_markets_bajus_public=False, global_markets_crypto_public=False)
     assert [a.slug for a in public_assets(s)] == ["gold"]
     with pytest.raises(UnknownMarket):
         await MarketService(None, s).history(slug, "1w", None, NOW)
+
+
+def test_crypto_markets_are_public_by_default():
+    settings = Settings(_env_file=None)
+    assert {"bitcoin", "ethereum"}.issubset({asset.slug for asset in public_assets(settings)})
 
 
 def test_sessions_do_not_follow_dse_or_hide_old_quote():
@@ -451,7 +456,7 @@ def test_reference_history_never_becomes_a_spot_movement_baseline():
 async def test_history_scheduler_fetches_both_assets_then_stops_at_quota(monkeypatch):
     from app.modules.global_markets import ingestion
 
-    settings = Settings(_env_file=None, global_markets_gold_api_key="test-key")
+    settings = Settings(_env_file=None, global_markets_gold_api_key="test-key", global_markets_crypto_public=False)
     fetch = AsyncMock(side_effect=["stored 1", "stored 1", "quota window reserved"])
     monkeypatch.setattr(ingestion, "get_settings", lambda: settings)
     monkeypatch.setattr(ingestion, "order_crypto_for_history", AsyncMock(side_effect=lambda assets: assets))

@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     global_markets_gold_api_key: str | None = None
     global_markets_bajus_public: bool = True
     global_markets_jewellery_presets: list[JewelleryPreset] = []
-    global_markets_crypto_public: bool = False
+    global_markets_crypto_public: bool = True
     daily_market_sync_scheduler_enabled: bool = True
     market_snapshot_scheduler_enabled: bool = True
     stock_details_sync_scheduler_enabled: bool = False
