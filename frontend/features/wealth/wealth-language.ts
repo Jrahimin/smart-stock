@@ -184,32 +184,38 @@ const wealthLanguage = {
       description:
         "Choose the money story that feels closest to today's decision.",
       items: {
+        "global-markets": {
+          eyebrow: "Follow market prices",
+          title: "Global Markets",
+          description: "Gold, dollars and Bitcoin, all in one place.",
+          cue: "markets",
+        },
         "tax-planning": {
           eyebrow: "I want to plan taxes",
           title: "Reduce my tax",
           description:
-            "Explore how income and tax saving investments may affect your estimate.",
+            "See how income and investments can change your tax.",
           cue: "planning",
         },
         "extra-savings": {
           eyebrow: "I have extra savings",
           title: "Lock money in FDR",
           description:
-            "See what steadiness gives you, and what flexibility you give up.",
+            "See your potential returns and how long your money stays locked.",
           cue: "steady",
         },
         "passive-income": {
           eyebrow: "I want passive income",
           title: "Plan Sanchaypatra income",
           description:
-            "Explore how today's savings could provide steady family income and future maturity.",
+            "See your regular income and what you could get at maturity.",
           cue: "income",
         },
         "retire-earlier": {
           eyebrow: "I want to retire earlier",
           title: "Grow a monthly habit",
           description:
-            "Watch small recurring decisions change the long-term picture.",
+            "See how a little saved each month can grow over time.",
           cue: "habit",
         },
         loan: {
@@ -223,14 +229,14 @@ const wealthLanguage = {
           eyebrow: "I need to calculate Zakat",
           title: "Prepare my Zakat",
           description:
-            "Estimate eligible wealth with space for care and context.",
+            "Work out which assets count and estimate your Zakat.",
           cue: "care",
         },
         compare: {
           eyebrow: "I want to compare my options",
           title: "Compare my options",
           description:
-            "Turn a money decision into a side-by-side story.",
+            "Compare returns and choices side by side.",
           cue: "choice",
         },
         inflation: {
@@ -415,11 +421,17 @@ const wealthLanguage = {
       description:
         "আজকের সিদ্ধান্তের সঙ্গে যে প্রশ্নটা সবচেয়ে মেলে, সেখান থেকেই শুরু করুন।",
       items: {
+        "global-markets": {
+          eyebrow: "বাজারদর দেখুন",
+          title: "বিশ্ববাজার",
+          description: "স্বর্ণ, ডলার, বিটকয়েন—সব মিলিয়ে এক নজরে দেখুন।",
+          cue: "বাজার",
+        },
         "tax-planning": {
           eyebrow: "Tax নিয়ে আগে থেকে গুছাতে চাই",
           title: "Tax কীভাবে কমানো যায়?",
           description:
-            "Income আর tax-saving investment বদলালে হিসাবটা কীভাবে বদলায়, আগে দেখে নিন।",
+            "Income আর investment বদলালে tax কত হতে পারে, দেখে নিন।",
           cue: "পরিকল্পনা",
         },
 
@@ -427,7 +439,7 @@ const wealthLanguage = {
           eyebrow: "হাতে কিছু extra savings আছে",
           title: "FDR-এ টাকা রাখুন",
           description:
-            "Return কত হতে পারে, টাকা কতদিন আটকে থাকবে, আর flexibility কতটা থাকবে—একসঙ্গে দেখুন।",
+            "কত return পেতে পারেন আর টাকা কতদিন আটকে থাকবে, দেখুন।",
           cue: "স্থিরতা",
         },
 
@@ -435,7 +447,7 @@ const wealthLanguage = {
           eyebrow: "নিয়মিত income চাই",
           title: "Sanchayapatra income প্ল্যান করুন",
           description:
-            "আজকের savings থেকে নিয়মিত income আর maturity-তে কত পাওয়া যেতে পারে, দেখে নিন।",
+            "নিয়মিত কত income আর মেয়াদ শেষে কত পাবেন, দেখুন।",
           cue: "আয়",
         },
 
@@ -443,7 +455,7 @@ const wealthLanguage = {
           eyebrow: "Future আগে থেকেই গুছাতে চাই",
           title: "নিয়মিত savings habit গড়ুন",
           description:
-            "ছোট একটা নিয়মিত অভ্যাস কয়েক বছর পর কত বড় হতে পারে, দেখে নিন।",
+            "প্রতি মাসের ছোট savings সময়ের সঙ্গে কত বাড়ে, দেখুন।",
           cue: "অভ্যাস",
         },
 
@@ -459,7 +471,7 @@ const wealthLanguage = {
           eyebrow: "Zakat হিসাব করতে চাই",
           title: "নিজের Zakat প্রস্তুত করুন",
           description:
-            "কোন সম্পদ ধরা হবে আর আনুমানিক কত হতে পারে, ধাপে ধাপে বুঝে নিন।",
+            "কোন সম্পদ ধরবেন আর Zakat কত হতে পারে, হিসাব করুন।",
           cue: "যত্ন",
         },
 
@@ -467,7 +479,7 @@ const wealthLanguage = {
           eyebrow: "দুইটা option পাশাপাশি দেখতে চাই",
           title: "দুইটা option তুলনা করুন",
           description:
-            "দুই সিদ্ধান্ত পাশাপাশি রেখে লাভ, সীমাবদ্ধতা আর ভবিষ্যৎ ফল তুলনা করুন।",
+            "দুইটি পথ পাশাপাশি রেখে return আর সুবিধা তুলনা করুন।",
           cue: "পছন্দ",
         },
 

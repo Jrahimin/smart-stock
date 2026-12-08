@@ -18,7 +18,6 @@ export function ScenarioLauncher({ scenarios, locale = DEFAULT_LOCALE }: Scenari
     <section className="wealth-section wealth-scenario-launcher-section" id="wealth-decisions">
       <div className="wealth-section-heading">
         <h2>{language.scenarios.title}</h2>
-        <p className="wealth-muted-copy">{language.scenarios.description}</p>
       </div>
       <div className="wealth-scenario-grid">
         {scenarios.map((scenario) => {
@@ -50,6 +49,7 @@ export function ScenarioLauncher({ scenarios, locale = DEFAULT_LOCALE }: Scenari
 }
 
 const DECISION_IMAGE_BY_SCENARIO: Record<WealthScenarioLauncher["id"], string> = {
+  "global-markets": "/wealth/global-markets/market-globe.webp",
   "tax-planning": "/images/wealth/decision-icons/tax-3d.png",
   "extra-savings": "/images/wealth/decision-icons/fdr-3d.png",
   "passive-income": "/images/wealth/decision-icons/sanchayapatra-3d.png",

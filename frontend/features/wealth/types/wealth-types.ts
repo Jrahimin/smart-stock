@@ -19,6 +19,7 @@ export type WealthComparisonSlug =
 export type WealthInsightSeverity = "INFO" | "POSITIVE" | "WARNING" | "NEUTRAL";
 
 export type WealthScenarioId =
+  | "global-markets"
   | "tax-planning"
   | "extra-savings"
   | "passive-income"

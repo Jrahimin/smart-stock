@@ -79,8 +79,14 @@ export const WEALTH_SCENARIO_LAUNCHERS: WealthScenarioLauncher[] = [
   },
 ];
 
-/** The six high-confidence starting points shown on the Wealth Workspace overview. */
+/** The starting points shown on the Wealth Workspace overview. */
 export const WEALTH_OVERVIEW_SCENARIO_LAUNCHERS: WealthScenarioLauncher[] = [
+  {
+    id: "global-markets",
+    href: "/wealth/global-markets",
+    cue: "markets",
+    productLabel: "Global Markets",
+  },
   WEALTH_SCENARIO_LAUNCHERS[0],
   WEALTH_SCENARIO_LAUNCHERS[1],
   WEALTH_SCENARIO_LAUNCHERS[2],

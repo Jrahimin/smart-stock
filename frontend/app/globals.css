@@ -21609,10 +21609,24 @@ button {
 
 .wealth-scenario-launcher-section .wealth-section-heading { gap: 1px; }
 .wealth-scenario-launcher-section .wealth-section-heading h2 { margin-bottom: 0; }
-.wealth-scenario-card { background: radial-gradient(circle at 12% 16%, color-mix(in srgb, var(--scenario-accent, var(--primary)) 14%, transparent), transparent 42%), linear-gradient(138deg, color-mix(in srgb, var(--scenario-accent, var(--primary)) 5%, var(--panel)), var(--panel)) !important; border-color: color-mix(in srgb, var(--scenario-accent, var(--primary)) 24%, var(--border)) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 8px 20px rgb(0 0 0 / 14%) !important; min-height: 106px !important; padding: 9px 12px !important; }
-.wealth-scenario-card:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 13px 28px rgb(0 0 0 / 19%), 0 0 18px color-mix(in srgb, var(--scenario-accent, var(--primary)) 11%, transparent) !important; transform: translateY(-1px) !important; }
+.wealth-scenario-card {
+  --scenario-tone: var(--scenario-accent, var(--primary));
+  background:
+    radial-gradient(ellipse at calc(12px + var(--scenario-art-size) / 2) 50%, color-mix(in srgb, var(--scenario-tone) 17%, transparent), transparent 58%),
+    linear-gradient(140deg, color-mix(in srgb, var(--scenario-tone) 6%, var(--panel)), var(--panel) 72%) !important;
+  border-color: color-mix(in srgb, var(--scenario-tone) 24%, var(--border)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 2px 4px rgb(0 0 0 / 8%), 0 7px 16px rgb(0 0 0 / 8%) !important;
+  min-height: 106px !important;
+  padding: 9px 12px !important;
+}
+
+.wealth-scenario-card:hover {
+  border-color: color-mix(in srgb, var(--scenario-tone) 38%, var(--border)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 4px 7px rgb(0 0 0 / 9%), 0 9px 19px rgb(0 0 0 / 12%) !important;
+  transform: translateY(-1px) !important;
+}
 .wealth-scenario-card-header, .wealth-decision-illustration { height: 84px !important; width: 84px !important; }
-.wealth-decision-illustration { filter: drop-shadow(0 7px 8px rgb(0 0 0 / 20%)) !important; }
+.wealth-decision-illustration { filter: drop-shadow(0 4px 5px rgb(0 0 0 / 20%)) !important; }
 .wealth-scenario-grid { row-gap: 8px !important; }
 
 .wealth-snapshot-guidance { border-top: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border)); display: grid; gap: 3px; margin-top: 8px; padding-top: 7px; }
@@ -32854,4 +32868,126 @@ button {
 }
 .pulse-focus-card[data-setup-tone]:hover .pulse-focus-detail-link { background: color-mix(in srgb, var(--primary) 14%, var(--panel)); }
 
-.wealth-gold-entry { display:flex; align-items:center; gap:.75rem; width:fit-content; color:var(--wealth-accent-muted); font-weight:600; }
+.wealth-workspace-view > .wealth-hero-card .wealth-hero-copy h1 {
+  max-width: 100% !important;
+}
+
+.wealth-scenario-launcher-section {
+  container-type: inline-size;
+  scroll-margin-top: 76px;
+}
+
+@media (min-width: 1000px) and (max-width: 1350px) {
+  .wealth-sub-nav-shell, .wealth-sub-nav, .wealth-sub-nav-guide-group {
+    flex-wrap: nowrap;
+  }
+
+  .wealth-sub-nav-item {
+    gap: 3px;
+    padding-inline: 5px;
+    font-size: 0.73rem;
+  }
+
+  .wealth-sub-nav-shell {
+    gap: 3px;
+  }
+}
+
+.wealth-scenario-card {
+  --scenario-art-size: 72px;
+  align-content: center;
+  grid-template-columns: var(--scenario-art-size) minmax(0, 1fr) auto;
+}
+
+.wealth-scenario-card-header {
+  align-self: center;
+  justify-self: center;
+}
+
+.wealth-scenario-card-header,
+.wealth-decision-illustration {
+  height: var(--scenario-art-size) !important;
+  width: var(--scenario-art-size) !important;
+}
+
+/* Center the artwork inside the image box despite uneven transparent padding. */
+.wealth-decision-illustration {
+  transform: translate(var(--scenario-art-x, 0), var(--scenario-art-y, 0)) scale(var(--scenario-art-scale, 1));
+}
+
+.wealth-scenario-card-markets {
+  --scenario-accent: var(--warning);
+  --scenario-art-scale: 1.06;
+}
+
+.wealth-scenario-card-planning {
+  --scenario-art-x: -9%;
+  --scenario-art-y: -3%;
+}
+
+.wealth-scenario-card-steady {
+  --scenario-art-y: -3%;
+}
+
+.wealth-scenario-card-income {
+  --scenario-art-x: 8%;
+  --scenario-art-y: -4%;
+}
+
+.wealth-scenario-card-habit {
+  --scenario-art-x: -6%;
+  --scenario-art-y: 9%;
+}
+
+.wealth-scenario-card-care {
+  --scenario-art-y: 4%;
+}
+
+.wealth-scenario-card-choice {
+  --scenario-art-x: 9%;
+  --scenario-art-y: 8%;
+}
+
+.wealth-scenario-card p {
+  -webkit-line-clamp: 4;
+  line-height: 1.35;
+}
+
+@media (max-width: 1150px) {
+  .wealth-scenario-launcher-section {
+    scroll-margin-top: 160px;
+  }
+}
+
+@media (max-width: 520px) {
+  .wealth-scenario-launcher-section {
+    scroll-margin-top: 212px;
+  }
+}
+
+@container (min-width: 1080px) {
+  .wealth-scenario-grid {
+    grid-auto-rows: 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wealth-scenario-card {
+    --scenario-art-size: clamp(68px, 6cqi, 74px);
+    column-gap: 8px;
+    min-height: 124px !important;
+  }
+
+  .wealth-scenario-arrow {
+    width: 16px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .wealth-workspace-view > .wealth-hero-card {
+    grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr);
+  }
+
+  .wealth-workspace-view > .wealth-hero-card .wealth-hero-copy {
+    max-width: none;
+  }
+}

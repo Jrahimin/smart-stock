@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, Droplets, Lightbulb, Scale, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowRight, Droplets, Lightbulb, Scale, TrendingDown } from "lucide-react";
 import { useMemo } from "react";
 
 import { MoneySnapshotCard } from "@/features/wealth/components/money-snapshot-card";
@@ -16,28 +15,18 @@ import {
 import { useWealthDashboard } from "@/features/wealth/hooks/use-wealth-dashboard";
 import { readLocalMoneySnapshot } from "@/features/wealth/lib/local-money-snapshot";
 import { useAuth } from "@/features/auth/context/auth-context";
-import { getWealthLandingLanguage, getWealthSeasonalCopy } from "@/features/wealth/wealth-language";
+import { getWealthLandingLanguage } from "@/features/wealth/wealth-language";
 import { DEFAULT_LOCALE, type AppLocale } from "@/lib/locale/app-locale";
 
 export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppLocale }) {
   const { isAuthenticated } = useAuth();
-  const { dashboard, seasonalContext, isLoading, isError } = useWealthDashboard();
+  const { dashboard, isLoading, isError } = useWealthDashboard();
   const language = getWealthLandingLanguage(locale);
-  const localizedSeasonalContext = seasonalContext ? getWealthSeasonalCopy(seasonalContext, locale) : null;
-  const defaultMoneyLens = language.seasonal.bySeason.income_tax_season;
-  const moneyLens = localizedSeasonalContext ?? {
-    season_key: "income_tax_season",
-    title: defaultMoneyLens.title,
-    description: defaultMoneyLens.description,
-    cta_label: defaultMoneyLens.ctaLabel,
-    cta_href: "/wealth/tools/tax-planner",
-  };
   const localDraft = useMemo(() => readLocalMoneySnapshot(), []);
 
   return (
     <div className="wealth-workspace-view">
       <WealthSubNav locale={locale} />
-      <Link className="wealth-gold-entry" href="/wealth/global-markets"><Image src="/wealth/gold-bangles.webp" width="64" height="43" alt="" />{locale === "bn" ? "এক ভরি সোনার দাম কত?" : "What is one bhori of gold worth?"}<span aria-hidden="true">↗</span></Link>
       <WealthOverviewGuide locale={locale} />
 
       {isLoading ? (
@@ -68,23 +57,6 @@ export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppL
         </div>
         <WealthFuturePath labels={language.hero.timeline} />
       </header>
-
-      <section className="wealth-seasonal-card wealth-money-lens">
-        <div className="wealth-money-lens-content">
-          <span aria-hidden="true" className="wealth-seasonal-icon">
-            <Sparkles size={16} strokeWidth={2.2} />
-          </span>
-          <div className="wealth-money-lens-title-row">
-            <p className="eyebrow">{language.seasonal.eyebrow}</p>
-            <h2>{moneyLens.title}</h2>
-          </div>
-          <p className="wealth-money-lens-description">{moneyLens.description}</p>
-        </div>
-        <Link className="wealth-primary-button" href={moneyLens.cta_href}>
-          {moneyLens.cta_label}
-          <ArrowRight aria-hidden="true" size={15} strokeWidth={2} />
-        </Link>
-      </section>
 
       <ScenarioLauncher locale={locale} scenarios={WEALTH_OVERVIEW_SCENARIO_LAUNCHERS} />
 
