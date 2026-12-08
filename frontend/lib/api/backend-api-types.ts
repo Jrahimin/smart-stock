@@ -783,6 +783,8 @@ export type BackendPortfolioWorkspaceDto = {
   };
   pulse: {
     known_current_value: string;
+    portfolio_cash_bdt?: string;
+    total_value_bdt?: string;
     current_value_is_complete: boolean;
     known_invested_amount: string;
     invested_amount_is_complete: boolean;

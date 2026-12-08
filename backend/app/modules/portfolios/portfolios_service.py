@@ -44,6 +44,8 @@ from app.modules.portfolios.portfolios_repository import (
 from app.modules.portfolios.portfolios_schemas import (
     PortfolioActionGroupRead,
     PortfolioAttentionRead,
+    PortfolioCashRead,
+    PortfolioCashWrite,
     PortfolioEmailPreferenceRead,
     PortfolioEmailPreferenceWrite,
     PortfolioEventRead,
@@ -238,6 +240,14 @@ class PortfoliosService:
         enabled, locale = await self.repository.get_email_preference(user_id=self._user_id())
         return PortfolioEmailPreferenceRead(enabled=enabled, locale=locale)
 
+    async def save_cash(self, payload: PortfolioCashWrite) -> PortfolioCashRead:
+        amount = await self.repository.set_cash(
+            user_id=self._user_id(),
+            amount=payload.portfolio_cash_bdt,
+            expected_amount=payload.expected_portfolio_cash_bdt,
+        )
+        return PortfolioCashRead(portfolio_cash_bdt=amount)
+
     async def save_email_preference(
         self,
         payload: PortfolioEmailPreferenceWrite,
@@ -294,6 +304,7 @@ class PortfoliosService:
         # Sequential awaits only — this request shares one AsyncSession across
         # repository/universe/market services; concurrent gather is not safe.
         items = await self.repository.list_items(user_id=user_id, exchange=exchange)
+        cash = await self.repository.get_cash(user_id=user_id)
         universe_rows, market = await self._resolve_universe_context(exchange=exchange)
         published_date = market.published_market_date
 
@@ -420,6 +431,8 @@ class PortfoliosService:
             for holding in holdings
         ]
         pulse = PortfolioPulseRead(
+            portfolio_cash_bdt=cash,
+            total_value_bdt=(_money(known_current_value) or Decimal("0")) + cash,
             known_current_value=_money(known_current_value) or Decimal("0"),
             current_value_is_complete=current_complete,
             known_invested_amount=_money(known_invested) or Decimal("0"),

@@ -17,7 +17,8 @@ import {
   type AddHoldingMode,
   type AddHoldingSelectedStock,
 } from "@/features/portfolio/view-models/add-holding-preview";
-import { toQuantityInputValue } from "@/features/portfolio/view-models/portfolio-view-model";
+import { estimateCashAmount, holdingCashTrade, parseCashAmount, portfolioCashError } from "@/features/portfolio/view-models/portfolio-cash";
+import { parseDecimal, toQuantityInputValue } from "@/features/portfolio/view-models/portfolio-view-model";
 import { useDebouncedStockSearch } from "@/hooks/stocks/use-debounced-stock-search";
 import type {
   BackendPortfolioHoldingDto,
@@ -63,6 +64,7 @@ export function useAddHoldingModal({
   const [note, setNote] = useState("");
   const [noteExpanded, setNoteExpanded] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
+  const [cashDraft, setCashDraft] = useState<{ key: string; enabled: boolean; amount: string | null } | null>(null);
   const [highlightedStockId, setHighlightedStockId] = useState<string | null>(null);
   const [activeOptionIndex, setActiveOptionIndex] = useState(-1);
 
@@ -116,6 +118,7 @@ export function useAddHoldingModal({
     setNote("");
     setNoteExpanded(false);
     setShowValidation(false);
+    setCashDraft(null);
     setActiveOptionIndex(-1);
     setMode("create");
   }, []);
@@ -182,6 +185,19 @@ export function useAddHoldingModal({
 
   const quantityValue = parsePositiveInteger(quantity);
   const averageBuyPriceValue = parsePositiveDecimal(averageBuyPrice);
+  const oldQuantity = existingState.isHolding ? parseDecimal(existingState.existing?.quantity) : 0;
+  const shareChange = quantityValue != null && oldQuantity != null ? quantityValue - oldQuantity : 0;
+  const cashDirection: "purchase" | "sale" | null = shareChange > 0 ? "purchase" : shareChange < 0 ? "sale" : null;
+  const cashKey = `${selectedStockWithQuote?.stockId}:${cashDirection}`;
+  const currentCashDraft = cashDraft?.key === cashKey ? cashDraft : null;
+  const cashEnabled = currentCashDraft?.enabled ?? (cashDirection !== null);
+  const quotePrice = parseDecimal(existingState.existing?.current_price) ?? selectedStockWithQuote?.latestPrice ?? null;
+  const estimatePrice = existingState.isHolding ? quotePrice : averageBuyPriceValue;
+  const cashAmount = currentCashDraft?.amount
+    ?? estimateCashAmount(Math.abs(shareChange), estimatePrice);
+  const parsedCashAmount = parseCashAmount(cashAmount);
+  const cashAmountInvalid = cashEnabled && (parsedCashAmount == null
+    || (cashDirection === "purchase" && Number(parsedCashAmount) <= 0));
 
   const preview = useMemo(
     () => buildAddHoldingPreview(
@@ -203,7 +219,7 @@ export function useAddHoldingModal({
   );
 
   const saveMutation = useAccountMutation("add-holding", async (input: { stockId: string; needsAdd: boolean; payload: UpdateWatchlistItemPayload }, checkSession) => {
-    if (input.needsAdd) await addWatchlistItem(input.stockId);
+    if (input.needsAdd && !input.payload.cash_trade) await addWatchlistItem(input.stockId);
     checkSession();
     return updateWatchlistItem(input.stockId, input.payload);
   }, {
@@ -222,14 +238,18 @@ export function useAddHoldingModal({
 
   const submit = useCallback(() => {
     setShowValidation(true);
-    if (!isAddHoldingFormValid(validation)) return;
+    if (!isAddHoldingFormValid(validation) || cashAmountInvalid) return;
     if (!selectedStockWithQuote || quantityValue == null || averageBuyPriceValue == null) return;
     saveMutation.mutate({ stockId: selectedStockWithQuote.stockId, needsAdd: !existingState.isWatched,
       payload: {
         is_holding: true, quantity: quantityValue, note: normalizeNote(note),
+        ...(cashEnabled && parsedCashAmount != null && cashDirection ? {
+          cash_trade: holdingCashTrade(parsedCashAmount, cashDirection, existingState.existing?.quantity ?? null),
+        } : {}),
         ...(mode !== "edit" || averageBuyPrice.trim() !== existingState.existing?.average_buy_price ? { buy_price: averageBuyPrice.trim() } : {}),
       } });
-  }, [saveMutation, validation, selectedStockWithQuote, quantityValue, averageBuyPriceValue, averageBuyPrice, existingState, mode, note]);
+  }, [saveMutation, validation, cashAmountInvalid, selectedStockWithQuote, quantityValue, averageBuyPriceValue,
+    averageBuyPrice, existingState, mode, note, cashEnabled, cashDirection, parsedCashAmount]);
 
   function saveDetailsLater() {
     if (mode === "complete" && selectedStockWithQuote) {
@@ -270,9 +290,18 @@ export function useAddHoldingModal({
     validation,
     preview,
     existingState,
+    cashDirection,
+    cashEnabled,
+    cashAmount,
+    cashAmountInvalid,
+    cashQuoteDate: existingState.existing?.current_price
+      ? existingState.existing.latest_trade_date : selectedStockWithQuote?.latestTradeDate,
+    setCashEnabled: (enabled: boolean) => setCashDraft({ key: cashKey, enabled, amount: currentCashDraft?.amount ?? null }),
+    setCashAmount: (amount: string) => setCashDraft({ key: cashKey, enabled: true, amount }),
     submit,
     isSaving: saveMutation.isPending,
     saveError: saveMutation.isError,
+    cashError: portfolioCashError(saveMutation.error),
     highlightedStockId,
   };
 }

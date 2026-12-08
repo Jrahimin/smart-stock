@@ -11,8 +11,9 @@ import { InfoPanel } from "@/components/ui/info-panel";
 import { DashboardLocaleSwitcher } from "@/features/market-dashboard/components/dashboard-locale-switcher";
 import { formatNoticeDate } from "@/features/news-timeline/news-timeline-language";
 import { portfolioEventId } from "@/features/portfolio/components/portfolio-events";
+import { PortfolioCashEditor } from "@/features/portfolio/components/portfolio-cash";
 import { usePortfolioEmailPreference } from "@/features/portfolio/hooks/use-portfolio-email-preference";
-import { portfolioLanguage } from "@/features/portfolio/portfolio-language";
+import { portfolioCashLanguage, portfolioLanguage } from "@/features/portfolio/portfolio-language";
 import {
   financialTone, formatPortfolioMoney, formatSignedPercent, visiblePortfolioAttention,
 } from "@/features/portfolio/view-models/portfolio-view-model";
@@ -71,7 +72,7 @@ function PortfolioHeroChange({ label, amount, percent, coverage, total, complete
 
   return (
     <div className="portfolio-hero-metric">
-      <dt>{label}</dt>
+      <dt>{label} <small className="portfolio-shares-only">{portfolioCashLanguage[locale].sharesOnly}</small></dt>
       <dd className={`portfolio-hero-amount is-${tone}`} data-long={signed.length > 13}
         style={{ "--portfolio-hero-amount-length": signed.length } as CSSProperties}>{signed}</dd>
       {value !== null && percent !== null && (
@@ -144,7 +145,10 @@ export function PortfolioHero({
   const needsSetup = completedCount < pulse.holding_count;
   const gainCoverage = data.holdings.filter((holding) => holding.unrealized_gain_amount != null).length;
   const sessionCoverage = data.holdings.filter((holding) => holding.estimated_daily_change_amount != null).length;
-  const currentValue = formatPortfolioMoney(pulse.valued_holding_count > 0 ? pulse.known_current_value : null, locale);
+  const cashCopy = portfolioCashLanguage[locale];
+  const cash = pulse.portfolio_cash_bdt ?? "0";
+  const hasKnownValue = pulse.holding_count === 0 || pulse.valued_holding_count > 0 || Number(cash) > 0;
+  const currentValue = formatPortfolioMoney(hasKnownValue ? pulse.total_value_bdt ?? pulse.known_current_value : null, locale);
   const attention = visiblePortfolioAttention(data).filter(item => !nearestEvent || item.code !== "IMPORTANT_EVENT");
   if (data.holder_review_attention && !attention.some(item => item.code === "HOLDER_REVIEW")) {
     attention.push(data.holder_review_attention);
@@ -207,11 +211,12 @@ export function PortfolioHero({
         </div>
         <dl className="portfolio-hero-metrics">
           <div className="portfolio-hero-metric is-primary">
-            <dt>{t.knownValue}</dt>
+            <dt>{cashCopy.total}</dt>
             <dd className="portfolio-hero-amount" data-long={currentValue.length > 13}
               style={{ "--portfolio-hero-amount-length": currentValue.length } as CSSProperties}>
               {currentValue}
             </dd>
+            <PortfolioCashEditor balance={cash} locale={locale} />
             {pulse.holding_count === 0 ? (
               <dd className="portfolio-hero-coverage">{t.hero.noHoldings}</dd>
             ) : (

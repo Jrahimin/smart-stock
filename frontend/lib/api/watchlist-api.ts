@@ -18,6 +18,11 @@ export type UpdateWatchlistItemPayload = {
   quantity?: number | null;
   buy_price?: string | number | null;
   note?: string | null;
+  cash_trade?: {
+    expected_quantity: string | null;
+    cash_change_bdt: string;
+    remove_after_sale?: boolean;
+  };
 };
 
 export function listWatchlistItems(params: ListWatchlistItemsParams = {}) {

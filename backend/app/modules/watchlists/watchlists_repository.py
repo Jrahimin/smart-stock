@@ -23,6 +23,13 @@ class WatchlistsRepository(BaseRepository[UserWatchlist]):
         )
         return await self.session.scalar(statement)
 
+    async def lock_holding_for_trade(self, *, user_id: UUID, stock_id: UUID) -> UserWatchlist | None:
+        statement = select(UserWatchlist).where(
+            UserWatchlist.user_id == user_id,
+            UserWatchlist.stock_id == stock_id,
+        ).with_for_update()
+        return await self.session.scalar(statement)
+
     async def list_for_user(
         self,
         *,

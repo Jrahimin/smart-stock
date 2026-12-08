@@ -7,8 +7,10 @@ import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
 import { InfoPanel } from "@/components/ui/info-panel";
+import { HoldingCashFields } from "@/features/portfolio/components/portfolio-cash";
 import { usePortfolioMutations } from "@/features/portfolio/hooks/portfolio-mutations-context";
-import { portfolioLanguage } from "@/features/portfolio/portfolio-language";
+import { portfolioCashLanguage, portfolioLanguage } from "@/features/portfolio/portfolio-language";
+import { estimateCashAmount, holdingCashTrade, parseCashAmount, portfolioCashError } from "@/features/portfolio/view-models/portfolio-cash";
 import { holdingQuoteMove } from "@/features/portfolio/view-models/holdings-table";
 import { parsePositiveDecimal, parsePositiveInteger } from "@/features/portfolio/view-models/add-holding-preview";
 import {
@@ -80,7 +82,7 @@ function HoldingSignal({ item, locale }: RowProps) {
   );
 }
 
-type RowAction = "menu" | "quantity" | "average" | "note" | "unhold" | "remove" | "details";
+type RowAction = "menu" | "quantity" | "average" | "note" | "unhold" | "remove" | "details" | "trade";
 
 type EditableValue = "quantity" | "average";
 
@@ -98,9 +100,16 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
     : edit === "average" ? item.average_buy_price ?? "" : "");
   const [saved, setSaved] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [nextQuantity, setNextQuantity] = useState(0);
+  const [cashEnabled, setCashEnabled] = useState(false);
+  const [cashDraft, setCashDraft] = useState("");
+  const [invalidCash, setInvalidCash] = useState(false);
+  const cashCopy = portfolioCashLanguage[locale];
+  const previousQuantity = parseDecimal(item.quantity);
   const pending = pendingStockIds.has(item.stock_id);
   const failed = (update.isError && update.variables?.stockId === item.stock_id)
     || (remove.isError && remove.variables === item.stock_id);
+  const cashError = update.variables?.stockId === item.stock_id ? portfolioCashError(update.error) : null;
   const labels = {
     quantity: t.table.editQuantity,
     average: t.table.editAverage,
@@ -110,7 +119,7 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
     details: item.is_holding ? t.updateHoldingTitle : t.table.moveToOwned,
   };
 
-  function begin(next: Exclude<RowAction, "menu">) {
+  function begin(next: Exclude<RowAction, "menu" | "trade">) {
     if (next === "details") {
       close();
       requestAnimationFrame(() => onDetails?.());
@@ -118,6 +127,9 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
     }
     setInvalid(false);
     setSaved(false);
+    setCashEnabled(item.is_holding && (next === "unhold" || next === "remove"));
+    setInvalidCash(false);
+    setCashDraft(estimateCashAmount(previousQuantity ?? 0, parseDecimal(item.current_price)));
     setDraft(next === "quantity" ? toQuantityInputValue(item.quantity)
       : next === "average" ? item.average_buy_price ?? ""
       : next === "note" ? item.note ?? "" : "");
@@ -146,13 +158,22 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
       else save({ note });
       return;
     }
-    const next = action === "quantity" ? parsePositiveInteger(draft) : parsePositiveDecimal(draft);
+    const next = action === "quantity" ? (draft.trim() === "0" ? 0 : parsePositiveInteger(draft)) : parsePositiveDecimal(draft);
     if (next == null) { setInvalid(true); return; }
     const initial = action === "quantity" ? item.quantity : item.average_buy_price;
     if (next === parseDecimal(initial)) {
       close();
       return;
     }
+    if (action === "quantity" && previousQuantity != null) {
+      setNextQuantity(next);
+      setCashEnabled(true);
+      setCashDraft(estimateCashAmount(Math.abs(next - previousQuantity), parseDecimal(item.current_price)));
+      setInvalidCash(false);
+      setAction("trade");
+      return;
+    }
+    if (action === "quantity" && next === 0) { setInvalid(true); return; }
     save(action === "quantity" ? { quantity: next } : { buy_price: draft.trim() });
   }
 
@@ -160,6 +181,28 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
     : (["details", "note", "remove"] as const);
   const isRemoval = action === "unhold" || action === "remove";
   const numeric = action === "quantity" || action === "average";
+  const direction = action === "trade" && nextQuantity > (previousQuantity ?? 0) ? "purchase" : "sale";
+  const canRecordCash = action === "trade" || (isRemoval && item.is_holding);
+
+  function confirmTrade(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amount = parseCashAmount(cashDraft);
+    if (canRecordCash && cashEnabled && (amount == null || (direction === "purchase" && Number(amount) <= 0))) {
+      setInvalidCash(true);
+      return;
+    }
+    const cashTrade = canRecordCash && cashEnabled && amount != null
+      ? holdingCashTrade(amount, direction, item.quantity, action === "remove")
+      : undefined;
+    if (action === "remove" && !cashTrade) {
+      remove.mutate(item.stock_id, { onSuccess: close });
+      return;
+    }
+    save({
+      ...(isRemoval || nextQuantity === 0 ? { is_holding: false } : { quantity: nextQuantity }),
+      ...(cashTrade ? { cash_trade: cashTrade } : {}),
+    });
+  }
 
   return (
     <div className="holdings-action-panel">
@@ -172,18 +215,24 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
             </button>;
           })}
         </div>
-      ) : isRemoval ? (
-        <div className="holdings-action-form">
+      ) : isRemoval || action === "trade" ? (
+        <form className="holdings-action-form" onSubmit={confirmTrade}>
           {isRemoval && <p>{action === "remove" ? t.removeWatchlistConfirm : t.removeHoldingConfirm}</p>}
+          {canRecordCash && <HoldingCashFields locale={locale} direction={direction}
+            enabled={cashEnabled} amount={cashDraft} quoteDate={item.current_price ? item.latest_trade_date : null}
+            onToggle={(value) => { setCashEnabled(value); setInvalidCash(false); }}
+            onAmount={(value) => { setCashDraft(value); setInvalidCash(false); }} />}
+          {invalidCash && <small role="alert">{cashCopy.invalid}</small>}
           <div className="holdings-action-buttons">
-            <button type="button" autoFocus onClick={() => setAction("menu")}>{t.cancel}</button>
-            <button type="button" disabled={pending} data-destructive={isRemoval}
-              onClick={() => {
-                if (action === "remove") remove.mutate(item.stock_id);
-                else save({ is_holding: false });
-              }}>{labels[action]}</button>
+            <button type="button" autoFocus onClick={() => {
+              if (action === "trade") setAction("quantity");
+              else setAction("menu");
+            }}>{action === "trade" ? t.table.back : t.cancel}</button>
+            <button type="submit" disabled={pending} data-destructive={isRemoval}>
+              {isRemoval ? labels[action] : t.table.save}
+            </button>
           </div>
-        </div>
+        </form>
       ) : (
         <form className="holdings-action-form" noValidate onSubmit={saveEdit}>
           {numeric ? (
@@ -191,7 +240,7 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
               <label htmlFor={inputId}>{action === "quantity" ? t.quantity : t.averagePrice}</label>
               <input id={inputId} autoFocus value={draft} aria-invalid={invalid} aria-describedby={invalid ? `${inputId}-error` : undefined}
                 onChange={(event) => { setDraft(event.target.value); setInvalid(false); }}
-                type="number" required min={action === "quantity" ? "1" : "0.0001"}
+                type="number" required min={action === "quantity" ? (previousQuantity == null ? "1" : "0") : "0.0001"}
                 inputMode={action === "quantity" ? "numeric" : "decimal"} step={action === "quantity" ? "1" : "0.0001"} />
               {invalid && <small id={`${inputId}-error`} role="alert">{action === "quantity" ? t.quantityRequired : t.averageBuyPriceRequired}</small>}
             </div>
@@ -206,7 +255,7 @@ function HoldingActionPanel({ item, locale, onDetails, onSaved, edit, close }: R
       )}
       {saved && <p role="status">{t.table.saved}</p>}
       {pending && <p role="status">{t.pendingValues}</p>}
-      {failed && <p role="alert">{t.editFailed}</p>}
+      {failed && <p role="alert">{cashError ? cashCopy[cashError] : t.editFailed}</p>}
     </div>
   );
 }

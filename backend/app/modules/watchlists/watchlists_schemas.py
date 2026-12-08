@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.enums import DecisionDisplayAction
+from app.modules.portfolios.portfolio_cash import MAX_PORTFOLIO_CASH
 from app.modules.market_universe.market_universe_schemas import DisplayQuoteRead, TechnicalSnapshotRead
 from app.modules.stock_details.stock_details_schemas import TraderDecisionSummaryRead
 
@@ -13,11 +14,18 @@ class UserWatchlistCreate(BaseModel):
     stock_id: UUID
 
 
+class HoldingCashTrade(BaseModel):
+    expected_quantity: Decimal | None = Field(gt=0, max_digits=20, decimal_places=4)
+    cash_change_bdt: Decimal = Field(ge=-MAX_PORTFOLIO_CASH, le=MAX_PORTFOLIO_CASH, decimal_places=2)
+    remove_after_sale: bool = False
+
+
 class UserWatchlistUpdate(BaseModel):
     is_holding: bool | None = None
     buy_price: Decimal | None = Field(default=None, gt=0)
     quantity: Decimal | None = Field(default=None, gt=0)
     note: str | None = Field(default=None, max_length=2000)
+    cash_trade: HoldingCashTrade | None = None
 
 
 class UserWatchlistRead(BaseModel):

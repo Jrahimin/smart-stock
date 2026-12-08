@@ -7,6 +7,8 @@ from app.core.enums import ExchangeCode
 from app.core.response_handler import ApiResponse, success_response
 from app.modules.market_data.news_timeline import InvalidNewsCursor, NoticePageRead, NoticeTag, TimelineRange
 from app.modules.portfolios.portfolios_schemas import (
+    PortfolioCashRead,
+    PortfolioCashWrite,
     PortfolioEmailPreferenceRead,
     PortfolioEmailPreferenceWrite,
     PortfolioLiquidityRead,
@@ -18,6 +20,14 @@ from app.modules.stock_details.decision.entry_contract import use_entry_contract
 
 router = APIRouter(dependencies=[Depends(use_entry_contract)], prefix="/portfolio", tags=["portfolio"])
 notice_tags = TypeAdapter(frozenset[NoticeTag])
+
+
+@router.put("/cash", response_model=ApiResponse[PortfolioCashRead])
+async def save_portfolio_cash(
+    payload: PortfolioCashWrite,
+    service: Annotated[PortfoliosService, Depends(get_portfolios_service)],
+) -> ApiResponse[PortfolioCashRead]:
+    return success_response(data=await service.save_cash(payload), message="Portfolio cash saved")
 
 
 @router.get("/workspace", response_model=ApiResponse[PortfolioWorkspaceRead])

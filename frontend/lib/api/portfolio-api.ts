@@ -50,6 +50,10 @@ export function getPortfolioWorkspace(exchange: ExchangeCode = "DSE") {
   );
 }
 
+export function savePortfolioCash(payload: { portfolio_cash_bdt: string; expected_portfolio_cash_bdt: string }) {
+  return backendApiPut<{ portfolio_cash_bdt: string }>("/portfolio/cash", payload, NO_STORE);
+}
+
 export function getPortfolioLiquidity(exchange: ExchangeCode, signal: AbortSignal) {
   return backendApiGet<PortfolioLiquidityDto>("/portfolio/liquidity", { exchange }, { ...NO_STORE, signal });
 }

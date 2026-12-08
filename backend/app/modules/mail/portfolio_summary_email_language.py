@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal, TypedDict
 
-from app.core.enums import PortfolioAttentionCode, PortfolioAttentionSeverity
+from app.core.enums import PortfolioAttentionCode
 
 AppLocale = Literal["en", "bn"]
 DEFAULT_LOCALE: AppLocale = "bn"
@@ -12,23 +13,22 @@ SUPPORTED_LOCALES: frozenset[AppLocale] = frozenset({"en", "bn"})
 class PortfolioSummaryEmailLanguage(TypedDict):
     html_lang: str
     subject: str
-    greeting: str
-    intro: str
     known_current_value: str
+    portfolio_cash: str
+    partial_value: str
     known_unrealized_pl: str
     estimated_daily_movement: str
-    holdings: str
-    needs_attention: str
-    no_attention: str
     open_portfolio: str
-    footer: str
-    portfolio_summary_eyebrow: str
-    day_end_snapshot: str
-    session_date: str
-    severity_high: str
-    severity_medium: str
-    severity_low: str
-    severity_info: str
+
+
+MONTHS = {
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    "bn": (
+        "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+        "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
+    ),
+}
+BANGLA_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
 
 ATTENTION_LABELS: dict[AppLocale, dict[PortfolioAttentionCode, str]] = {
@@ -45,76 +45,39 @@ ATTENTION_LABELS: dict[AppLocale, dict[PortfolioAttentionCode, str]] = {
         PortfolioAttentionCode.IMPORTANT_EVENT: "Important company event",
     },
     "bn": {
-        PortfolioAttentionCode.HOLDER_REVIEW: "হোল্ডার নির্দেশনা পর্যালোচনা করুন",
-        PortfolioAttentionCode.SUPPORT_BREAK: "গুরুত্বপূর্ণ support ভেঙেছে",
-        PortfolioAttentionCode.SELL_OR_REDUCE: "SELL signal",
-        PortfolioAttentionCode.PRICE_QUALITY: "দামের তথ্য পুরোপুরি পরিষ্কার নয়",
-        PortfolioAttentionCode.ELEVATED_RISK: "Risk বেড়েছে",
-        PortfolioAttentionCode.INCOMPLETE_HOLDING: "Holding-এর কিছু তথ্য বাকি",
-        PortfolioAttentionCode.HIGH_CONCENTRATION: "একটি stock-এ বেশি concentration",
-        PortfolioAttentionCode.WATCH_RESISTANCE: "Resistance-এর কাছে",
-        PortfolioAttentionCode.UNUSUAL_VOLUME: "দাম ও volume-এ অস্বাভাবিক move",
-        PortfolioAttentionCode.IMPORTANT_EVENT: "গুরুত্বপূর্ণ company event",
+        PortfolioAttentionCode.HOLDER_REVIEW: "হোল্ডিং নিয়ে নতুন পর্যালোচনা আছে",
+        PortfolioAttentionCode.SUPPORT_BREAK: "দাম সাপোর্টের নিচে নেমেছে",
+        PortfolioAttentionCode.SELL_OR_REDUCE: "বিক্রি বা কমানোর সিগন্যাল",
+        PortfolioAttentionCode.PRICE_QUALITY: "দামের তথ্য একবার দেখে নিন",
+        PortfolioAttentionCode.ELEVATED_RISK: "ঝুঁকি বেশি",
+        PortfolioAttentionCode.INCOMPLETE_HOLDING: "হোল্ডিংয়ের কিছু তথ্য বাকি",
+        PortfolioAttentionCode.HIGH_CONCENTRATION: "পোর্টফোলিওতে এই শেয়ারের ওজন বেশি",
+        PortfolioAttentionCode.WATCH_RESISTANCE: "রেজিস্ট্যান্সের কাছাকাছি",
+        PortfolioAttentionCode.UNUSUAL_VOLUME: "দাম ও লেনদেনে অস্বাভাবিক পরিবর্তন",
+        PortfolioAttentionCode.IMPORTANT_EVENT: "কোম্পানির গুরুত্বপূর্ণ খবর",
     },
 }
 
 EMAIL_LANGUAGE: dict[AppLocale, PortfolioSummaryEmailLanguage] = {
     "en": {
         "html_lang": "en",
-        "subject": "Your portfolio at a glance · {date}",
-        "greeting": "Hi {name},",
-        "intro": (
-            "Here is a quick look at where your portfolio stands after the market close on {date}."
-        ),
-        "known_current_value": "Current portfolio value",
-        "known_unrealized_pl": "Unrealized gain / loss",
-        "estimated_daily_movement": "Today’s estimated move",
-        "holdings": "Holdings",
-        "needs_attention": "Worth a closer look",
-        "no_attention": (
-            "Nothing significant needs your attention today based on the latest available signals."
-        ),
-        "open_portfolio": "Review My Portfolio",
-        "footer": (
-            "You are receiving this because daily portfolio emails are turned on. "
-            "You can change this anytime from My Portfolio."
-        ),
-        "portfolio_summary_eyebrow": "Your portfolio today",
-        "day_end_snapshot": "{name}, here is your day-end portfolio picture",
-        "session_date": "Market session · {date}",
-        "severity_high": "Review now",
-        "severity_medium": "Keep an eye on",
-        "severity_low": "Worth noting",
-        "severity_info": "For your information",
+        "subject": "Your portfolio at a glance",
+        "known_current_value": "Total portfolio value",
+        "portfolio_cash": "Portfolio cash",
+        "partial_value": "Some share values are unavailable. This total includes only available values.",
+        "known_unrealized_pl": "Since purchase",
+        "estimated_daily_movement": "Today’s share movement",
+        "open_portfolio": "View portfolio",
     },
     "bn": {
         "html_lang": "bn",
-        "subject": "আজ আপনার পোর্টফোলিও কোথায় দাঁড়াল · {date}",
-        "greeting": "হ্যালো {name},",
-        "intro": (
-            "{date}-এর market close-এর পর আপনার portfolio এখন কোথায় আছে, "
-            "তার একটা ছোট ও পরিষ্কার ছবি এখানে।"
-        ),
-        "known_current_value": "বর্তমান portfolio value",
-        "known_unrealized_pl": "এখনকার লাভ / ক্ষতি",
-        "estimated_daily_movement": "আজকের আনুমানিক move",
-        "holdings": "Holdings",
-        "needs_attention": "যেগুলো একটু দেখে নেওয়া ভালো",
-        "no_attention": (
-            "Latest signal অনুযায়ী আজ আলাদা করে নজর দেওয়ার মতো বড় কোনো বিষয় নেই।"
-        ),
-        "open_portfolio": "My Portfolio দেখুন",
-        "footer": (
-            "My Portfolio-তে daily email চালু আছে বলে এই summary পাচ্ছেন। "
-            "চাইলে Portfolio page থেকে যেকোনো সময় এটি বন্ধ বা পরিবর্তন করতে পারবেন।"
-        ),
-        "portfolio_summary_eyebrow": "আজকের portfolio picture",
-        "day_end_snapshot": "{name}, দিনশেষে আপনার portfolio-র অবস্থা",
-        "session_date": "Market session · {date}",
-        "severity_high": "এখনই দেখুন",
-        "severity_medium": "নজরে রাখুন",
-        "severity_low": "জেনে রাখা ভালো",
-        "severity_info": "তথ্য হিসেবে",
+        "subject": "এক নজরে আপনার পোর্টফোলিও",
+        "known_current_value": "ক্যাশ ব্যালেন্স সহ বর্তমান পোর্টফোলিও",
+        "portfolio_cash": "পোর্টফোলিও ক্যাশ",
+        "partial_value": "কিছু শেয়ারের মূল্য পাওয়া যায়নি। মোটে শুধু পাওয়া মূল্যগুলো যোগ হয়েছে।",
+        "known_unrealized_pl": "কেনা দামের তুলনায়",
+        "estimated_daily_movement": "আজ শেয়ারের ওঠানামা",
+        "open_portfolio": "পোর্টফোলিও দেখুন",
     },
 }
 
@@ -133,12 +96,8 @@ def attention_label(locale: str | None, code: PortfolioAttentionCode) -> str:
     return labels.get(code, code.value.replace("_", " ").title())
 
 
-def severity_label(locale: str | None, severity: PortfolioAttentionSeverity) -> str:
-    language = get_portfolio_summary_email_language(locale)
-    mapping = {
-        PortfolioAttentionSeverity.HIGH: language["severity_high"],
-        PortfolioAttentionSeverity.MEDIUM: language["severity_medium"],
-        PortfolioAttentionSeverity.LOW: language["severity_low"],
-        PortfolioAttentionSeverity.INFO: language["severity_info"],
-    }
-    return mapping.get(severity, severity.value.title())
+def session_date_label(session_date: date, locale: str | None) -> str:
+    language = parse_app_locale(locale)
+    month = MONTHS[language][session_date.month - 1]
+    label = f"{session_date.day} {month} {session_date.year}"
+    return label.translate(BANGLA_DIGITS) if language == "bn" else label

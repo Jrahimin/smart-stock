@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from app.core.enums import (
     DataQualityFlag,
@@ -21,14 +23,16 @@ from app.core.enums import (
     TrendDirection,
 )
 from app.core.security_config import UserContext
+from app.core.exception_handlers import register_exception_handlers
 from app.modules.market_data.published_generation import PublishedMarketGeneration
 from app.modules.market_universe.market_universe_service import (
     MarketUniverseService,
     UniverseCacheUnavailableError,
 )
 from app.modules.portfolios.portfolios_repository import PortfolioItemRecord, PortfoliosRepository
+from app.modules.portfolios.portfolios_router import router as portfolio_router
 from app.modules.portfolios.portfolios_schemas import PortfolioHoldingRead
-from app.modules.portfolios.portfolios_service import PortfoliosService, _what_next_code
+from app.modules.portfolios.portfolios_service import PortfoliosService, _what_next_code, get_portfolios_service
 
 
 @pytest.mark.parametrize("change", ["none", "payload", "decision", "quote", "withdrawn"])
@@ -140,6 +144,10 @@ class FakePortfolioRepository:
         self.items = items
         self.prices = prices
         self.calls = []
+        self.cash = Decimal("0")
+
+    async def get_cash(self, *, user_id):
+        return self.cash
 
     async def list_items(self, *, user_id, exchange):
         self.calls.append(("items", user_id, exchange))
@@ -263,10 +271,13 @@ def test_workspace_decimal_totals_and_incomplete_coverage():
         second.stock.id: _price(second.stock.id, close="20", previous="20", change="0"),
     }
     service, repository, user_id = _service([first, second], prices)
+    repository.cash = Decimal("175.25")
 
     workspace = asyncio.run(service.get_workspace(exchange=ExchangeCode.DSE))
 
     assert workspace.pulse.known_current_value == Decimal("2200.00")
+    assert workspace.pulse.portfolio_cash_bdt == Decimal("175.25")
+    assert workspace.pulse.total_value_bdt == Decimal("2375.25")
     assert workspace.pulse.known_invested_amount == Decimal("1000.00")
     assert workspace.pulse.known_unrealized_gain_amount == Decimal("200.00")
     assert workspace.pulse.estimated_daily_change_amount == Decimal("100.00")
@@ -283,6 +294,35 @@ def test_workspace_decimal_totals_and_incomplete_coverage():
     )
     assert [call[0] for call in repository.calls] == ["items", "prices", "events"]
     assert repository.calls[0][1] == user_id
+
+
+def test_workspace_can_have_cash_without_holdings():
+    service, repository, _ = _service([], {})
+    repository.cash = Decimal("1850.60")
+
+    workspace = asyncio.run(service.get_workspace(exchange=ExchangeCode.DSE))
+
+    assert workspace.pulse.holding_count == 0
+    assert workspace.pulse.known_current_value == 0
+    assert workspace.pulse.total_value_bdt == Decimal("1850.60")
+
+
+@pytest.mark.parametrize("amount", ["-100", "12.345", "100000000000000"])
+def test_cash_endpoint_rejects_invalid_amounts(amount):
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(portfolio_router)
+    save_cash = AsyncMock()
+    app.dependency_overrides[get_portfolios_service] = lambda: SimpleNamespace(save_cash=save_cash)
+
+    response = TestClient(app).put("/portfolio/cash", json={
+        "portfolio_cash_bdt": amount,
+        "expected_portfolio_cash_bdt": "0",
+    })
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "VALIDATION_ERROR"
+    save_cash.assert_not_awaited()
 
 
 def test_stale_price_keeps_value_but_suppresses_daily_movement():

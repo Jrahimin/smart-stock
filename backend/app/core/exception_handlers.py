@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -83,7 +84,7 @@ async def validation_error_handler(_: Request, exc: RequestValidationError) -> J
         content=_error_payload(
             message="Request validation failed",
             error_code="VALIDATION_ERROR",
-            details={"errors": exc.errors()},
+            details={"errors": jsonable_encoder(exc.errors())},
         ),
     )
 

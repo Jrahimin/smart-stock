@@ -13,11 +13,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database_session import get_db_session
+from app.core.exception_handlers import ConflictError
 from app.core.enums import CorporateActionSubtype, CorporateActionType, DataQualityFlag, ExchangeCode, MarketEventType
 from app.modules.mail.portfolio_summary_email_language import parse_app_locale
 from app.modules.market_data.news_timeline import DHAKA_TZ, NoticePageRead, NoticeTag, paginate_notices, read_scoped_notices
 from app.models import CorporateAction, DailyPrice, DividendEvent, MarketEvent, Stock, User, UserWatchlist
 from app.modules.portfolios.portfolio_event_dates import ScheduledEvent, project_scheduled_dates, superseded_dates
+from app.modules.portfolios.portfolio_cash import lock_portfolio_cash_owner
 from app.modules.portfolios.portfolios_schemas import PortfolioLiquidityRowRead
 
 
@@ -39,6 +41,17 @@ class PortfolioEventRecord:
 class PortfoliosRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def get_cash(self, *, user_id: UUID) -> Decimal:
+        return await self.session.scalar(select(User.portfolio_cash_bdt).where(User.id == user_id)) or Decimal("0")
+
+    async def set_cash(self, *, user_id: UUID, amount: Decimal, expected_amount: Decimal) -> Decimal:
+        user = await lock_portfolio_cash_owner(self.session, user_id)
+        if user.portfolio_cash_bdt != expected_amount:
+            raise ConflictError("Portfolio cash has changed")
+        user.portfolio_cash_bdt = amount
+        await self.session.commit()
+        return amount
 
     async def list_items(
         self,

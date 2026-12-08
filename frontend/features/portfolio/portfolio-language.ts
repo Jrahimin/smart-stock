@@ -1120,3 +1120,43 @@ const bn: PortfolioLanguage = {
 };
 
 export const portfolioLanguage: Record<AppLocale, PortfolioLanguage> = { en, bn };
+export const portfolioCashLanguage = {
+  en: {
+    total: "Total portfolio value",
+    cash: "Portfolio cash",
+    edit: "Edit cash",
+    editHint: "Enter the cash in your brokerage account. Update it after a deposit or withdrawal.",
+    save: "Save cash",
+    invalid: "Enter a taka amount with up to two decimal places.",
+    stale: "The balance changed while you were editing. Reopen Edit cash and try again.",
+    saleQuestion: "Did you sell these shares?",
+    recordProceeds: "Add the sale proceeds to portfolio cash",
+    proceeds: "Net sale proceeds (৳)",
+    cost: "Total purchase cost (৳)",
+    useCash: "Pay from portfolio cash",
+    proceedsHint: "Enter what you received after fees.",
+    quoteDate: "Estimate uses the share price on",
+    tradeStale: "The holding or available cash changed. Check the latest values and try again.",
+    insufficient: "There isn’t enough portfolio cash for this purchase.",
+    sharesOnly: "Shares only",
+  },
+  bn: {
+    total: "পোর্টফোলিওর মোট মূল্য",
+    cash: "পোর্টফোলিও ক্যাশ",
+    edit: "এডিট ক্যাশ",
+    editHint: "ব্রোকারেজ অ্যাকাউন্টে এখন কত নগদ টাকা আছে লিখুন। টাকা জমা দিলে বা তুলে নিলে অঙ্কটি বদলান।",
+    save: "নগদ টাকা সেভ করুন",
+    invalid: "টাকার অঙ্ক লিখুন। দশমিকের পর সর্বোচ্চ দুই ঘর দিন।",
+    saleQuestion: "শেয়ারগুলো কি বিক্রি করেছেন?",
+    stale: "এর মধ্যে নগদ টাকার পরিমাণ বদলেছে। আবার খুলে নতুন অঙ্কটি দেখুন।",
+    recordProceeds: "বিক্রির টাকা পোর্টফোলিওর নগদে যোগ করুন",
+    proceeds: "বিক্রি করে হাতে পাওয়া টাকা (৳)",
+    cost: "শেয়ার কেনার মোট খরচ (৳)",
+    useCash: "পোর্টফোলিওর নগদ থেকে খরচ কাটুন",
+    proceedsHint: "ফি বাদ দিয়ে যত টাকা পেয়েছেন, তা লিখুন।",
+    quoteDate: "যেদিনের শেয়ারের দাম ধরে হিসাব",
+    tradeStale: "শেয়ারের সংখ্যা বা নগদ টাকা বদলেছে। নতুন হিসাব দেখে আবার চেষ্টা করুন।",
+    insufficient: "এই কেনাকাটার জন্য পোর্টফোলিওতে যথেষ্ট নগদ টাকা নেই।",
+    sharesOnly: "শুধু শেয়ারের হিসাব",
+  },
+} satisfies Record<AppLocale, Record<string, string>>;

@@ -191,6 +191,7 @@ it("a paused preference intent and an explicit inactive A-key refetch cannot rea
 function selectNewHolding(hook: { result: { current: ReturnType<typeof useAddHoldingModal> } }) {
   act(() => hook.result.current.openCreate());
   act(() => { hook.result.current.selectSearchResult({ id: "new-stock", symbol: "NEW", name: "New fixture", exchange: "DSE", latest_price: "103", latest_trade_date: "2026-11-10", data_quality_flag: "OK" } as Parameters<typeof hook.result.current.selectSearchResult>[0]); hook.result.current.setQuantity("10"); hook.result.current.setAverageBuyPrice("100"); });
+  act(() => hook.result.current.setCashEnabled(false));
 }
 it.each(["before-first-leg", "between-legs"] as const)("addholding binds intent %s and cannot save it to account B", async (phase) => {
   const { client, wrapper } = harness(); let finish!: (value: unknown) => void;

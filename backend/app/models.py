@@ -68,6 +68,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("email", name="uq_users_email"),
         UniqueConstraint("mobile_number", name="uq_users_mobile_number"),
+        CheckConstraint("portfolio_cash_bdt >= 0", name="ck_users_portfolio_cash_nonnegative"),
         Index("ix_users_email", "email"),
     )
 
@@ -96,6 +97,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
     )
     preferred_locale: Mapped[str] = mapped_column(String(8), default="bn", nullable=False)
+    portfolio_cash_bdt: Mapped[Decimal] = mapped_column(Numeric(16, 2), server_default=text("0"), nullable=False)
 
     @property
     def has_password(self) -> bool:

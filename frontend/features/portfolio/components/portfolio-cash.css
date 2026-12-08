@@ -1,0 +1,77 @@
+.portfolio-hero-metric .portfolio-cash-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 6px 0 0;
+  font-size: .8125rem;
+  color: var(--muted);
+}
+
+.portfolio-cash-summary strong {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-cash-summary > span {
+  white-space: nowrap;
+}
+
+.portfolio-cash-summary .portfolio-cash-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 650;
+  color: var(--primary);
+}
+
+.portfolio-trade-cash {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--border);
+}
+
+.portfolio-shares-only {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 500;
+}
+
+.portfolio-trade-cash .portfolio-trade-choice {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.portfolio-trade-cash .portfolio-trade-choice input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.portfolio-trade-cash .holdings-action-field input {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.portfolio-trade-cash small {
+  font-weight: 400;
+}

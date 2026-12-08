@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.portfolios.portfolio_cash import PortfolioCashAmount
+
 from app.core.enums import (
     DecisionDisplayAction,
     ExchangeCode,
@@ -48,7 +50,17 @@ class PortfolioWorkspaceMetaRead(BaseModel):
     costed_holding_count: int = 0
 
 
+class PortfolioCashRead(BaseModel):
+    portfolio_cash_bdt: PortfolioCashAmount
+
+
+class PortfolioCashWrite(PortfolioCashRead):
+    expected_portfolio_cash_bdt: PortfolioCashAmount
+
+
 class PortfolioPulseRead(BaseModel):
+    portfolio_cash_bdt: Decimal = Decimal("0")
+    total_value_bdt: Decimal = Decimal("0")
     known_current_value: Decimal = Decimal("0")
     current_value_is_complete: bool = True
     known_invested_amount: Decimal = Decimal("0")

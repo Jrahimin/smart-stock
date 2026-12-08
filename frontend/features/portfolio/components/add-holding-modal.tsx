@@ -4,9 +4,10 @@ import { Loader2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { HoldingCashFields } from "@/features/portfolio/components/portfolio-cash";
 import { StockHoldingAutocomplete } from "@/features/portfolio/components/stock-holding-autocomplete";
 import type { AddHoldingModalController } from "@/features/portfolio/hooks/use-add-holding-modal";
-import { portfolioLanguage } from "@/features/portfolio/portfolio-language";
+import { portfolioCashLanguage, portfolioLanguage } from "@/features/portfolio/portfolio-language";
 import {
   financialTone,
   formatPortfolioMoney,
@@ -27,6 +28,7 @@ function primaryLabel(locale: AppLocale, mode: AddHoldingModalController["mode"]
 
 export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
   const t = portfolioLanguage[locale];
+  const cashCopy = portfolioCashLanguage[locale];
   const id = useId();
   const sheet = useRef<HTMLDialogElement>(null);
   const {
@@ -151,6 +153,15 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
           </div>
         </div>
 
+        {selectedStock && controller.cashDirection && (
+          <HoldingCashFields locale={locale} direction={controller.cashDirection}
+            enabled={controller.cashEnabled} amount={controller.cashAmount} quoteDate={controller.cashQuoteDate}
+            onToggle={controller.setCashEnabled} onAmount={controller.setCashAmount} />
+        )}
+        {showValidation && controller.cashAmountInvalid && (
+          <p className="add-holding-field-error" role="alert">{cashCopy.invalid}</p>
+        )}
+
         <div className="add-holding-note-block">
           <button
             className="add-holding-note-toggle"
@@ -196,7 +207,7 @@ export function AddHoldingModal({ locale, controller }: AddHoldingModalProps) {
         ) : null}
 
         {saveError ? (
-          <p className="add-holding-field-error" role="alert">{t.error}</p>
+          <p className="add-holding-field-error" role="alert">{controller.cashError ? cashCopy[controller.cashError] : t.error}</p>
         ) : null}
         </div>
 

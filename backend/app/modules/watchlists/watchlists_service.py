@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Depends
 
 from app.api.dependencies.auth_dependencies import get_current_user
-from app.core.exception_handlers import AppError, NotFoundError
+from app.core.exception_handlers import AppError, ConflictError, NotFoundError
 from app.core.security_config import UserContext
 from app.models import UserWatchlist
 from app.modules.market_data.market_data_service import MarketDataService, get_market_data_service
@@ -16,6 +16,7 @@ from app.modules.market_universe.market_universe_service import (
     UniverseCacheUnavailableError,
     get_market_universe_service,
 )
+from app.modules.portfolios.portfolio_cash import MAX_PORTFOLIO_CASH, lock_portfolio_cash_owner
 from app.modules.stock_details.decision.display_taxonomy import (
     resolve_holder_display_action,
 )
@@ -24,6 +25,7 @@ from app.modules.watchlists.watchlists_repository import (
     get_watchlists_repository,
 )
 from app.modules.watchlists.watchlists_schemas import (
+    HoldingCashTrade,
     UserWatchlistCreate,
     UserWatchlistRead,
     UserWatchlistSummaryRead,
@@ -111,10 +113,13 @@ class WatchlistsService:
         return entry, True
 
     async def update_item(self, stock_id: UUID, payload: UserWatchlistUpdate) -> UserWatchlist:
-        entry = await self._require_entry(stock_id)
-        values = payload.model_dump(exclude_unset=True)
+        values = payload.model_dump(exclude_unset=True, exclude={"cash_trade"})
         if "note" in values and values["note"] is not None:
             values["note"] = values["note"].strip() or None
+        if payload.cash_trade is not None:
+            return await self._record_cash_trade(stock_id, values, payload.cash_trade)
+
+        entry = await self._require_entry(stock_id)
 
         next_is_holding = values["is_holding"] if "is_holding" in values else entry.is_holding
         if "is_holding" in values and values["is_holding"] is False:
@@ -129,6 +134,56 @@ class WatchlistsService:
         await self.repository.commit()
         await self.repository.refresh(updated)
         return updated
+
+    async def _record_cash_trade(
+        self, stock_id: UUID, values: dict, trade: HoldingCashTrade,
+    ) -> UserWatchlist:
+        user_id = self._user_id()
+        user = await lock_portfolio_cash_owner(self.repository.session, user_id)
+        entry = await self.repository.lock_holding_for_trade(user_id=user_id, stock_id=stock_id)
+        was_held = entry is not None and entry.is_holding
+        previous_quantity = entry.quantity if was_held else None
+        if previous_quantity != trade.expected_quantity:
+            raise ConflictError("Holding quantity has changed")
+
+        next_is_held = values.get("is_holding", was_held)
+        next_quantity = values.get("quantity")
+        full_sale = was_held and next_is_held is False
+        partial_sale = was_held and next_is_held and previous_quantity is not None and (
+            next_quantity is not None and next_quantity < previous_quantity
+        )
+        purchase = next_is_held and next_quantity is not None and (
+            not was_held or (previous_quantity is not None and next_quantity > previous_quantity)
+        )
+        if trade.remove_after_sale and not full_sale:
+            raise AppError("Only a full sale can remove the watchlist entry")
+        if full_sale or partial_sale:
+            if trade.cash_change_bdt < 0:
+                raise AppError("Sale proceeds cannot be negative")
+        elif not purchase or trade.cash_change_bdt >= 0:
+            raise AppError("Cash can only change with a purchase or sale")
+
+        new_balance = user.portfolio_cash_bdt + trade.cash_change_bdt
+        if new_balance < 0:
+            raise ConflictError("Not enough portfolio cash", error_code="INSUFFICIENT_PORTFOLIO_CASH")
+        if new_balance > MAX_PORTFOLIO_CASH:
+            raise AppError("Portfolio cash exceeds the maximum balance")
+        user.portfolio_cash_bdt = new_balance
+        if entry is None:
+            stock = await self._require_stock(stock_id)
+            entry = await self.repository.create({
+                **values, "user_id": user_id, "stock_id": stock.id, "stock_symbol": stock.symbol,
+            })
+        elif trade.remove_after_sale:
+            await self.repository.delete(entry)
+        else:
+            if full_sale:
+                values.update(quantity=None, buy_price=None)
+            await self.repository.update(entry, values)
+        await self.repository.commit()
+        if not trade.remove_after_sale:
+            await self.repository.refresh(entry)
+        return entry
 
     async def remove_item(self, stock_id: UUID) -> None:
         removed = await self.repository.delete_by_user_and_stock(
