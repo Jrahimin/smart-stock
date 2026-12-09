@@ -1892,7 +1892,13 @@ html[lang="bn"] .gm-workspace h1 {
   .gm-lens-stats[data-open="false"] { display: none; }
 }
 
-.gm-calendar-year { width: 50%; }
+.gm-calendar-year { width: min(100%, 240px); }
+
+@media (min-width: 1000px) {
+  .gm-calendar .gm-months {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
 
 .gm-history-filters {
   display: flex;

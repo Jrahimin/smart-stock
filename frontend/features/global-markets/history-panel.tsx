@@ -9,7 +9,6 @@ import type { AppLocale } from "@/lib/locale/app-locale";
 import { MiniSparkline } from "@/components/charts/mini-sparkline";
 import { MarketCalendar } from "./market-calendar";
 import { GoldDynamics, type HistoricalScenario } from "./gold-dynamics";
-import { LocalComparison } from "./gold-lab";
 import { MarketArt } from "./market-art";
 import { observedDrawdown } from "./discovery-math";
 import { displayHistory } from "./chart-series";
@@ -786,8 +785,6 @@ export function HistoryPanel({
         ) : (
           chartPanel
         )}
-        <div className="gm-pair">
-          <LocalComparison data={data} purity={purity} locale={locale} />
           <MarketCalendar
             continuous={selected?.category === "crypto"}
             label={label(selected)}
@@ -816,7 +813,6 @@ export function HistoryPanel({
               });
             }}
           />
-        </div>
       </div>
     </>
   );

@@ -78,7 +78,7 @@ export function MarketCalendar({
     .sort((a, b) => b.change! - a.change!);
   const picked = periods.find((p) => p.key === selected);
   return (
-    <section className="gm-panel gm-feature">
+    <section className="gm-panel gm-feature gm-calendar">
       <h2>
         <MarketArt name="market-calendar" icon />
         {bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"}
