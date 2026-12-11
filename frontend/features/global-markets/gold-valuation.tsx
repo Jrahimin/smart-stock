@@ -6,6 +6,7 @@ import { globalMarketsLanguage } from "./global-markets-language";
 
 import { offerGoldDraft } from "@/features/wealth/lib/gold-valuation-draft";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
+import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 
 import Link from "next/link";
 import { ArrowUpRight, Calculator } from "lucide-react";
@@ -30,30 +31,29 @@ export function GoldValuation({
   const copy = globalMarketsLanguage[locale];
   const [costMode, setCostMode] = useState("metal");
   const [adjustment, setAdjustment] = useState("");
+  const [deduction, setDeduction] = useState("20");
   const [presetKind, setPresetKind] = useState<string | null>(null);
-  const [tax, setTax] = useState("");
+  const [tax, setTax] = useState("5");
   const [weight, setWeight] = useState("1");
   const [unit, setUnit] = useState("bhori");
-  const [basis, setBasis] = useState<"auto" | "local" | "spot" | "custom">("auto");
-  const [rates, setRates] = useState<Record<string, string>>({});
-  const enteredRate = rates[purity] ?? "";
+  const [basis, setBasis] = useState<"auto" | "local" | "spot">("auto");
   const rate = data?.gold_rates.find((r) => r.purity === purity);
   const official = rate?.official;
   const localAvailable = rate?.per_gram != null;
   const spotAvailable = rate?.spot_per_gram != null;
-  const currentLocal = localAvailable && official?.freshness === "fresh";
-  const defaultBasis = currentLocal ? "local" : spotAvailable ? "spot" : "custom";
+  const defaultBasis = localAvailable ? "local" : spotAvailable ? "spot" : "";
   const chosen =
-    basis === "auto" || (basis === "spot" && !spotAvailable) || (basis === "local" && !currentLocal)
+    basis === "auto" || (basis === "spot" && !spotAvailable) || (basis === "local" && !localAvailable)
       ? defaultBasis
       : basis;
-  const perGram =
-    chosen === "local" ? rate?.per_gram : chosen === "spot" ? rate?.spot_per_gram : enteredRate;
   const parseAmount = (raw?: string | null) =>
     raw && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) ? Number(raw) : NaN;
   const bhori = Number(data?.bhori_grams ?? 11.664);
-  const grams = parseAmount(weight) * (unit === "ana" ? bhori / 16 : unit === "bhori" ? bhori : 1);
-  const ratePerGram = parseAmount(perGram);
+  const unitGrams = unit === "ana" ? bhori / 16 : unit === "bhori" ? bhori : 1;
+  const grams = parseAmount(weight) * unitGrams;
+  const ratePerGram = chosen === "local" ? parseAmount(rate?.per_gram)
+    : chosen === "spot" ? parseAmount(rate?.spot_per_gram) : NaN;
+  const perGram = Number.isFinite(ratePerGram) ? String(ratePerGram) : null;
   const metalValue = grams * ratePerGram;
   const value = grams > 0 && metalValue > 0 && Number.isFinite(metalValue) ? metalValue : null;
   const spot = data?.assets.find((a) => a.slug === "gold");
@@ -62,8 +62,8 @@ export function GoldValuation({
       ? copy.localGoldRate
       : chosen === "spot"
         ? copy.internationalSpotEstimate
-        : copy.personalRate;
-  const sourceDate = chosen === "local" ? official?.checked_at : chosen === "spot" ? spot?.as_of : null;
+        : (bn ? "দর পাওয়া যায়নি" : "Rate unavailable");
+  const sourceDate = chosen === "local" ? official?.as_of : chosen === "spot" ? spot?.as_of : null;
   const note = [
     purityLabel(locale, purity),
     numeral(locale, weight, 4) +
@@ -93,13 +93,13 @@ export function GoldValuation({
         ? ""
         : ((value * Number(preset.percent)) / 100).toFixed(2)
       : String(preset.percent)
-    : adjustment;
+    : costMode === "resale" ? deduction : adjustment;
   const extra = parseAmount(appliedAdjustment || "0");
   const extraTax = parseAmount(tax || "0");
   const buying = costMode === "purchase";
   const selling = costMode === "resale";
   const validExtra = Number.isFinite(extra) && (buying || extra <= 100);
-  const validTax = Number.isFinite(extraTax);
+  const validTax = Number.isFinite(extraTax) && extraTax <= 100;
   const result =
     value == null || !validExtra
       ? null
@@ -107,17 +107,17 @@ export function GoldValuation({
         ? value * (1 - extra / 100)
         : buying
           ? validTax
-            ? value + extra + extraTax
+            ? value * (1 + extraTax / 100) + extra
             : null
           : value;
   const resultLabel = buying
     ? bn
       ? "আনুমানিক কেনার খরচ"
-      : "Estimated purchase cost"
+      : "Estimated buying cost"
     : selling
       ? bn
         ? "আনুমানিক বিক্রয়মূল্য"
-        : "Estimated resale proceeds"
+        : "Estimated selling value"
       : copy.estimatedValue;
   const invalidInput = (() => {
     if (!validExtra || (buying && !validTax)) {
@@ -126,14 +126,14 @@ export function GoldValuation({
           ? "কাটতি ০ থেকে ১০০ শতাংশের মধ্যে দিন।"
           : "Enter a deduction between 0% and 100%."
         : bn
-          ? "মজুরি ও অতিরিক্ত কর শূন্য বা তার বেশি হতে হবে।"
-          : "Enter zero or a positive amount for workmanship and tax.";
+          ? "মজুরি শূন্য বা বেশি এবং ভ্যাট ০ থেকে ১০০ শতাংশের মধ্যে দিন।"
+          : "Enter a non-negative making charge and VAT between 0% and 100%.";
     }
     if (!Number.isFinite(grams) || grams <= 0) {
       return bn ? "শূন্যের বেশি ওজন লিখুন।" : "Enter a weight greater than zero.";
     }
-    if (chosen === "custom" && (!Number.isFinite(ratePerGram) || ratePerGram <= 0)) {
-      return bn ? "প্রতি গ্রামের দর লিখুন।" : "Enter a rate per gram greater than zero.";
+    if (!chosen) {
+      return bn ? "এখন সোনার দর পাওয়া যাচ্ছে না।" : "Gold rates are currently unavailable.";
     }
     if (value == null || (result != null && !Number.isFinite(result))) {
       return bn ? "ওজন বা দরের পরিমাণ কমিয়ে দেখুন।" : "Use a smaller weight or amount.";
@@ -151,34 +151,43 @@ export function GoldValuation({
         <h2>
           <MarketArt name="jewellery-studio" icon />
           {copy.goldValuation}
+          <TaxInfoTooltip ariaLabel={bn ? "সোনার মূল্য হিসাবের তথ্য" : "About the gold valuation"} align="start">
+            <p>
+              {bn ? "পাথর বাদ দিয়ে সোনার ওজন দিন। ১ ভরি = ১১.৬৬৪ গ্রাম। " : "Enter gold weight without stones. 1 bhori = 11.664 g. "}
+              {chosen === "local" && (official?.vat === "included"
+                ? (bn ? "স্থানীয় দরে ভ্যাট অন্তর্ভুক্ত। " : "The local rate includes VAT. ")
+                : official?.vat === "excluded"
+                  ? (bn ? "স্থানীয় দরে ভ্যাট নেই। " : "The local rate excludes VAT. ")
+                  : (bn ? "স্থানীয় দরে ভ্যাট আছে কি না উৎসে বলা নেই। " : "The source does not specify whether the local rate includes VAT. "))}
+              {chosen === "spot" && (bn ? "Spot দরে ভ্যাট ও মজুরি নেই। " : "The spot rate excludes VAT and making charges. ")}
+              {buying && (bn ? "নির্বাচিত দরের ওপর ভ্যাট যোগ হয়। " : "VAT is added to the selected rate. ")}
+              {selling && (bn ? "নির্বাচিত দর থেকে কাটতি বাদ যায়। " : "The deduction is applied to the selected rate. ")}
+              {bn ? "সম্পদ ও যাকাতের খসড়ায় মূল সোনার মূল্য যাবে।" : "Net worth and Zakat drafts use the underlying gold value."}
+            </p>
+          </TaxInfoTooltip>
         </h2>
-        <div className="gm-buttons" role="group" aria-label="Jewellery Studio">
+        <div className="gm-valuation-modes" role="radiogroup" aria-label={bn ? "মূল্যের ধরন" : "Value type"}>
           {[
-            ["metal", locale === "bn" ? "ধাতুর মূল্য" : "Metal value"],
-            ["purchase", locale === "bn" ? "গয়না কিনতে" : "Buy"],
-            ["resale", locale === "bn" ? "গয়না বিক্রি করতে" : "Sell"],
+            ["metal", bn ? "বর্তমান মূল্য" : "Current value"],
+            ["purchase", bn ? "কিনতে খরচ" : "Buying cost"],
+            ["resale", bn ? "বিক্রয় মূল্য" : "Selling value"],
           ].map(([mode, label]) => (
-            <button
+            <label
               key={mode}
-              aria-pressed={mode === costMode}
-              onClick={() => {
+            >
+              <input type="radio" name="gold-valuation-mode" value={mode} checked={mode === costMode}
+              onChange={() => {
                 setCostMode(mode);
                 setPresetKind(null);
-                setAdjustment("");
               }}
-            >
+              />
               {label}
-            </button>
+            </label>
           ))}
         </div>
       </header>
       <div className="gm-valuation-grid">
         <div className="gm-valuation-inputs">
-          <p className="gm-note">
-            {locale === "bn"
-              ? "পাথর বাদ দিয়ে শুধু সোনার ওজন দিন। ১৬ আনা = ১ ভরি।"
-              : "Enter the metal weight without stones. 16 ana equals one bhori."}
-          </p>
           <div className="gm-input-row">
             <label>
               {copy.weight}
@@ -198,24 +207,7 @@ export function GoldValuation({
               </select>
             </label>
           </div>
-          <div className="gm-buttons">
-            {[
-              ["1", "gram", copy.period1Gram],
-              ["0.5", "bhori", copy.halfBhori],
-              ["1", "bhori", copy.period1Bhori],
-            ].map(([n, u, label]) => (
-              <button
-                key={label}
-                onClick={() => {
-                  setWeight(n);
-                  setUnit(u);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="gm-input-row">
+          <div className={buying || selling ? "gm-input-row gm-valuation-basis-row has-adjustment" : "gm-input-row gm-valuation-basis-row"}>
             <label>
               {copy.goldPurity}
               <select value={purity} onChange={(e) => onPurity(e.target.value)}>
@@ -229,34 +221,31 @@ export function GoldValuation({
             <label>
               {copy.valuationBasis}
               <select value={chosen} onChange={(e) => setBasis(e.target.value as typeof basis)}>
-                <option disabled={!currentLocal} value="local">
-                  {copy.localGoldRate}
+                <option disabled={!localAvailable} value="local">
+                  {bn ? "বাংলাদেশের দর" : "Bangladesh rate"}
                 </option>
                 <option disabled={!spotAvailable} value="spot">
-                  {copy.internationalSpotEquivalent}
+                  {bn ? "আন্তর্জাতিক দর" : "International rate"}
                 </option>
-                <option value="custom">{copy.enterARatePerGram}</option>
+                {!chosen && <option value="">{bn ? "দর পাওয়া যায়নি" : "Rate unavailable"}</option>}
               </select>
             </label>
-          </div>
-          {chosen === "custom" ? (
-            <label>
-              {copy.yourRateBDTPerGram}
-              <input
-                type="text"
-                inputMode="decimal"
-                value={enteredRate}
-                placeholder="0"
-                onChange={(e) => setRates({ ...rates, [purity]: normalizeMoneyInput(e.target.value) })}
-              />
-            </label>
-          ) : null}
-          {(buying || selling) && (
-            <div className={buying ? "gm-input-row gm-purchase-fields" : undefined}>
+            {(buying || selling) && (
               <label>
-                {buying
-                  ? "Workmanship (৳)"
-                  : "Dealer deduction (%)"}
+                {buying ? "VAT (%)" : "Deduction (%)"}
+                <input inputMode="decimal" value={buying ? tax : appliedAdjustment} onChange={(e) => {
+                  if (buying) setTax(normalizeMoneyInput(e.target.value));
+                  else { setPresetKind(null); setDeduction(normalizeMoneyInput(e.target.value)); }
+                }} />
+              </label>
+            )}
+          </div>
+          {(buying || (selling && presets.length > 0)) && (
+            <details className="gm-disclosure gm-valuation-extras">
+              <summary>{bn ? "মজুরি ও কাটতির বিকল্প" : "Making charges and deduction options"}</summary>
+              {buying && (
+              <label>
+                {bn ? "মজুরি (৳)" : "Workmanship (৳)"}
                 <input
                   inputMode="decimal"
                   value={appliedAdjustment}
@@ -266,19 +255,7 @@ export function GoldValuation({
                   }}
                 />
               </label>
-              {buying && (
-                <label>
-                  Separately quoted tax (৳)
-                  <input
-                    inputMode="decimal"
-                    value={tax}
-                    placeholder="0"
-                    onChange={(e) => setTax(normalizeMoneyInput(e.target.value))}
-                  />
-                </label>
               )}
-            </div>
-          )}
           {presets.map((p) => (
             <div className="gm-policy" key={p.kind}>
               <button
@@ -306,6 +283,8 @@ export function GoldValuation({
               </a>
             </div>
           ))}
+            </details>
+          )}
         </div>
         <div className="gm-valuation-total">
           <div className="gm-result" aria-live="polite">
@@ -332,33 +311,15 @@ export function GoldValuation({
               <small>{note}</small>
             </details>
           </div>
-          <p className="gm-note">
-            {chosen === "local" && official?.vat === "included"
-              ? copy.localRateIncludesVAT
-              : chosen === "local" && official?.vat === "excluded"
-                ? copy.localRateExcludesVAT
-                : chosen === "local" && buying
-                  ? copy.localRateVATUnspecified
-                  : ""}
-            {chosen === "spot"
-              ? copy.spotEstimatesExcludeVATMakingChargesAndStones
-              : copy.makingChargesAndStonesAreSeparate}
-            {copy.period1Bhori11664G}
-            {(buying || selling) &&
-              (bn
-                ? " Snapshot ও যাকাতের খসড়ায় শুধু ধাতুর মূল্য যাবে।"
-                : " Snapshot and Zakat drafts use the metal value.")}
-          </p>
-
           <div className="gm-links">
             <Link
               onNavigate={() => transfer("snapshot")}
               href="/wealth/snapshot?asset=gold#snapshot-add"
             >
-              {value ? copy.goldAssetDraft : copy.openGoldAssets} <ArrowUpRight size={13} />
+              {bn ? "সম্পদে যোগ করুন" : "Add to assets"} <ArrowUpRight size={13} />
             </Link>
             <Link onNavigate={() => transfer("zakat")} href="/wealth/tools/zakat">
-              {value ? copy.useThisValueInZakat : copy.zakatCalculator} <ArrowUpRight size={13} />
+              {bn ? "যাকাত হিসাব করুন" : "Calculate Zakat"} <ArrowUpRight size={13} />
             </Link>
           </div>
         </div>

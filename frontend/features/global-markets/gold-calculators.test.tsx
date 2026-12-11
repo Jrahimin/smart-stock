@@ -73,7 +73,7 @@ it("labels the dated Friday estimate until a fresh spot quote replaces it", () =
   expect(
     screen.getByText("Waiting for a new price · Friday close estimate"),
   ).toBeTruthy();
-  expect(screen.getByText("৳1,00,000")).toBeTruthy();
+  expect(screen.getAllByText("৳1,00,000").length).toBeGreaterThan(0);
   rerender(
     <GoldBoard
       {...props}
@@ -139,21 +139,38 @@ it("applies historical USD and FX changes multiplicatively and keeps stale spot 
   expect(screen.getByText("This estimate needs recent spot and FX rates.")).toBeTruthy();
 });
 
-it("uses the local rate as-is and adds only amounts entered in Buy mode when VAT is unspecified", () => {
+it("applies editable VAT and deductions to the selected local rate", () => {
   render(<GoldValuation locale="en" purity="22k" onPurity={() => {}} data={market} />);
   expect(screen.getByText("৳2,09,427")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Buy" }));
-  expect(screen.getByText(/does not specify whether VAT is included/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Buying cost" }));
+  fireEvent.click(screen.getByRole("button", { name: "About the gold valuation" }));
+  expect(screen.getByText(/does not specify whether the local rate includes VAT/)).toBeTruthy();
+  expect(screen.getByText("৳2,19,898")).toBeTruthy();
+  fireEvent.click(screen.getByText("Making charges and deduction options"));
   fireEvent.change(screen.getByLabelText("Workmanship (৳)"), { target: { value: "1200" } });
-  fireEvent.change(screen.getByLabelText("Separately quoted tax (৳)"), {
-    target: { value: "300" },
+  fireEvent.change(screen.getByLabelText("VAT (%)"), {
+    target: { value: "10" },
   });
-  expect(screen.getByText("৳2,10,927")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sell" }));
-  fireEvent.change(screen.getByLabelText("Dealer deduction (%)"), { target: { value: "100" } });
+  expect(screen.getByText("৳2,31,570")).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Selling value" }));
+  expect(screen.getByText("৳1,67,542")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Deduction (%)"), { target: { value: "100" } });
   expect(screen.getByText("৳0")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Dealer deduction (%)"), { target: { value: "101" } });
+  fireEvent.change(screen.getByLabelText("Deduction (%)"), { target: { value: "101" } });
   expect(screen.getByText("Enter a deduction between 0% and 100%.")).toBeTruthy();
+});
+
+it("defaults to the last local rate without offering manual prices", () => {
+  const stale: Overview = { ...market, gold_rates: [{ ...market.gold_rates[0], spot_per_gram: "14000", official: { ...quote, freshness: "stale" } }] };
+  render(<GoldValuation locale="en" purity="22k" onPurity={() => {}} data={stale} />);
+  expect((screen.getByLabelText("Price to use") as HTMLSelectElement).value).toBe("local");
+  expect(screen.queryByText(/Last available rate ·/)).toBeNull();
+  expect(screen.getByRole("option", { name: "Bangladesh rate" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "International rate" })).toBeTruthy();
+  expect(screen.getByText("৳2,09,427")).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "Enter your own rate" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Price to use"), { target: { value: "spot" } });
+  expect((screen.getByLabelText("Price to use") as HTMLSelectElement).value).toBe("spot");
 });
 
 it("keeps dated fee shortcuts editable and recalculates a selected making charge with weight", () => {
@@ -168,7 +185,8 @@ it("keeps dated fee shortcuts editable and recalculates a selected making charge
   };
   render(<GoldValuation locale="en" data={data} purity="22k" onPurity={() => {}} />);
   expect(screen.queryByText(/Minimum making charge/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Buy" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Buying cost" }));
+  fireEvent.click(screen.getByText("Making charges and deduction options"));
   fireEvent.click(screen.getByRole("button", { name: /Minimum making charge/ }));
   const amount = screen.getByLabelText("Workmanship (৳)") as HTMLInputElement;
   expect(Number(amount.value)).toBeCloseTo(4188.54, 2);
@@ -176,11 +194,11 @@ it("keeps dated fee shortcuts editable and recalculates a selected making charge
   expect(Number(amount.value)).toBeCloseTo(8377.08, 2);
   fireEvent.change(amount, { target: { value: "350" } });
   expect(amount.value).toBe("350");
-  fireEvent.click(screen.getByRole("button", { name: "Sell" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Selling value" }));
   fireEvent.click(screen.getByRole("button", { name: /Exchange deduction/ }));
-  expect((screen.getByLabelText("Dealer deduction (%)") as HTMLInputElement).value).toBe("7");
+  expect((screen.getByLabelText("Deduction (%)") as HTMLInputElement).value).toBe("7");
   fireEvent.click(screen.getByRole("button", { name: /Buy-back deduction/ }));
-  expect((screen.getByLabelText("Dealer deduction (%)") as HTMLInputElement).value).toBe("11");
+  expect((screen.getByLabelText("Deduction (%)") as HTMLInputElement).value).toBe("11");
 });
 
 it("uses one weight for the valuation and world-price scenario, including small gram weights", () => {

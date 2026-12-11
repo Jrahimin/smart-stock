@@ -79,13 +79,16 @@ export function MarketCalendar({
   const picked = periods.find((p) => p.key === selected);
   return (
     <section className="gm-panel gm-feature gm-calendar">
-      <h2>
-        <MarketArt name="market-calendar" icon />
-        {bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"}
-      </h2>
-      <p className="gm-note">
-        {label} · {bn ? "চার্টে দেখতে মাস বেছে নিন" : "Choose a month to see it on the chart"}
-      </p>
+      <header className="gm-calendar-header">
+        <div className="gm-calendar-heading">
+          <h2>
+            <MarketArt name="market-calendar" icon />
+            {bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"}
+          </h2>
+          <p className="gm-note">{bn ? "চার্টে দেখতে মাস বেছে নিন" : "Select a month to view its chart"}</p>
+        </div>
+        <span className="gm-calendar-asset">{label}</span>
+        <div className="gm-calendar-controls">
       {localSlug && (
         <div className="gm-buttons">
           <button aria-pressed={!showPrices} onClick={() => setShowPrices(false)}>
@@ -96,6 +99,20 @@ export function MarketCalendar({
           </button>
         </div>
       )}
+      {!showPrices && years.length > 0 && (
+        <label className="gm-calendar-year">
+          <span className="gm-calendar-year-label">Year</span>
+          <select aria-label="Year" value={year} onChange={(e) => setChosenYear(e.target.value)}>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {numeral(locale, +y, 0).replace(/[,٬]/g, "")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+        </div>
+      </header>
       {showPrices ? (
         <div className="gm-notices gm-calendar-prices">
           {prices.data?.points.slice().reverse().map((p) => (
@@ -114,18 +131,6 @@ export function MarketCalendar({
         </div>
       ) : (
       <>
-      {years.length > 0 && (
-        <label className="gm-calendar-year">
-          Year{" "}
-          <select value={year} onChange={(e) => setChosenYear(e.target.value)}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {numeral(locale, +y, 0).replace(/[,٬]/g, "")}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <div className="gm-months">
         {periods.map((p) => (
           <button
@@ -143,8 +148,10 @@ export function MarketCalendar({
             onClick={() => onMonth(p.key)}
           >
             {monthName(p.key)}
-            <b>{percent(locale, p.change)}</b>
-            {!p.complete && <small>{bn ? "আংশিক" : "Partial"}</small>}
+            <span className="gm-month-value">
+              <b>{percent(locale, p.change)}</b>
+              {!p.complete && <small>{bn ? "আংশিক" : "Partial"}</small>}
+            </span>
           </button>
         ))}
       </div>
@@ -155,28 +162,23 @@ export function MarketCalendar({
           {bn ? (local ? "দর" : "দিনের দর") : picked.rows.length === 1 ? "price" : "prices"}
         </p>
       )}
-      <p className="gm-note">
+      <div className="gm-calendar-insights">
+      {ranked.length > 1 && (
+        <div className="gm-calendar-ranks">
+          <span><small>{bn ? "সেরা মাস" : "Best"}</small> {monthName(ranked[0].key)} {percent(locale, ranked[0].change)}</span>
+          <span><small>{bn ? "সবচেয়ে দুর্বল মাস" : "Weakest"}</small> {monthName(ranked.at(-1)!.key)} {percent(locale, ranked.at(-1)!.change)}</span>
+        </div>
+      )}
+      {loading ? <span className="gm-note">{bn ? "লোড হচ্ছে…" : "Loading…"}</span> : loadError ? (
+        <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
+      ) : (
+      <details className="gm-calendar-method">
+        <summary>{bn ? "হিসাবের বিবরণ" : "About these figures"}</summary>
+        <p className="gm-note">
       {continuous && points.some((p) => p.quality === "daily_average") && (
         <span>{bn ? "দৈনিক গড় ও শেষ দর থাকতে পারে। " : "May include daily averages and closing prices. "}</span>
       )}
-      {ranked.length > 1 && (
-        <span>
-          {bn ? "সেরা মাস" : "Strongest month"} · {monthName(ranked[0].key)}{" "}
-          {percent(locale, ranked[0].change)}
-          {" · "}
-          {bn ? "সবচেয়ে দুর্বল মাস" : "Weakest month"} · {monthName(ranked.at(-1)!.key)}{" "}
-          {percent(locale, ranked.at(-1)!.change)}
-        {" "}</span>
-      )}
-        {loading ? (
-          bn ? (
-            "লোড হচ্ছে…"
-          ) : (
-            "Loading…"
-          )
-        ) : loadError ? (
-          <button onClick={retry}>{bn ? "দিনপঞ্জি আবার দেখুন" : "Retry calendar"}</button>
-        ) : months.size && local ? (
+        {months.size && local ? (
           bn
             ? "প্রতিটি মাসে প্রথম ও শেষ সংরক্ষিত দরের পরিবর্তন। মাসের শুরু বা শেষের কাছাকাছি দর না থাকলে আংশিক দেখানো হয়। মাঝেও ফাঁক থাকতে পারে।"
             : "Change between the first and last saved prices in each month. Partial marks missing prices near the start or end; records may also have gaps within the month."
@@ -192,6 +194,9 @@ export function MarketCalendar({
           "There are no saved prices for this market yet."
         )}
       </p>
+      </details>
+      )}
+      </div>
       </>
       )}
     </section>

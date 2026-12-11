@@ -186,7 +186,7 @@ Local design review scores are 9/10 for organization, usefulness and interactivi
 - The hero shows the published BAJUS rate and international metal value for the selected purity per bhori. Local vs Global Gold explains the price difference and the VAT treatment recorded on the notice. Traditional gold has no fixed purity for a spot equivalent.
 - The briefing uses the latest comparable metal and USD/BDT changes with their individual comparison dates. A stale quote cannot supply an observation for this strip.
 - Compare Markets measures percentage change from the first shared date. Gold vs Dollar starts each line at 100. The date slider controls the readout, the currency contribution breakdown and the changes passed to the Lab. For gold and FX percentage changes G and F, the BDT return is G + F + G × F / 100. The three contributions are displayed in percentage points.
-- Time Machine compares historical BDT values on shared dates. The marker shows the original capital.
+- Time Machine compares historical international gold, silver and USD/BDT in taka on shared dates. It is not the local jewellery rate. Presets appear only when every series covers that span. Each bar is today's value, and the marker is the starting amount.
 - Jewellery Studio offers the metal value as an editable draft in Snapshot and Zakat. Workmanship, additional tax and resale deductions belong to the selected jewellery scenario.
 
 ### Release procedure
