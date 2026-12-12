@@ -364,7 +364,7 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
           <div className="gm-machine-period">
             <span id="gm-machine-period-label">{bn ? "কবে থেকে" : "How far back"}</span>
             <div className="gm-machine-chips" role="group" aria-labelledby="gm-machine-period-label">
-              {periods.filter((item) => item.available).map(({ months, start, label }) => (
+              {periods.filter((item) => item.months < 12 && item.available).map(({ months, start, label }) => (
                 <button
                   key={months}
                   type="button"
@@ -374,6 +374,21 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
                   {label}
                 </button>
               ))}
+              <select
+                className="gm-machine-years"
+                aria-label={bn ? "বছর" : "Years"}
+                data-selected={period >= 12}
+                value={period >= 12 && periods.some((item) => item.months === period && item.available) ? period : ""}
+                onChange={(event) => {
+                  const choice = periods.find((item) => item.months === Number(event.target.value));
+                  if (choice?.available) choosePeriod(choice.months, choice.start);
+                }}
+              >
+                {period < 12 && <option value="" disabled>{bn ? "বছর" : "Years"}</option>}
+                {periods.filter((item) => item.months >= 12 && item.available).map(({ months, label }) => (
+                  <option key={months} value={months}>{label}</option>
+                ))}
+              </select>
             </div>
             <DateChoice
                 locale={locale}

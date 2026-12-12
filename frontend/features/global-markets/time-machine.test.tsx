@@ -25,18 +25,21 @@ it("compares gold, silver and the dollar and hides periods without prices", () =
   render(<TimeMachine locale="en" />);
   expect(screen.getByRole("heading", { name: "What if you had invested earlier?" })).toBeTruthy();
   expect(screen.getByText(/worth today in gold, silver, and the US dollar/)).toBeTruthy();
-  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "1 year" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "3 years" })).toBeNull();
   expect(screen.queryByText("5 years")).toBeNull();
   expect(screen.queryByText(/unavailable/)).toBeNull();
-  for (const label of ["1 month", "3 months", "6 months", "1 year", "3 years"]) {
+  for (const label of ["1 month", "3 months", "6 months"]) {
     expect(screen.getByRole("button", { name: label })).toBeTruthy();
   }
+  const years = screen.getByRole("combobox", { name: "Years" }) as HTMLSelectElement;
+  expect(years.value).toBe("12");
+  expect(Array.from(years.options, (option) => option.text)).toEqual(["1 year", "3 years"]);
   expect(screen.getByRole("button", { name: "50k" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "5 lakh" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "10 lakh" })).toBeTruthy();
   expect(document.querySelector(".gm-machine-pick")?.textContent).toBe("Pick a date");
   expect(document.querySelectorAll(".gm-machine-stops i")).toHaveLength(20);
-  expect(screen.getByRole("button", { name: "1 year" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText(/Gold did best/)).toBeTruthy();
   expect(screen.getByText(/on 4 December 2025/)).toBeTruthy();
   expect(screen.getByText("The mark is where you started.")).toBeTruthy();
@@ -54,7 +57,7 @@ it("compares gold, silver and the dollar and hides periods without prices", () =
   expect(screen.getByText(/on 20 December 2025/)).toBeTruthy();
   expect(screen.getByText(/Prices start on 1 July 2026/)).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "3 years" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Years" }), { target: { value: "36" } });
   expect(screen.getByText(/on 4 December 2023/)).toBeTruthy();
   fireEvent.change(screen.getByRole("slider", { name: "Amount" }), { target: { value: "150000" } });
   expect(screen.getByRole("slider", { name: "Amount" }).getAttribute("step")).toBe("50000");
@@ -62,6 +65,8 @@ it("compares gold, silver and the dollar and hides periods without prices", () =
 
   fireEvent.click(screen.getByRole("button", { name: "1 month" }));
   expect(screen.getByText(/on 4 November 2026/)).toBeTruthy();
+  expect((screen.getByRole("combobox", { name: "Years" }) as HTMLSelectElement).value).toBe("");
+  expect((screen.getByRole("combobox", { name: "Years" }) as HTMLSelectElement).selectedOptions[0].text).toBe("Years");
   fireEvent.change(screen.getByRole("textbox", { name: "Exact amount (৳)" }), { target: { value: "10" } });
   expect(screen.getByText("Enter an amount from ৳50,000 to ৳10 lakh.")).toBeTruthy();
 });
