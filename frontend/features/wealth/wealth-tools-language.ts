@@ -143,117 +143,23 @@ type WealthComparisonLanguage = {
   scenarioChips: Record<ComparisonScenarioChipId, { label: string; description: string }>;
 };
 
-type WealthSanchayapatraLanguage = {
-  eyebrow: string;
-  title: string;
-  description: string;
-  income: string;
-  wealth: string;
-  certificate: string;
-  investment: string;
-  purchaseDate: string;
-  governmentRate: string;
-  configuredRate: string;
-  maturity: string;
-  save: string;
-  disclaimer: string;
-  maturityEyebrow: string;
-  incomeEyebrow: string;
-  incomeBody: string;
-  capitalEyebrow: string;
-  capitalTitle: string;
-  capitalShare: string;
-  capitalAria: string;
-  capitalInvestment: string;
-  capitalReturn: string;
-  purchasingEyebrow: string;
-  purchasingTitle: string;
-  nominalMaturity: string;
-  equivalentToday: string;
-  purchasingHelper: string;
-  insightEyebrow: string;
-  journeyEyebrow: string;
-  journeyTitle: string;
-  journeyPurchase: string;
-  journeyFirstPayment: string;
-  journeyPassiveIncome: string;
-  journeyMaturity: string;
-  atMaturity: string;
-  afterPurchase: string;
-  yearsDuration: string;
-  snapshotTrackTitle: string;
-  saveMessage: string;
-  headlineIncome: string;
-  headlineWealth: string;
-  insightApproaching: string;
-  insightProtected: string;
-  insightSteadyIncome: string;
-  insightStability: string;
-  profitPayment: string;
-};
-
-type WealthEmiLanguage = {
-  eyebrow: string;
-  title: string;
-  prompt: string;
-  detailsHint: string;
-  principal: string;
-  annualRate: string;
-  tenureMonths: string;
-  loanStartDate: string;
-  amountRepaid: string;
-  snapshotTitle: string;
-  saveMessage: string;
-  headlineLabel: string;
-  summary: string;
-  metrics: Record<string, string>;
-  insightPrepayTitle: string;
-  insightPrepayBody: string;
-  comparePrepay: string;
-  addToSnapshot: string;
-  disclaimer: string;
-};
-
 export type WealthToolsLanguage = {
   common: {
     optional: string;
-    detailsTitle: string;
-    detailsHint: string;
-    inflationRate: string;
     sourceTax: string;
     custom: string;
     sourceTaxHint: string;
-    saveToSnapshot: string;
-    openSnapshot: string;
-    snapshotHelper: string;
-    snapshotEyebrow: string;
-    snapshotDraftSaved: string;
-    nextEyebrow: string;
-    nextTitle: string;
-    nextDescription: string;
-    compareAnother: string;
     addToSnapshot: string;
     saveScenario: string;
-    updating: string;
-    calculationError: string;
-    retry: string;
-    inflationAdjusted: string;
     years: (value: number) => string;
     accountIdentifiers: Record<string, string>;
   };
   fdr: Record<string, string>;
   dps: WealthDpsLanguage;
-  sanchayapatra: WealthSanchayapatraLanguage;
-  emi: WealthEmiLanguage;
   tax: WealthTaxLanguage;
   comparison: WealthComparisonLanguage;
   zakat: {
-    heroTitle: string;
-    heroDescription: string;
-    fixedRate: string;
     learnMore: string;
-    detailsTitle: string;
-    detailsHint: string;
     modal: {
       title: string;
       eyebrow: string;
@@ -272,31 +178,13 @@ export type WealthToolsLanguage = {
 const english: WealthToolsLanguage = {
   common: {
     optional: "Optional",
-    detailsTitle: "Make the estimate more useful",
-    detailsHint: "Add a few assumptions for a clearer estimate.",
-    inflationRate: "Inflation rate (%)",
     sourceTax: "Source tax on interest (%)",
     custom: "Custom",
     sourceTaxHint:
       "Applied to earned interest only. Principal stays intact.",
-    saveToSnapshot: "Save to Snapshot",
-    openSnapshot: "Open Money Snapshot",
-    snapshotHelper:
-      "The more financial information you save, the richer future projections become.",
-    nextEyebrow: "This is not the end",
-    nextTitle: "Keep exploring your money story",
-    nextDescription:
-      "A result is a starting point: compare it, save it, or add it to your bigger picture.",
-    compareAnother: "Compare another option",
     addToSnapshot: "Add to Money Snapshot",
     saveScenario: "Save this scenario",
-    updating: "Updating your estimate...",
-    calculationError: "Could not reach the calculator right now.",
-    retry: "Try again",
-    inflationAdjusted: "Inflation-adjusted",
     years: (value) => `${value} year${value === 1 ? "" : "s"}`,
-    snapshotEyebrow: "Save to Money Snapshot",
-    snapshotDraftSaved: "Added to your Money Snapshot draft.",
     accountIdentifiers: {
       fdr: "FDR account number (optional)",
       dps: "DPS account number (optional)",
@@ -441,92 +329,6 @@ const english: WealthToolsLanguage = {
     milestone2Crore: "First 2 Crore",
   },
 
-  sanchayapatra: {
-    eyebrow: "Government Savings Planner",
-    title:
-      "See how today’s savings could support future family income.",
-    description:
-      "Explore government savings certificates for steady cash flow and capital planning.",
-    income: "Generate Income",
-    wealth: "Preserve Wealth",
-    certificate: "Certificate type",
-    investment: "Investment amount",
-    purchaseDate: "Purchase date",
-    governmentRate: "Government rate",
-    configuredRate: "Current official configured rate",
-    maturity: "Estimated maturity value",
-    save: "Save Certificate",
-    disclaimer:
-      "Educational projection only. Actual certificate terms, taxes, and government rules may differ.",
-    maturityEyebrow: "Estimated maturity value",
-    incomeEyebrow: "Steady income potential",
-    incomeBody: "Estimated {payout} from government profit payouts.",
-    capitalEyebrow: "Your savings at work",
-    capitalTitle: "Your original capital stays protected. Government returns quietly build the rest.",
-    capitalShare: "{pct}% generated through returns",
-    capitalAria: "Investment versus earned return",
-    capitalInvestment: "Your investment {amount}",
-    capitalReturn: "Earned return {amount}",
-    purchasingEyebrow: "Today's buying power",
-    purchasingTitle: "What maturity may feel like later",
-    nominalMaturity: "Nominal maturity value",
-    equivalentToday: "Equivalent value in today's money",
-    purchasingHelper: "Inflation may reduce future purchasing power over time.",
-    insightEyebrow: "Insight",
-    journeyEyebrow: "Certificate journey",
-    journeyTitle: "Savings → Security → Monthly income → Future maturity",
-    journeyPurchase: "Certificate Purchased",
-    journeyFirstPayment: "First Profit Payment",
-    journeyPassiveIncome: "Years of Passive Income",
-    journeyMaturity: "Certificate Matures",
-    atMaturity: "At maturity",
-    afterPurchase: "After purchase",
-    yearsDuration: "{years} years",
-    snapshotTrackTitle:
-      "Track this certificate, future profit payments, and maturity automatically.",
-    saveMessage: "Certificate added to your Money Snapshot draft.",
-    headlineIncome:
-      "Your {investment} investment could provide steady government-backed income over {years} years and grow into approximately {maturity} by maturity.",
-    headlineWealth:
-      "Your {investment} investment could preserve capital while government returns quietly build toward approximately {maturity} over the certificate period.",
-    insightApproaching: "Your investment is approaching maturity.",
-    insightProtected: "Most of your capital remains protected while profits accumulate.",
-    insightSteadyIncome: "Your certificate is beginning to generate steady income through {payout} payouts.",
-    insightStability:
-      "{name} offers government-backed stability rather than aggressive growth over {years} years.",
-    profitPayment: "Profit payment",
-  },
-
-  emi: {
-    eyebrow: "Loan / EMI",
-    title: "Loan / EMI",
-    prompt: "What might this loan ask from your monthly life?",
-    detailsHint: "Add a start date or repayments made so far to unlock payoff timelines and progress.",
-    principal: "Loan amount",
-    annualRate: "Loan interest rate (%)",
-    tenureMonths: "Tenure (months)",
-    loanStartDate: "Loan start date",
-    amountRepaid: "Amount repaid so far",
-    snapshotTitle: "Carry this loan scenario into your bigger financial picture.",
-    saveMessage: "Added to your Money Snapshot draft.",
-    headlineLabel: "Monthly EMI",
-    summary:
-      "A loan of {principal} may require about {emi}/month for {months} months.",
-    metrics: {
-      "Total payment": "Total payment",
-      "Total interest": "Total interest",
-      "Tenure (months)": "Tenure (months)",
-      "Payoff date": "Payoff date",
-      "Amount repaid so far": "Amount repaid so far",
-      "Remaining to pay": "Remaining to pay",
-      "Repayment progress": "Repayment progress",
-    },
-    insightPrepayTitle: "Prepaying can change the picture",
-    insightPrepayBody: "Extra payments reduce interest over time, but may reduce cash flexibility.",
-    comparePrepay: "Compare prepayment vs investing",
-    addToSnapshot: "Add to Money Snapshot",
-    disclaimer: "Educational estimate only. Actual loan terms, fees, and bank rules may differ.",
-  },
 
   tax: {
     title: "Tax Planner",
@@ -614,15 +416,7 @@ const english: WealthToolsLanguage = {
   },
 
   zakat: {
-    heroTitle: "Estimate your Zakat with a clearer checklist.",
-    heroDescription:
-      "Start with what you own today, note near-term obligations, then check the nisab threshold.",
-    fixedRate:
-      "This calculator uses the familiar 2.5% rate for eligible wealth above nisab.",
-    learnMore: "Know about zakat",
-    detailsTitle: "nisab check",
-    detailsHint:
-      "Change this only if you use a different scholarly reference.",
+    learnMore: "How Zakat is worked out",
     modal: {
       title: "Zakat, made clearer",
       eyebrow: "A 60-second guide",
@@ -642,7 +436,7 @@ const english: WealthToolsLanguage = {
           icon: "wallet",
           title: "Include",
           body:
-            "Cash, balances, eligible investments, business stock, and money owed to you.",
+            "Cash, bank and mobile wallet balances, eligible investments, business stock, and money owed to you.",
         },
         {
           icon: "receipt",
@@ -673,33 +467,13 @@ const english: WealthToolsLanguage = {
 const bangla: WealthToolsLanguage = {
   common: {
     optional: "ঐচ্ছিক",
-    detailsTitle: "হিসাবটা আরও নিখুঁত করতে পারেন (ঐচ্ছিক)",
-    detailsHint:
-      "আরও কিছু তথ্য দিলে estimate-টা আপনার অবস্থার কাছাকাছি হবে।",
-    inflationRate: "Inflation rate (%)",
     sourceTax: "Interest-এর source tax (%)",
     custom: "নিজের rate",
     sourceTaxHint:
       "Tax শুধু interest-এর অংশে ধরা হবে; আসল টাকা একই থাকবে।",
-    saveToSnapshot: "Money Snapshot-এ রাখুন",
-    openSnapshot: "Money Snapshot খুলুন",
-    snapshotHelper:
-      "তথ্য যত যোগ করবেন, আপনার financial picture তত পরিষ্কার হবে।",
-    nextEyebrow: "এরপর কী?",
-    nextTitle: "এই হিসাব থেকে পরের ধাপে যান",
-    nextDescription:
-      "অন্য option compare করুন, এই হিসাবটা save করুন, অথবা Money Snapshot-এ রেখে পুরো ছবিটা গড়ে তুলুন।",
-    compareAnother: "আরেকটি option compare করুন",
     addToSnapshot: "Money Snapshot-এ যোগ করুন",
     saveScenario: "এই হিসাবটা save করুন",
-    updating: "হিসাবটা update হচ্ছে...",
-    calculationError:
-      "এখন হিসাবটা করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
-    retry: "আবার চেষ্টা করুন",
-    inflationAdjusted: "Inflation ধরলে",
     years: (value) => `${value} বছর`,
-    snapshotEyebrow: "Money Snapshot-এ রাখুন",
-    snapshotDraftSaved: "Money Snapshot draft-এ রাখা হয়েছে।",
     accountIdentifiers: {
       fdr: "FDR account number (ঐচ্ছিক)",
       dps: "DPS account number (ঐচ্ছিক)",
@@ -858,94 +632,6 @@ const bangla: WealthToolsLanguage = {
     milestone2Crore: "প্রথম 2 কোটি",
   },
 
-  sanchayapatra: {
-    eyebrow: "Government Savings Planner",
-    title:
-      "আজ টাকা রাখলে মাসে কত income, আর শেষে কত হতে পারে?",
-    description:
-      "Certificate-এর ধরন, rate আর payout বদলে দেখুন—এখনকার income আর শেষে capital কোথায় দাঁড়ায়।",
-    income: "Income দেখি",
-    wealth: "Capital রাখি",
-    certificate: "সঞ্চয়পত্রের ধরন",
-    investment: "কত টাকা রাখবেন",
-    purchaseDate: "কেনার তারিখ",
-    governmentRate: "সরকারি rate",
-    configuredRate: "বর্তমান official rate",
-    maturity: "Maturity-তে কত হতে পারে",
-    save: "এই Sanchayapatra হিসাব save করুন",
-    disclaimer:
-      "এখানকার ফলাফল আনুমানিক। সরকারি সিদ্ধান্তের সাথে হিসাব পরিবর্তন হতে পারে।",
-    maturityEyebrow: "Maturity-তে মোট কত হতে পারে",
-    incomeEyebrow: "নিয়মিত income-এর সম্ভাবনা",
-    incomeBody: "সরকারি profit payout থেকে আনুমানিক {payout}।",
-    capitalEyebrow: "আপনার savings কাজ করছে",
-    capitalTitle: "মূল investment-টা থাকে, return ধীরে ধীরে তার সঙ্গে যোগ হয়।",
-    capitalShare: "return থেকে {pct}%",
-    capitalAria: "Investment আর earned return-এর ভাগ",
-    capitalInvestment: "আপনার investment {amount}",
-    capitalReturn: "Return থেকে {amount}",
-    purchasingEyebrow: "আজকের কেনার ক্ষমতা",
-    purchasingTitle: "Maturity-র টাকা ভবিষ্যতে কেমন মনে হতে পারে",
-    nominalMaturity: "Maturity-র মোট value",
-    equivalentToday: "আজকের দামে প্রায়",
-    purchasingHelper: "সময়ের সাথে inflation কেনার ক্ষমতা কমাতে পারে।",
-    insightEyebrow: "Insight",
-    journeyEyebrow: "Certificate-এর পথ",
-    journeyTitle: "Savings → স্থিরতা → মাসিক income → Maturity",
-    journeyPurchase: "Certificate কেনা",
-    journeyFirstPayment: "প্রথম profit payment",
-    journeyPassiveIncome: "Passive income-এর সময়",
-    journeyMaturity: "Certificate maturity",
-    atMaturity: "Maturity-তে",
-    afterPurchase: "কেনার পর",
-    yearsDuration: "{years} বছর",
-    snapshotTrackTitle:
-      "এই certificate, profit payment আর maturity Money Snapshot-এ রেখে দিন।",
-    saveMessage: "Certificate Money Snapshot draft-এ যোগ হয়েছে।",
-    headlineIncome:
-      "{investment} রাখলে {years} বছরে সরকারি income পাওয়া যেতে পারে, maturity-তে প্রায় {maturity} হতে পারে।",
-    headlineWealth:
-      "{investment} রাখলে capital ধরে রেখে certificate period শেষে প্রায় {maturity} হতে পারে।",
-    insightApproaching: "Investment maturity-র কাছাকাছি চলে এসেছে।",
-    insightProtected: "মূল investment-এর পাশে profit ধীরে ধীরে জমছে।",
-    insightSteadyIncome: "Certificate {payout} payout দিয়ে নিয়মিত income দিতে শুরু করেছে।",
-    insightStability:
-      "{name} {years} বছরে aggressive growth-এর বদলে তুলনামূলক স্থিরতার দিকে যায়।",
-    profitPayment: "Profit payment",
-  },
-
-  emi: {
-    eyebrow: "Loan / EMI",
-    title: "Loan / EMI",
-    prompt: "এই loan মাসে আপনার জীবন থেকে কতটা চাইতে পারে?",
-    detailsHint:
-      "Loan শুরুর তারিখ বা এখন পর্যন্ত কতটা পরিশোধ করেছেন দিলে payoff timeline আর progress আরও পরিষ্কার হবে।",
-    principal: "Loan amount",
-    annualRate: "Loan interest rate (%)",
-    tenureMonths: "মেয়াদ (মাস)",
-    loanStartDate: "Loan শুরুর তারিখ",
-    amountRepaid: "এখন পর্যন্ত পরিশোধ",
-    snapshotTitle: "এই loan scenario Money Snapshot-এ রাখুন।",
-    saveMessage: "Money Snapshot draft-এ যোগ হয়েছে।",
-    headlineLabel: "মাসিক EMI",
-    summary: "প্রায় {principal} loan নিলে {months} মাস ধরে মাসে {emi} করে দিতে হতে পারে।",
-    metrics: {
-      "Total payment": "মোট পরিশোধ",
-      "Total interest": "মোট সুদ",
-      "Tenure (months)": "মেয়াদ (মাস)",
-      "Payoff date": "শেষ পরিশোধের তারিখ",
-      "Amount repaid so far": "এখন পর্যন্ত পরিশোধ",
-      "Remaining to pay": "বাকি আছে",
-      "Repayment progress": "পরিশোধের অগ্রগতি",
-    },
-    insightPrepayTitle: "আগে কিছুটা শোধ করলে ছবিটা বদলাতে পারে",
-    insightPrepayBody:
-      "Extra payment সুদ কমাতে পারে, তবে হাতে cash কমে যেতে পারে।",
-    comparePrepay: "Prepayment আর investing compare করুন",
-    addToSnapshot: "Money Snapshot-এ যোগ করুন",
-    disclaimer:
-      "এটি শেখার জন্য estimate। সিদ্ধান্তের আগে ব্যাংকের actual শর্ত দেখে নিন।",
-  },
 
   tax: {
     title: "Tax Planner",
@@ -1038,21 +724,13 @@ const bangla: WealthToolsLanguage = {
   },
 
   zakat: {
-    heroTitle: "যাকাতের হিসাবটা গুছিয়ে শুরু করুন",
-    heroDescription:
-      "কোন সম্পদ যোগ হবে, কোন দায় বাদ যাবে, আর নিসাব পূরণ হয়েছে কি না—একসঙ্গে পরিষ্কার করে নিন।",
-    fixedRate:
-      "নিসাবের ওপরে যাকাতযোগ্য সম্পদ থাকলে এখানে প্রচলিত 2.5% rate ধরে estimate করা হচ্ছে।",
-    learnMore: "যাকাত কীভাবে হিসাব হয় ধারণা পেতে এখানে ক্লিক করুন",
-    detailsTitle: "নিসাব মিলিয়ে নিন",
-    detailsHint:
-      "আপনি ভিন্ন কোনো শরয়ি মত অনুসরণ করলে তবেই এটি বদলান।",
+    learnMore: "যাকাত কীভাবে হিসাব হয়",
     modal: {
       title: "যাকাত, সহজ করে",
-      eyebrow: "1 মিনিটে বুঝে নিন",
+      eyebrow: "১ মিনিটে বুঝে নিন",
       intro:
-        "হিসাব শুরুর আগে তিনটি বিষয় পরিষ্কার করুন—কী যোগ হবে, কী বাদ যাবে, আর আপনার due date কখন।",
-      rateTitle: "প্রচলিত 2.5% rate",
+        "হিসাব শুরুর আগে তিনটি বিষয় পরিষ্কার করুন—কী যোগ হবে, কী বাদ যাবে, আর আপনার যাকাতের তারিখ কবে।",
+      rateTitle: "প্রচলিত ২.৫%",
       rateBody:
         "যাকাতযোগ্য সম্পদ নিসাবের শর্ত পূরণ করলে সাধারণত এই rate-এ হিসাব করা হয়।",
       sections: [
@@ -1060,28 +738,28 @@ const bangla: WealthToolsLanguage = {
           icon: "calendar",
           title: "কখন হিসাব করবেন",
           body:
-            "নিসাবের ওপরে সম্পদ এক হিজরি বছর থাকলে সাধারণভাবে যাকাত প্রযোজ্য হয়। নিজের একটি due date রাখলে প্রতি বছর হিসাব সহজ হয়।",
+            "নিসাবের ওপরে সম্পদ এক হিজরি বছর থাকলে সাধারণভাবে যাকাত প্রযোজ্য হয়। নিজের একটা তারিখ ঠিক রাখলে প্রতি বছর হিসাব সহজ হয়।",
         },
         {
           icon: "wallet",
           title: "কী কী যোগ করবেন",
           body:
-            "Cash, bank balance, যাকাতযোগ্য investment, ব্যবসার বিক্রিযোগ্য পণ্য আর পাওনা টাকা।",
+            "ক্যাশ, ব্যাংক ও মোবাইল ওয়ালেটের টাকা, যাকাতযোগ্য investment, ব্যবসার বিক্রিযোগ্য পণ্য আর পাওনা টাকা।",
         },
         {
           icon: "receipt",
           title: "কী কী বাদ যেতে পারে",
           body:
-            "শিগগির পরিশোধের বাস্তব দায়। দীর্ঘমেয়াদি debt পুরোটা নিজে থেকে বাদ না দেওয়াই ভালো।",
+            "শিগগির পরিশোধের বাস্তব দায়। দীর্ঘমেয়াদি দেনা পুরোটা নিজে থেকে বাদ না দেওয়াই ভালো।",
         },
         {
           icon: "heart",
-          title: "নিজের due date মনে রাখুন",
+          title: "নিজের তারিখ মনে রাখুন",
           body:
-            "রমজানে অনেকে যাকাত দেন, তবে আপনার যাকাতের নির্ধারিত date-টাই মূল বিষয়।",
+            "রমজানে অনেকে যাকাত দেন, তবে আপনার নিজের যাকাতের তারিখটাই আসল।",
         },
       ],
-      calculatorTitle: "Calculator-এ কী দেবেন",
+      calculatorTitle: "হিসাবে কী দেবেন",
       calculatorSteps: [
         "আজকের বাজারমূল্য ধরে যাকাতযোগ্য সম্পদ যোগ করুন।",
         "শুধু শিগগির পরিশোধযোগ্য বাস্তব দায় বাদ দিন।",

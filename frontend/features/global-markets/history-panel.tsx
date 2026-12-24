@@ -2,7 +2,6 @@
 import { globalMarketsLanguage } from "./global-markets-language";
 
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
 import { useRef, useState, useMemo, useEffect } from "react";
 import { ChartNoAxesCombined, Maximize2, Minimize2, Settings2 } from "lucide-react";
 import type { AppLocale } from "@/lib/locale/app-locale";
@@ -61,14 +60,12 @@ export function HistoryPanel({
   data,
   locale,
   purity,
-  hero,
   initialMarket,
   onScenario,
 }: {
   data: Overview;
   locale: AppLocale;
   purity: string;
-  hero: ReactNode;
   initialMarket?: string;
   onScenario: (scenario: HistoricalScenario) => void;
 }) {
@@ -292,7 +289,7 @@ export function HistoryPanel({
   const canCandle = Boolean(history?.points.some((p) => p.open != null && p.high != null && p.low != null));
   const canOverlay = Boolean(history?.points.some((p) => p.sma20 != null));
   const effectiveOverlay = overlay && history?.points.some((p) => p[overlay] != null) ? overlay : null;
-  if (!selected) return hero;
+  if (!selected) return null;
   const localPrice = local?.price == null ? null : Number(local.price);
   const localChange = local?.change_per_gram == null ? null : Number(local.change_per_gram);
   const previousLocalPrice = localPrice != null && localChange != null ? localPrice - localChange : null;
@@ -518,31 +515,31 @@ export function HistoryPanel({
                 ))}
               </div> : <div className="gm-history-filters">
                 <label>
-                  <span>Period</span>
+                  <span>{bn ? "সময়" : "Period"}</span>
                   <select aria-label="Period" value={periodChoice} onChange={(e) => selectPreset(e.target.value)}>
-                    {frames.filter(([key]) => key !== "all").map(([key, en]) => (
-                      <option key={key} value={key}>{en}</option>
+                    {frames.filter(([key]) => key !== "all").map(([key, en, bnLabel]) => (
+                      <option key={key} value={key}>{bn ? bnLabel : en}</option>
                     ))}
-                    {[3, 5, 7, 10].map((n) => <option key={n} value={`${n}y`}>{n} years</option>)}
-                    <option value="all">All time</option>
-                    <option value="custom">Custom range</option>
+                    {[3, 5, 7, 10].map((n) => <option key={n} value={`${n}y`}>{bn ? `${numeral(locale, n)} বছর` : `${n} years`}</option>)}
+                    <option value="all">{bn ? "শুরু থেকে" : "All time"}</option>
+                    <option value="custom">{bn ? "নিজের মতো" : "Custom range"}</option>
                   </select>
                 </label>
                 <div className="gm-year-field">
-                  <span>Year</span>
-                  <YearPicker years={years} value={range && range[0].endsWith("-01-01") && range[1] === `${range[0].slice(0, 4)}-12-31` ? range[0].slice(0, 4) : ""} onChange={(y) => {
+                  <span>{bn ? "বছর" : "Year"}</span>
+                  <YearPicker locale={locale} years={years} value={range && range[0].endsWith("-01-01") && range[1] === `${range[0].slice(0, 4)}-12-31` ? range[0].slice(0, 4) : ""} onChange={(y) => {
                     const start = `${y}-01-01`, end = `${y}-12-31`;
                     setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(null); setRangeEnd(null); setRangeError(false);
                   }} />
                 </div>
-                <label><span>From</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
-                <label><span>To</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
+                <label><span>{bn ? "শুরু" : "From"}</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
+                <label><span>{bn ? "শেষ" : "To"}</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
                 <button type="button" onClick={() => {
                   const enteredStart = startInput.current?.value || "", enteredEnd = endInput.current?.value || "";
                   const start = enteredStart || earliest, end = enteredEnd || latest;
                   if ((!enteredStart && !enteredEnd) || !start || !end || start > end || start > today || end < earliest) { setRangeError(true); return; }
                   setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(start); setRangeEnd(end); setRangeError(false);
-                }}>Apply</button>
+                }}>{bn ? "দেখুন" : "Apply"}</button>
                 {rangeError && <small role="alert">{bn ? "উপলব্ধ সময়ের মধ্যে সঠিক তারিখ দিন।" : "Choose a valid range within the available history."}</small>}
               </div>}
               <button
@@ -768,7 +765,7 @@ export function HistoryPanel({
   );
   return (
     <>
-      <div className="gm-zone gm-zone-overview">{hero}{!expanded && marketCards}</div>
+      {!expanded && <div className="gm-zone gm-zone-overview">{marketCards}</div>}
       <div className="gm-zone gm-zone-history">
         {expanded ? (
           <dialog

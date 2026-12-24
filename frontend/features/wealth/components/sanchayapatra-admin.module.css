@@ -1,0 +1,15 @@
+.page { align-content: start; }
+.controls { align-items: end; display: flex; flex-wrap: wrap; gap: 12px; }
+.controls > div { flex: 1 1 280px; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); overflow: clip; padding: 0; }
+.workspace > :first-child { border-bottom: 1px solid var(--border); }
+.texts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.rates tbody { border-top: 2px solid var(--border); }
+.rates tbody th { min-width: 170px; }
+.rates tbody th > span { color: var(--muted); display: block; font-weight: 400; margin-bottom: 8px; }
+.rates tbody th label { font-weight: 400; }
+.rates tbody td:first-of-type { white-space: nowrap; }
+.workspace .rates td input { min-width: 70px; text-align: right; }
+.workspace .rates :is(td, th) { padding: 8px 10px; }
+/* The global table rule hides these labels only inside cells; the row heading keeps its own. */
+.rates tbody th label > span { clip-path: none; height: auto; position: static; width: auto; }

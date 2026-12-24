@@ -8,6 +8,7 @@ import { WealthFutureTimelineCalendar } from "@/features/wealth/components/wealt
 import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
 import { useMoneySnapshot } from "@/features/wealth/hooks/use-money-snapshot";
 import { readLocalMoneySnapshot } from "@/features/wealth/lib/local-money-snapshot";
+import { savedCertificateMoney } from "@/features/wealth/lib/saved-certificate";
 import { formatWealthCurrency } from "@/features/wealth/view-models/wealth-view-model";
 
 type CalendarAsset = {
@@ -584,8 +585,8 @@ function NetWorthChart({
       <svg className="wealth-calendar-chart" role="img" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}>
         <defs>
           <linearGradient id="wealth-calendar-net-worth-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="rgb(139 92 246 / 0.38)" />
-            <stop offset="100%" stopColor="rgb(139 92 246 / 0)" />
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.38" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path className="wealth-calendar-chart-fill" d={`${netWorthPath} L ${points.at(-1)?.x ?? CHART_PADDING} ${CHART_HEIGHT - CHART_PADDING} L ${CHART_PADDING} ${CHART_HEIGHT - CHART_PADDING} Z`} />
@@ -768,7 +769,9 @@ function appendIncomeEventsForAsset(
   maturityDate: Date | null,
   events: CalendarEvent[],
 ) {
-  const periodicProfit = monthlyPassiveIncome(asset);
+  const periodicProfit = asset.category === "SANCHAYAPATRA"
+    ? Math.round(savedCertificateMoney(asset)?.payout ?? 0)
+    : monthlyPassiveIncome(asset);
   if (!periodicProfit) {
     return;
   }
@@ -915,6 +918,9 @@ function metadataString(metadata: Record<string, unknown>, key: string) {
 }
 
 function monthlyPassiveIncome(asset: CalendarAsset) {
+  if (asset.category === "SANCHAYAPATRA") {
+    return savedCertificateMoney(asset)?.monthly ?? 0;
+  }
   const stored = asset.metadata.periodic_profit ?? asset.metadata.monthly_profit;
   if (stored) {
     return toNumber(stored);
@@ -925,7 +931,7 @@ function monthlyPassiveIncome(asset: CalendarAsset) {
     return 0;
   }
   const amount = Number(asset.value);
-  const rate = Number(asset.metadata.interest_rate || (asset.category === "SANCHAYAPATRA" ? 11.52 : 9));
+  const rate = Number(asset.metadata.interest_rate || 9);
   if (!amount || !rate) {
     return 0;
   }
@@ -981,6 +987,11 @@ function isLiquidAsset(asset: CalendarAsset) {
 }
 
 function growthRateForAsset(asset: CalendarAsset) {
+  if (asset.category === "SANCHAYAPATRA") {
+    const saved = savedCertificateMoney(asset);
+    const yearly = saved ? saved.monthly * 12 || (saved.returned - toNumber(asset.value)) / (toNumber(asset.metadata.tenure_years) || 5) : 0;
+    return yearly / Math.max(toNumber(asset.value), 1);
+  }
   const metadataRate = toNumber(asset.metadata.interest_rate ?? asset.metadata.expected_return);
   if (metadataRate > 0) {
     return metadataRate / 100;
@@ -989,7 +1000,7 @@ function growthRateForAsset(asset: CalendarAsset) {
   if (category === "STOCK") {
     return 0.12;
   }
-  if (category === "DPS" || category === "SANCHAYAPATRA") {
+  if (category === "DPS") {
     return 0.105;
   }
   if (category === "DEPOSIT") {

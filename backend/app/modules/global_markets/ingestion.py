@@ -2,6 +2,7 @@ import asyncio
 import logging
 from datetime import UTC, date, datetime, timedelta
 from decimal import DecimalException
+from typing import Literal
 from urllib.parse import unquote
 
 import httpx
@@ -24,7 +25,7 @@ from app.modules.global_markets.providers import (
     crypto_daily_averages,
     daily_bar,
     fx_history,
-    local_gold_rates,
+    local_metal_rates,
     metal_reference_history,
     midnight,
     published_notice,
@@ -52,23 +53,24 @@ async def reserve_history(repo: MarketRepository, now: datetime, *, priority: bo
     return False
 
 
-async def sync_local_gold(
-    client: httpx.AsyncClient, *, session_factory=AsyncSessionLocal,
-    now: datetime | None = None,
+async def sync_local_metal(
+    client: httpx.AsyncClient, metal: Literal["gold", "silver"], *,
+    session_factory=AsyncSessionLocal, now: datetime | None = None,
 ) -> str:
     if not get_settings().global_markets_bajus_public:
         return "disabled"
     now = now or datetime.now(UTC)
-    slugs = [a.slug for a in LOCAL]
-    channel = "local-gold-latest"
+    assets = LOCAL if metal == "gold" else SILVER_LOCAL
+    slugs = [a.slug for a in assets]
+    channel = f"local-{metal}-latest"
     retry = now + timedelta(hours=1)
     async with session_factory.begin() as session:
         repo = MarketRepository(session)
         if not await repo.reserve(channel, now, 3600):
             return "not due"
-        await repo.register(list(LOCAL))
+        await repo.register(list(assets))
     try:
-        rows = await local_gold_rates(client, now)
+        rows = await local_metal_rates(client, now, metal)
         async with session_factory.begin() as session:
             repo = MarketRepository(session)
             await repo.lock_assets(slugs)
@@ -79,14 +81,14 @@ async def sync_local_gold(
                 if r.quality == LOCAL_GOLD_QUALITY
             }
             if latest and rows[0].source_at < max(r.source_at for r in latest.values()):
-                raise ProviderError("Older Bangladesh gold feed build")
+                raise ProviderError(f"Older Bangladesh {metal} feed build")
             changed = [r for r in rows if r.asset not in latest or r.price != latest[r.asset].price]
             await repo.save(changed)
             for slug in slugs:
                 await repo.finish(slug, now, retry=retry, attempted=True)
         return f"stored {len(changed)}"
     except FAILURES as exc:
-        reason = str(exc) if isinstance(exc, ProviderError) else "Invalid Bangladesh gold feed"
+        reason = str(exc) if isinstance(exc, ProviderError) else f"Invalid Bangladesh {metal} feed"
         async with session_factory.begin() as session:
             repo = MarketRepository(session)
             if isinstance(exc, ProviderError) and exc.retry_seconds > 3600:
@@ -94,7 +96,7 @@ async def sync_local_gold(
                 await repo.postpone(channel, retry)
             for slug in slugs:
                 await repo.finish(slug, now, error=reason, retry=retry, attempted=True)
-        logger.warning("Bangladesh gold feed: %s", reason)
+        logger.warning("Bangladesh %s feed: %s", metal, reason)
         return reason
 
 
@@ -454,9 +456,10 @@ async def scheduled_sync():
     settings = get_settings()
     async with httpx.AsyncClient(timeout=10) as client:
         result = await sync_quotes(client)
-        local = await sync_local_gold(client)
-        if local not in {"disabled", "not due"}:
-            logger.info("Bangladesh gold feed: %s", local)
+        for metal in ("gold", "silver"):
+            local = await sync_local_metal(client, metal)
+            if local not in {"disabled", "not due"}:
+                logger.info("Bangladesh %s feed: %s", metal, local)
         await sync_broad_dollar(client)
         if result:
             logger.info("Global market quotes: %s", result)

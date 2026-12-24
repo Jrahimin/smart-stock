@@ -10,11 +10,9 @@ import {
   adminNavigationItems,
   isNavigationItemActive,
   marketNavigationItems,
-  navigationLabel,
 } from "@/lib/navigation/terminal-navigation-config";
 
 type TerminalSidebarNavProps = {
-  locale?: string;
   collapsed: boolean;
   onNavigate?: (href: string) => void;
   pathname: string;
@@ -22,7 +20,7 @@ type TerminalSidebarNavProps = {
 
 const TRADING_WORKSPACE_HREFS = new Set(["/stocks", "/scanner", "/signals", "/portfolio"]);
 
-export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "en" }: TerminalSidebarNavProps) {
+export function TerminalSidebarNav({ collapsed, onNavigate, pathname }: TerminalSidebarNavProps) {
   const { user, isLoading } = useAuth();
   const [mounted, setMounted] = useState(false);
   const isWealthActive = isNavigationItemActive(pathname, "/wealth");
@@ -44,7 +42,7 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
   function renderMarketLink(item: (typeof marketNavigationItems)[number]) {
     const Icon = item.icon;
     const isActive = isNavigationItemActive(pathname, item.href);
-    const label = navigationLabel(item.label, locale);
+    const label = item.label;
     return (
       <Link
         aria-current={isActive ? "page" : undefined}
@@ -65,7 +63,7 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
     <nav aria-label="Primary navigation" data-guide="primary-navigation">
       {canAccessAdmin ? (
         <>
-          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-ops">{locale === "bn" ? "পরিচালনা" : "Operations"}</p> : null}
+          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-ops">Operations</p> : null}
           {collapsed ? (
             <Link
               aria-current={isAdminSection ? "page" : undefined}
@@ -75,7 +73,7 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
               title="Operations"
             >
               <ShieldCheck aria-hidden="true" className="terminal-nav-icon terminal-nav-icon-blue" size={18} />
-              <span>{locale === "bn" ? "পরিচালনা" : "Operations"}</span>
+              <span>Operations</span>
             </Link>
           ) : (
             <div className="terminal-nav-ops-group">
@@ -88,7 +86,7 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
                   title="Operations"
                 >
                   <ShieldCheck aria-hidden="true" className="terminal-nav-icon terminal-nav-icon-blue" size={18} />
-                  <span>{locale === "bn" ? "পরিচালনা" : "Operations"}</span>
+                  <span>Operations</span>
                 </Link>
                 <button
                   aria-expanded={opsExpanded}
@@ -114,7 +112,7 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
                         onNavigate={onNavigate ? () => onNavigate(item.href) : undefined}
                       >
                         <Icon aria-hidden="true" size={14} />
-                        <span>{navigationLabel(item.label, locale)}</span>
+                        <span>{item.label}</span>
                       </Link>
                     );
                   })}
@@ -128,12 +126,11 @@ export function TerminalSidebarNav({ collapsed, onNavigate, pathname, locale = "
 
       <div data-dashboard-guide-groups>
         <div data-dashboard-guide-group="wealth">
-          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-wealth">{locale === "bn" ? "সম্পদ" : "Wealth"}</p> : null}
+          {!collapsed ? <p className="terminal-nav-section-label terminal-nav-section-label-wealth">Wealth</p> : null}
 
           <WealthWorkspaceNavPill
             collapsed={collapsed}
             isActive={isWealthActive}
-            locale={locale}
             onNavigate={onNavigate ? () => onNavigate("/wealth") : undefined}
           />
         </div>

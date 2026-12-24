@@ -11,7 +11,6 @@ import { WealthComparisonScenarioInputs } from "@/features/wealth/components/wea
 import { WealthComparisonTimeControl } from "@/features/wealth/components/wealth-comparison-time-control";
 import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
 import {
-  WEALTH_COMPARISON_CARDS,
   WEALTH_COMPARISON_DEFAULTS,
   WEALTH_COMPARISON_STORIES,
   WEALTH_DEFAULT_RATES,
@@ -29,6 +28,8 @@ import {
   syncHorizonToInputs,
 } from "@/features/wealth/view-models/wealth-comparison-view-model";
 import { useWealthComparison } from "@/features/wealth/hooks/use-wealth-comparison";
+import { getComparisonSideName, localizeComparisonInsight, localizeComparisonMoment } from "@/features/wealth/wealth-comparison-language";
+import { getWealthLandingLanguage } from "@/features/wealth/wealth-language";
 import { getWealthToolsLanguage, type ComparisonScenarioChipId } from "@/features/wealth/wealth-tools-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
@@ -37,19 +38,10 @@ type WealthComparisonWorkspaceProps = {
   locale: AppLocale;
 };
 
-const HERO_COPY: Partial<Record<WealthComparisonSlug, { title: string; subtitle: string }>> = {
-  "dps-vs-fdr": {
-    title: "Two paths. Different futures.",
-    subtitle:
-      "One path rewards consistency. One path rewards certainty. Step forward in time and watch where each decision leads.",
-  },
-};
-
 export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComparisonWorkspaceProps) {
   const toolsCopy = getWealthToolsLanguage(locale);
   const copy = toolsCopy.comparison;
-  const card = WEALTH_COMPARISON_CARDS.find((item) => item.slug === comparisonSlug);
-  const hero = comparisonSlug === "dps-vs-fdr" ? { title: copy.title, subtitle: copy.subtitle } : HERO_COPY[comparisonSlug];
+  const card = getWealthLandingLanguage(locale).comparison.items[comparisonSlug];
   const defaults = WEALTH_COMPARISON_DEFAULTS[comparisonSlug];
   const story = WEALTH_COMPARISON_STORIES[comparisonSlug];
   const [leftInputs, setLeftInputs] = useState(defaults.left);
@@ -92,9 +84,7 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
   );
   const localizedJourneyMoment = presentation && locale === "bn" ? {
     ...presentation.journeyMoment,
-    visitHeadline: presentation.journeyMoment.visitHeadline.replace("Looking ahead", "সামনে তাকালে").replace("The future flips", "ভবিষ্যতের পথ বদলায়"),
-    summaryLine: presentation.journeyMoment.summaryLine.replace("At Year", "Year").replace("is ahead by", "এগিয়ে আছে, পার্থক্য")
-      .replace("DPS overtakes FDR after about", "প্রায়").replace("Monthly saving", "মাসিক saving"),
+    ...localizeComparisonMoment(comparisonSlug, presentation.horizonSnapshot),
   } : presentation?.journeyMoment;
 
   const updateScenario = (months: number) => {
@@ -134,6 +124,8 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
     [comparisonSlug, mergedLeft, mergedRight, result, viewMonths],
   );
 
+  const sideLabel = (side: "left" | "right") => (locale === "bn" ? getComparisonSideName(comparisonSlug, side) : result?.[side].label ?? "");
+
   return (
     <section className="wealth-tool-workspace wealth-comparison-page">
       <WealthSubNav locale={locale} />
@@ -145,13 +137,15 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
         <>
           <WealthComparisonHero
             beats={presentation.narrativeBeats}
-            subtitle={hero?.subtitle ?? card?.description ?? ""}
-            title={hero?.title ?? card?.title ?? "Comparison"}
+            comparisonSlug={comparisonSlug}
+            subtitle={card.description}
+            title={card.title}
             copy={copy}
             locale={locale}
           />
 
           <WealthComparisonScenarioInputs
+            comparisonSlug={comparisonSlug}
             contributionSummary={contributionSummary}
             fieldLabels={story.fieldLabels}
             leftInputs={leftInputs}
@@ -183,8 +177,8 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
               activeStopId={presentation.horizonSnapshot.activeStopId}
               chart={presentation.chart}
               horizonSnapshot={presentation.horizonSnapshot}
-              leftLabel={result.left.label}
-              rightLabel={result.right.label}
+              leftLabel={sideLabel("left")}
+              rightLabel={sideLabel("right")}
               locale={locale}
             />
           </div>
@@ -216,7 +210,7 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
                 </header>
                 <ul className="wealth-comparison-insight-list">
                   {presentation.contextualInsights.map((insight, index) => {
-                    const localizedInsight = locale === "bn" ? localizeComparisonInsight(insight, index) : insight;
+                    const localizedInsight = locale === "bn" ? localizeComparisonInsight(comparisonSlug, insight) : insight;
                     return (
                     <li
                       className={`wealth-comparison-insight-card ${index === 0 ? "wealth-comparison-insight-card-primary" : ""}`}
@@ -240,7 +234,7 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
                     className={`wealth-comparison-outcome-card wealth-comparison-outcome-card-dps ${presentation.horizonSnapshot.favoredKey === "left" ? "wealth-comparison-outcome-card-leading" : ""}`}
                   >
                     <div className="wealth-comparison-outcome-card-head">
-                      <span>{result.left.label}</span>
+                      <span>{sideLabel("left")}</span>
                       {presentation.horizonSnapshot.favoredKey === "left" ? (
                         <span className="wealth-comparison-outcome-badge">{copy.ahead}</span>
                       ) : null}
@@ -263,7 +257,7 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
                     className={`wealth-comparison-outcome-card wealth-comparison-outcome-card-fdr ${presentation.horizonSnapshot.favoredKey === "right" ? "wealth-comparison-outcome-card-leading" : ""}`}
                   >
                     <div className="wealth-comparison-outcome-card-head">
-                      <span>{result.right.label}</span>
+                      <span>{sideLabel("right")}</span>
                       {presentation.horizonSnapshot.favoredKey === "right" ? (
                         <span className="wealth-comparison-outcome-badge">{copy.ahead}</span>
                       ) : null}
@@ -314,14 +308,4 @@ export function WealthComparisonWorkspace({ comparisonSlug, locale }: WealthComp
       ) : null}
     </section>
   );
-}
-
-function localizeComparisonInsight(insight: { title: string; body: string }, index: number) {
-  const copy = [
-    { title: "নিয়মিত saving-এর জোর", body: "মাসে মাসে রাখা টাকা সময়ের সঙ্গে কাজে লাগতে থাকে, যদিও শুরুতে lump sum এগিয়ে থাকতে পারে।" },
-    { title: "শুরুতে lump sum-এর সুবিধা", body: "একসঙ্গে টাকা থাকলে FDR আগে এগোতে পারে, কারণ শুরু থেকেই পুরো amount return পায়।" },
-    { title: "সময় বাড়লে ছবিটা বদলায়", body: "দীর্ঘ সময় ধরে DPS চললে নিয়মিত saving ধীরে ধীরে gap কমাতে পারে।" },
-    { title: "Inflation দুটো পথেই লাগে", body: "Nominal amount বাড়লেও বাজারদর বাড়লে আজকের টাকায় আসল value কমে যেতে পারে।" },
-  ][index];
-  return copy ?? insight;
 }

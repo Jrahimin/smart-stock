@@ -14,7 +14,8 @@ New price rows store our observation time in `period_at`, the provider build tim
 and the API URL as provenance. The first valid pull establishes a baseline. Subsequent pulls only add
 rows for changed purities. A successful unchanged pull advances the last checked time. Last available
 prices stay visible through outages, and comparison and calculator inputs expire 24 hours after the
-last successful pull. The regular scheduler and `sync` command use the new feed. The original source
+last successful pull. The regular scheduler and `sync` command use the new feed. The same provider's
+silver feed is pulled separately with the same rules, so one can fail without the other. The original source
 and timestamps remain on existing history and manually imported notices.
 
 The JSON does not specify whether VAT is included. Buy adds only user-entered charges and separately
@@ -206,7 +207,7 @@ Market Insights uses plotted closes for line extrema and a dated day's high and 
 
 Reviewed BAJUS imports accept an optional `metal` of `gold` (default) or `silver`. Each notice requires all four purities, the official PDF, effective date, BDT/gram unit and VAT treatment. The overview adds `silver_rates` using the same publication flag and verification expiry as gold. There is no automatic historical import. From the backend directory, run `python -m app.jobs.global_markets import-bajus-csv reviewed.csv` for reviewed notices. CSV headers are `metal,effective,source_url,unit,vat,22k,21k,18k,traditional`. The whole file is validated before writes. Each notice is one transaction and the batch can be retried.
 
-The `global_markets_jewellery_presets` application configuration accepts a list with `kind` (making, exchange or buyback), `percent`, `as_of` and an official HTTPS `source_url`. The overview exposes the latest eligible entry per kind in `jewellery_presets` when publication is enabled. Leave the array empty until a dated policy and publication permission are confirmed. Local silver rates remain API-only. Buy and Sell show dated policy shortcuts when a reviewed preset is configured. The making-charge amount follows the metal value until manually edited. The BAJUS chart lists up to ten recent 22K entries, expanded from 768 px and collapsed on smaller displays. Market Insights compares the selected closing date with the highest close over 52 weeks only when all weeks have stored prices. The hero carries the leading recent development, and the personal valuation tools precede Investment Time Machine.
+The `global_markets_jewellery_presets` application configuration accepts a list with `kind` (making, exchange or buyback), `percent`, `as_of` and an official HTTPS `source_url`. The overview exposes the latest eligible entry per kind in `jewellery_presets` when publication is enabled. Leave the array empty until a dated policy and publication permission are confirmed. Local silver rates are used by the Zakat nisab and are not shown on this page. Buy and Sell show dated policy shortcuts when a reviewed preset is configured. The making-charge amount follows the metal value until manually edited. The BAJUS chart lists up to ten recent 22K entries, expanded from 768 px and collapsed on smaller displays. Market Insights compares the selected closing date with the highest close over 52 weeks only when all weeks have stored prices. The hero carries the leading recent development, and the personal valuation tools precede Investment Time Machine.
 
 My Gold Value includes a collapsed world-gold scenario that shares the entered metal weight and purity. The scenario starts from the international metal estimate in BDT. Historical scenarios open it and prefill both price changes. Net worth and Zakat drafts continue to use the base metal valuation. Selecting a calendar month anchors the return chips to that month’s last stored price; missing comparison prices stay blank.
 
@@ -214,7 +215,7 @@ My Gold Value includes a collapsed world-gold scenario that shares the entered m
 
 The hero identifies verified BAJUS notices and keeps the weekend estimate status short. Local vs global and Data sources retain the dated references. The BAJUS selector shows the latest change per bhori and disables periods with duplicate notice coverage. Investment results display whole taka. Chart settings expand beneath the timeframe controls, and the valuation form uses the full Wealth workspace width on desktop.
 
-The workspace groups current prices, chart analysis and personal tools. Phone layouts fold Market Insights statistics under the summary. Time Machine compares only gold, silver and US dollars. Provider links sit beside chart dates, and the BAJUS notice and VAT disclosures remain with their prices.
+The workspace shows current prices, then My Gold Value, then chart analysis and Time Machine. Phone layouts fold Market Insights statistics under the summary. Time Machine compares only gold, silver and US dollars. Provider links sit beside chart dates, and the BAJUS notice and VAT disclosures remain with their prices.
 
 ### Bangladesh gold history imports
 

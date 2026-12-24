@@ -9,6 +9,10 @@ from app.modules.wealth.formulas.financial_formulas import (
     calculate_lump_sum_growth,
 )
 from app.modules.wealth.wealth_assumptions_service import get_country_defaults, resolve_assumption
+from app.modules.wealth.wealth_calculation_service import (
+    DEFAULT_DEPOSIT_SOURCE_TAX,
+    apply_source_tax_to_profit,
+)
 from app.modules.wealth.wealth_schemas import (
     WealthAssumptionsInput,
     WealthComparisonEvaluateRequest,
@@ -30,6 +34,18 @@ def _decimal(value: Any, default: Decimal | int | float = 0) -> Decimal:
     return Decimal(str(value if value is not None else default))
 
 
+def _rate_override(inputs: dict[str, Any], assumptions: WealthAssumptionsInput) -> Any:
+    """Treat an entered 0% as a real rate; only a missing rate falls back."""
+    rate = inputs.get("annual_rate")
+    return assumptions.annual_rate if rate is None else rate
+
+
+def _net_of_source_tax(gross_value: Decimal, deposited: Decimal) -> Decimal:
+    """Deduct deposit source tax from profit only, exactly as the DPS and FDR tools do."""
+    net_profit, _ = apply_source_tax_to_profit(max(gross_value - deposited, Decimal("0")), DEFAULT_DEPOSIT_SOURCE_TAX)
+    return (deposited + net_profit).quantize(Decimal("0.01"))
+
+
 class WealthComparisonService:
     def evaluate(self, comparison_slug: str, payload: WealthComparisonEvaluateRequest) -> WealthComparisonEvaluateResponse:
         normalized_slug = comparison_slug.lower().strip()
@@ -48,17 +64,18 @@ class WealthComparisonService:
         dps_rate = resolve_assumption(
             country_code=assumptions.country_code,
             key="dps_rate",
-            override=payload.left_inputs.get("annual_rate") or assumptions.annual_rate,
+            override=_rate_override(payload.left_inputs, assumptions),
         )
         fdr_rate = resolve_assumption(
             country_code=assumptions.country_code,
             key="fdr_rate",
-            override=payload.right_inputs.get("annual_rate") or assumptions.annual_rate,
+            override=_rate_override(payload.right_inputs, assumptions),
         )
         inflation_rate = resolve_assumption(country_code=assumptions.country_code, key="inflation_rate", override=assumptions.inflation_rate)
 
-        dps_value = calculate_future_value_annuity(monthly_payment, dps_rate, years)
-        fdr_value = calculate_lump_sum_growth(principal, fdr_rate, years)
+        dps_deposited = monthly_payment * int(years * 12)
+        dps_value = _net_of_source_tax(calculate_future_value_annuity(monthly_payment, dps_rate, years), dps_deposited)
+        fdr_value = _net_of_source_tax(calculate_lump_sum_growth(principal, fdr_rate, years), principal)
         difference = (dps_value - fdr_value).quantize(Decimal("0.01"))
 
         return self._build_response(
@@ -102,16 +119,16 @@ class WealthComparisonService:
         fdr_rate = resolve_assumption(
             country_code=assumptions.country_code,
             key="fdr_rate",
-            override=payload.left_inputs.get("annual_rate") or assumptions.annual_rate,
+            override=_rate_override(payload.left_inputs, assumptions),
         )
         stock_return = resolve_assumption(
             country_code=assumptions.country_code,
             key="stock_return",
-            override=payload.right_inputs.get("annual_rate") or assumptions.annual_rate,
+            override=_rate_override(payload.right_inputs, assumptions),
         )
         inflation_rate = resolve_assumption(country_code=assumptions.country_code, key="inflation_rate", override=assumptions.inflation_rate)
 
-        fdr_value = calculate_lump_sum_growth(principal, fdr_rate, years)
+        fdr_value = _net_of_source_tax(calculate_lump_sum_growth(principal, fdr_rate, years), principal)
         stock_value = calculate_lump_sum_growth(principal, stock_return, years)
         difference = (stock_value - fdr_value).quantize(Decimal("0.01"))
 
@@ -200,7 +217,7 @@ class WealthComparisonService:
         invest_return = resolve_assumption(
             country_code=assumptions.country_code,
             key="stock_return",
-            override=payload.right_inputs.get("annual_rate") or assumptions.annual_rate,
+            override=_rate_override(payload.right_inputs, assumptions),
         )
 
         prepay_benefit = (calculate_lump_sum_growth(extra_amount, loan_rate, years) - extra_amount).quantize(

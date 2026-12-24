@@ -101,7 +101,7 @@ export function MarketCalendar({
       )}
       {!showPrices && years.length > 0 && (
         <label className="gm-calendar-year">
-          <span className="gm-calendar-year-label">Year</span>
+          <span className="gm-calendar-year-label">{bn ? "বছর" : "Year"}</span>
           <select aria-label="Year" value={year} onChange={(e) => setChosenYear(e.target.value)}>
             {years.map((y) => (
               <option key={y} value={y}>

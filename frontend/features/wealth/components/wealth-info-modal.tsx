@@ -1,6 +1,7 @@
 "use client";
 
 import { WorkspaceModal } from "@/components/ui/workspace-modal";
+import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { CalendarDays, HandHeart, ReceiptText, WalletCards } from "lucide-react";
 
@@ -34,7 +35,7 @@ export function WealthInfoModal({ closeLabel, content, isOpen, locale, onClose }
           </div>
         </div>
         <section className="wealth-info-modal-rate">
-          <span aria-hidden="true">2.5%</span>
+          <span aria-hidden="true">{localizeDigits("2.5%", locale)}</span>
           <div>
             <h4>{content.rateTitle}</h4>
             <p>{content.rateBody}</p>

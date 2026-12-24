@@ -215,15 +215,14 @@ class WealthService:
                     rate = Decimal(str(asset.metadata_json.get("interest_rate") or "9"))
                     income += asset.value * rate / Decimal("1200")
             if asset.category.value == "SANCHAYAPATRA":
-                monthly_profit = asset.metadata_json.get("monthly_profit")
-                if monthly_profit is not None:
-                    income += Decimal(str(monthly_profit))
-                else:
-                    distribution = str(asset.metadata_json.get("profit_distribution") or "monthly")
-                    if distribution == "maturity":
-                        continue
-                    rate = Decimal(str(asset.metadata_json.get("interest_rate") or "11.52"))
-                    income += asset.value * rate / Decimal("1200")
+                metadata = asset.metadata_json
+                if (metadata.get("profit_distribution") or "monthly") == "maturity":
+                    continue
+                # Only the rate and tax saved with this purchase count; without a rate, nothing is shown.
+                rate = Decimal(str(metadata.get("interest_rate") or "0"))
+                preset = metadata.get("source_tax_preset")
+                tax = metadata.get("source_tax_rate") or (0 if preset == "custom" else preset) or 0
+                income += asset.value * rate / Decimal("1200") * (1 - Decimal(str(tax)) / 100)
         if income <= 0:
             return None
         return income.quantize(Decimal("0.01"))

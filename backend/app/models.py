@@ -20,7 +20,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ExcludeConstraint, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -1494,6 +1494,64 @@ class TaxPlannerRuleRevision(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     preview_engine_policy_version: Mapped[str | None] = mapped_column(String(80))
     preview_against_revision_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
     preview_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class SanchayapatraRateRevision(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Savings certificate rates and rules for one period of purchase dates."""
+
+    __tablename__ = "sanchayapatra_rate_revisions"
+    __table_args__ = (
+        UniqueConstraint("revision_number", name="uq_sanchayapatra_rate_revision_number"),
+        Index(
+            "uq_sanchayapatra_rate_draft", "status",
+            unique=True, postgresql_where=text("status = 'draft'"),
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'published', 'superseded', 'discarded')", name="status"
+        ),
+        CheckConstraint("effective_from <= effective_to", name="period"),
+        CheckConstraint(
+            "(status IN ('published', 'superseded')) = (published_at IS NOT NULL "
+            "AND published_by_user_id IS NOT NULL AND change_reason IS NOT NULL)",
+            name="publication",
+        ),
+        CheckConstraint(
+            "(status = 'discarded') = (discarded_at IS NOT NULL "
+            "AND discarded_by_user_id IS NOT NULL AND discard_reason IS NOT NULL)",
+            name="discard",
+        ),
+        # A purchase date can never match two published rates.
+        ExcludeConstraint(
+            (text("daterange(effective_from, effective_to, '[]')"), "&&"),
+            where=text("status = 'published'"),
+            using="gist",
+            name="ex_sanchayapatra_rate_published_period",
+        ),
+    )
+
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    effective_to: Mapped[date] = mapped_column(Date, nullable=False)
+    payload_schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    edit_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Actor identifiers remain in the audit trail when a user account is deleted.
+    created_by_user_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
+    updated_by_user_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
+    published_by_user_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    change_reason: Mapped[str | None] = mapped_column(String(500))
+    discarded_by_user_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
+    discarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    discard_reason: Mapped[str | None] = mapped_column(String(500))
+    copied_from_revision_id: Mapped[UUID | None] = mapped_column(
+        PostgresUUID(as_uuid=True), ForeignKey("sanchayapatra_rate_revisions.id"),
+    )
+    replaces_revision_id: Mapped[UUID | None] = mapped_column(
+        PostgresUUID(as_uuid=True), ForeignKey("sanchayapatra_rate_revisions.id"),
+    )
 
 
 class DecisionGenerationCapture(UUIDPrimaryKeyMixin, Base):

@@ -101,13 +101,13 @@ export const WEALTH_OVERVIEW_SCENARIO_LAUNCHERS: WealthScenarioLauncher[] = [
 ];
 
 /** Bangladesh-oriented default rates (user can override in each tool). */
+/** One example rate per product. Keep in step with backend wealth_assumptions_service.py. */
 export const WEALTH_DEFAULT_RATES = {
   fdr: "9",
-  dps: "8",
+  dps: "10",
   invest: "12",
   loan: "12",
   inflation: "8",
-  sanchayapatra: "10.54",
 } as const;
 
 export const WEALTH_COMPARISON_CARDS: WealthComparisonCardModel[] = [
@@ -345,12 +345,6 @@ export const WEALTH_TOOL_CONFIG: Record<
       { key: "principal", label: "Investment amount", defaultValue: "1000000" },
       { key: "purchase_date", label: "Purchase date", type: "date", optional: true },
       {
-        key: "annual_rate",
-        label: "Interest rate override (%)",
-        defaultValue: WEALTH_DEFAULT_RATES.sanchayapatra,
-        optional: true,
-      },
-      {
         key: "profit_distribution_type",
         label: "Profit distribution",
         type: "select",
@@ -368,8 +362,8 @@ export const WEALTH_TOOL_CONFIG: Record<
     ],
   },
   "compound-growth": {
-    title: "Plan an Investment",
-    prompt: "Build a simple investment plan and see how contributions and estimated growth shape the outcome.",
+    title: "Investment ROI",
+    prompt: "Check the profit, ROI and payback time of land, a flat, a business or shares, and compare it with an FDR.",
     includeInflationAssumption: true,
     fields: [
       { key: "principal", label: "Starting with", defaultValue: "100000" },
@@ -415,16 +409,7 @@ export const WEALTH_TOOL_CONFIG: Record<
   zakat: {
     title: "Zakat estimate",
     prompt: "A calm educational estimate of eligible wealth. Zakat is applied at 2.5% when wealth is above nisab.",
-    detailsTitle: "Threshold assumptions",
-    detailsHint: "Adjust nisab only if you follow a different scholarly reference for your context.",
-    fields: [
-      { key: "cash", label: "Cash & savings", defaultValue: "200000" },
-      { key: "gold", label: "Gold value", defaultValue: "150000" },
-      { key: "investments", label: "Investments", defaultValue: "300000" },
-      { key: "receivables", label: "Receivables", defaultValue: "0" },
-      { key: "liabilities", label: "Liabilities", defaultValue: "0" },
-      { key: "nisab_amount", label: "Nisab threshold", group: "details", optional: true },
-    ],
+    fields: [],
   },
   retirement: {
     title: "Retirement goal",
@@ -454,7 +439,7 @@ export const WEALTH_TOOL_CONFIG: Record<
 
 export const WEALTH_COMPARISON_DEFAULTS: Record<WealthComparisonSlug, { left: Record<string, string>; right: Record<string, string> }> = {
   "dps-vs-fdr": {
-    left: { monthly_payment: "10000", annual_rate: WEALTH_DEFAULT_RATES.fdr, years: "5" },
+    left: { monthly_payment: "10000", annual_rate: WEALTH_DEFAULT_RATES.dps, years: "5" },
     right: { principal: "600000", annual_rate: WEALTH_DEFAULT_RATES.fdr, years: "5" },
   },
   "fdr-vs-stocks": {

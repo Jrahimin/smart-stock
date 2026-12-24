@@ -362,13 +362,13 @@ const wealthLanguage = {
     bn: {
     nav: {
       ariaLabel: "Wealth Workspace",
-      globalMarkets: "বিশ্ববাজার",
-      overview: "এক নজরে",
-      taxPlanner: "কর পরিকল্পনা",
-      snapshot: "সম্পদের হিসাব",
-      timeTravel: "সময় ভ্রমণ",
-      compare: "ডিপিএস ও এফডিআর",
-      calculators: "হিসাব করুন",
+      globalMarkets: "Global Markets",
+      overview: "Overview",
+      taxPlanner: "Tax Planner",
+      snapshot: "Snapshot",
+      timeTravel: "Time Travel",
+      compare: "DPS vs FDR",
+      calculators: "Calculators",
       localeSwitcherAria: "Wealth Workspace-এর ভাষা",
     },
 

@@ -1,13 +1,17 @@
 "use client";
 
+import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
+import type { WealthComparisonSlug } from "@/features/wealth/types/wealth-types";
 import type {
   ScenarioContributionSummary,
   ScenarioViewProjection,
 } from "@/features/wealth/view-models/wealth-comparison-view-model";
 import type { AppLocale } from "@/lib/locale/app-locale";
+import { getComparisonAmountLabel, getComparisonRateLabel } from "@/features/wealth/wealth-comparison-language";
 import { getWealthToolsLanguage } from "@/features/wealth/wealth-tools-language";
 
 type WealthComparisonScenarioInputsProps = {
+  comparisonSlug: WealthComparisonSlug;
   contributionSummary: ScenarioContributionSummary;
   fieldLabels: Record<string, string>;
   leftInputs: Record<string, string>;
@@ -19,6 +23,7 @@ type WealthComparisonScenarioInputsProps = {
 };
 
 export function WealthComparisonScenarioInputs({
+  comparisonSlug,
   contributionSummary,
   fieldLabels,
   leftInputs,
@@ -52,7 +57,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {leftInputs.principal != null ? (
               <label className="wealth-comparison-scenario-field">
-                <span>{locale === "bn" ? "কত টাকা" : fieldLabels.principal ?? "Amount"}</span>
+                <span>{getComparisonAmountLabel(locale, comparisonSlug, "left", fieldLabels.principal ?? "Amount")}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onLeftChange({ ...leftInputs, principal: event.target.value })}
@@ -72,7 +77,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {leftInputs.extra_amount != null ? (
               <label className="wealth-comparison-scenario-field">
-                <span>{locale === "bn" ? "অতিরিক্ত amount" : fieldLabels.extra_amount ?? "Extra amount"}</span>
+                <span>{locale === "bn" ? "বাড়তি কত টাকা" : fieldLabels.extra_amount ?? "Extra amount"}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onLeftChange({ ...leftInputs, extra_amount: event.target.value })}
@@ -82,7 +87,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {leftInputs.annual_rate != null ? (
               <label className="wealth-comparison-scenario-field wealth-comparison-scenario-field-rate">
-                <span>{locale === "bn" ? "DPS rate (%)" : resolveRateLabel("left", fieldLabels)}</span>
+                <span>{getComparisonRateLabel(locale, comparisonSlug, "left")}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onLeftChange({ ...leftInputs, annual_rate: event.target.value })}
@@ -92,7 +97,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {leftInputs.loan_rate != null ? (
               <label className="wealth-comparison-scenario-field wealth-comparison-scenario-field-rate">
-                <span>{locale === "bn" ? "Loan rate (%)" : fieldLabels.loan_rate ?? "Loan rate (%)"}</span>
+                <span>{locale === "bn" ? "ঋণের সুদ (%)" : fieldLabels.loan_rate ?? "Loan rate (%)"}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onLeftChange({ ...leftInputs, loan_rate: event.target.value })}
@@ -111,7 +116,7 @@ export function WealthComparisonScenarioInputs({
           <div className="wealth-comparison-scenario-fields">
             {rightInputs.principal != null ? (
               <label className="wealth-comparison-scenario-field">
-                <span>{locale === "bn" ? "FDR-এ কত রাখবেন" : fieldLabels.principal ?? "Amount to lock"}</span>
+                <span>{getComparisonAmountLabel(locale, comparisonSlug, "right", fieldLabels.principal ?? "Amount to lock")}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onRightChange({ ...rightInputs, principal: event.target.value })}
@@ -131,7 +136,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {rightInputs.extra_amount != null ? (
               <label className="wealth-comparison-scenario-field">
-                <span>{locale === "bn" ? "অতিরিক্ত amount" : fieldLabels.extra_amount ?? "Extra amount"}</span>
+                <span>{locale === "bn" ? "বাড়তি কত টাকা" : fieldLabels.extra_amount ?? "Extra amount"}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onRightChange({ ...rightInputs, extra_amount: event.target.value })}
@@ -141,7 +146,7 @@ export function WealthComparisonScenarioInputs({
             ) : null}
             {rightInputs.annual_rate != null ? (
               <label className="wealth-comparison-scenario-field wealth-comparison-scenario-field-rate">
-                <span>{locale === "bn" ? "FDR rate (%)" : resolveRateLabel("right", fieldLabels)}</span>
+                <span>{getComparisonRateLabel(locale, comparisonSlug, "right")}</span>
                 <input
                   inputMode="decimal"
                   onChange={(event) => onRightChange({ ...rightInputs, annual_rate: event.target.value })}
@@ -189,20 +194,10 @@ export function WealthComparisonScenarioInputs({
           </>
         ) : (
           <p className="wealth-comparison-scenario-setup">
-            {locale === "bn" ? `${contributionSummary.horizon} ধরে হিসাব হচ্ছে — নিচের timeline টেনে যেকোনো সময় দেখুন।` : `Simulating over ${contributionSummary.horizon} — scrub the journey below to visit any moment in time.`}
+            {locale === "bn" ? `${localizeDigits(contributionSummary.horizon.replace(/ years?$/, " বছর").replace("today", "আজ"), locale)} ধরে হিসাব। নিচের দাগ টেনে অন্য সময় দেখুন।` : `Simulating over ${contributionSummary.horizon} — scrub the journey below to visit any moment in time.`}
           </p>
         )}
       </div>
     </section>
   );
-}
-
-function resolveRateLabel(side: "left" | "right", fieldLabels: Record<string, string>) {
-  if (side === "left" && fieldLabels.annual_rate?.toLowerCase().includes("dps")) {
-    return "DPS rate (%)";
-  }
-  if (side === "right" && fieldLabels.principal?.toLowerCase().includes("fdr")) {
-    return "FDR rate (%)";
-  }
-  return fieldLabels.annual_rate ?? "Rate (%)";
 }

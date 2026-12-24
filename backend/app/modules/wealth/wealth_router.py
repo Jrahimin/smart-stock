@@ -33,6 +33,8 @@ from app.modules.wealth.wealth_schemas import (
     WealthToolCalculateResponse,
 )
 from app.modules.wealth.wealth_service import WealthService, get_wealth_service
+from app.modules.wealth.zakat_schemas import ZakatCalculateRequest, ZakatCalculateResponse
+from app.modules.wealth.zakat_service import ZakatService, get_zakat_service
 
 router = APIRouter(prefix="/wealth", tags=["wealth"])
 legacy_tax_router = APIRouter(route_class=TaxPlannerRoute)
@@ -48,6 +50,20 @@ def get_wealth_comparison_service() -> WealthComparisonService:
 
 def get_wealth_guide_service() -> WealthGuideService:
     return WealthGuideService()
+
+
+@router.post(
+    "/tools/zakat/calculate",
+    response_model=ApiResponse[ZakatCalculateResponse],
+    dependencies=[Depends(allow_public_access)],
+)
+async def calculate_zakat(
+    payload: ZakatCalculateRequest,
+    zakat_service: Annotated[ZakatService, Depends(get_zakat_service)],
+) -> ApiResponse[ZakatCalculateResponse]:
+    return success_response(
+        data=await zakat_service.calculate(payload), message="Zakat calculated"
+    )
 
 
 @router.post("/tools/{tool_slug}/calculate", response_model=ApiResponse[WealthToolCalculateResponse])

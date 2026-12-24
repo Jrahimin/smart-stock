@@ -6,6 +6,7 @@ import type {
   WealthSeasonalContext,
   WealthToolCalculateResponse,
 } from "@/features/wealth/types/wealth-types";
+import type { ZakatInputs, ZakatResult } from "@/features/wealth/types/zakat-types";
 const NO_STORE = { cache: "no-store" } as RequestInit;
 
 export function calculateWealthTool(
@@ -17,6 +18,10 @@ export function calculateWealthTool(
     inputs,
     assumptions: assumptions ?? { country_code: "BD" },
   });
+}
+
+export function calculateZakat(inputs: ZakatInputs) {
+  return backendApiPost<ZakatResult>("/wealth/tools/zakat/calculate", inputs);
 }
 
 export function evaluateWealthComparison(

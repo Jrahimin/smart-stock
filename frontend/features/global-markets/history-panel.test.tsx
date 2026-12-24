@@ -22,7 +22,7 @@ const data = {
   assets: [silver], gold_rates: [], bhori_grams: "11.664", bajus_public: true, generated_at: "2026-12-06T12:00:00Z",
 } as Overview;
 const panel = (locale: "en" | "bn" = "en") =>
-  <HistoryPanel data={data} locale={locale} purity="22k" hero={null} onScenario={() => {}} />;
+  <HistoryPanel data={data} locale={locale} purity="22k" onScenario={() => {}} />;
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); mockHistory.value = undefined; });
 afterEach(cleanup);
@@ -48,7 +48,7 @@ it.each(["en", "bn"] as const)("keeps the silver quote and return in USD for %s"
 
 it.each(["en", "bn"] as const)("labels spot gold purity in the market card in %s", locale => {
   const gold = { ...silver, slug: "gold", symbol: "XAU" } as Quote;
-  render(<HistoryPanel data={{ ...data, assets: [gold] }} locale={locale} purity="22k" hero={null} onScenario={() => {}} />);
+  render(<HistoryPanel data={{ ...data, assets: [gold] }} locale={locale} purity="22k" onScenario={() => {}} />);
   const card = within(screen.getByRole("group", { name: locale === "bn" ? "বাজার বেছে নিন" : "Select a market" })).getByRole("button");
   expect(card.textContent).toContain(locale === "bn" ? "২৪ ক্যারেট" : "24K");
 });
@@ -64,7 +64,7 @@ it.each(["en", "bn"] as const)("shows the local price and change from the previo
     ...data,
     gold_rates: [{ purity: "22k", per_bhori: "209427.12", official: local }],
   } as Overview;
-  render(<HistoryPanel data={market} locale={locale} purity="22k" hero={null} onScenario={() => {}} />);
+  render(<HistoryPanel data={market} locale={locale} purity="22k" onScenario={() => {}} />);
   const card = within(screen.getByRole("group", { name: locale === "bn" ? "বাজার বেছে নিন" : "Select a market" })).getAllByRole("button")[0];
   expect(card.textContent).toContain(locale === "bn" ? "৳২,০৯,৪২৭" : "৳2,09,427");
   expect(card.textContent).toContain(locale === "bn" ? "+৩.৩৭%" : "+3.37%");
@@ -93,7 +93,7 @@ it.each(["en", "bn"] as const)("shows a dated comparable return when crypto hist
     { date: "2026-12-01", time: "2026-12-01", value: 200, quality: "ohlc", open: null, high: null, low: null },
     { date: "2026-12-02", time: "2026-12-02", value: 220, quality: "ohlc", open: null, high: null, low: null },
   ], indicators: { returns: {} }, carry_in: null, fx_missing: 0 } as History;
-  render(<HistoryPanel data={{ ...data, assets: [bitcoin] }} locale={locale} purity="22k" hero={null} onScenario={() => {}} />);
+  render(<HistoryPanel data={{ ...data, assets: [bitcoin] }} locale={locale} purity="22k" onScenario={() => {}} />);
   expect(screen.getByText(locale === "bn" ? /তুলনাযোগ্য দরে পরিবর্তন/ : /Change across comparable prices/).textContent)
     .toContain(locale === "bn" ? "+১০%" : "+10%");
 });

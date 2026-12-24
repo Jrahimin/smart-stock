@@ -2,19 +2,22 @@
 
 import { useId } from "react";
 
+import type { WealthComparisonSlug } from "@/features/wealth/types/wealth-types";
+import { localizeComparisonBeat } from "@/features/wealth/wealth-comparison-language";
 import type { WealthToolsLanguage } from "@/features/wealth/wealth-tools-language";
 import type { ComparisonNarrativeBeat } from "@/features/wealth/view-models/wealth-comparison-view-model";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
 type WealthComparisonHeroProps = {
   beats: ComparisonNarrativeBeat[];
+  comparisonSlug: WealthComparisonSlug;
   subtitle: string;
   title: string;
   copy?: Pick<WealthToolsLanguage["comparison"], "scenarioTitle" | "heroEyebrow" | "prelude">;
   locale: AppLocale;
 };
 
-export function WealthComparisonHero({ beats, subtitle, title, copy, locale }: WealthComparisonHeroProps) {
+export function WealthComparisonHero({ beats, comparisonSlug, subtitle, title, copy, locale }: WealthComparisonHeroProps) {
   const gradientId = useId();
 
   return (
@@ -72,8 +75,8 @@ export function WealthComparisonHero({ beats, subtitle, title, copy, locale }: W
       </div>
 
       <ol className="wealth-comparison-narrative-beats" aria-label={locale === "bn" ? "গল্পের গুরুত্বপূর্ণ মুহূর্ত" : "Story beats"}>
-        {beats.map((beat, index) => {
-          const displayBeat = locale === "bn" ? localizeBeat(beat, index) : beat;
+        {beats.map((beat) => {
+          const displayBeat = locale === "bn" ? localizeComparisonBeat(comparisonSlug, beat) : beat;
           return (
           <li
             className={`wealth-comparison-narrative-beat ${displayBeat.isHere ? "wealth-comparison-narrative-beat-here" : ""} ${displayBeat.isFuture ? "wealth-comparison-narrative-beat-future" : ""}`}
@@ -88,13 +91,4 @@ export function WealthComparisonHero({ beats, subtitle, title, copy, locale }: W
       </ol>
     </header>
   );
-}
-
-function localizeBeat(beat: ComparisonNarrativeBeat, index: number): ComparisonNarrativeBeat {
-  const copy = [
-    { when: "আজ", headline: "আজ থেকেই শুরু", detail: "আজকের সিদ্ধান্তেই দুই পথ তৈরি হচ্ছে।" },
-    { when: "শুরুতে", headline: "FDR এগিয়ে", detail: "শুরুতেই পুরো amount কাজে লাগায় বলে FDR আগে এগোতে পারে।" },
-    { when: beat.when, headline: "সময় গেলে ছবিটা বদলায়", detail: "নিয়মিত saving চললে DPS ধীরে ধীরে gap কমাতে পারে।" },
-  ][index];
-  return copy ? { ...beat, ...copy } : beat;
 }

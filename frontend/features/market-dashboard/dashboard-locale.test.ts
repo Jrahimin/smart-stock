@@ -117,7 +117,7 @@ describe("market narrative keys", () => {
 describe("dashboard guide dialogs", () => {
   it.each([
     ["en", ["1 / 2", "2 / 2"], ["Market Pulse", "Scanner", "Portfolio"]],
-    ["bn", ["১ / ২", "২ / ২"], ["মার্কেট পালস", "স্ক্যানার", "পোর্টফোলিও"]],
+    ["bn", ["১ / ২", "২ / ২"], ["Market Pulse", "Scanner", "Portfolio"]],
   ] as const)("localizes the two screens and menu journey in %s", (locale, progress, labels) => {
     const copy = getDashboardTourCopy(locale);
     expect(copy.progress).toEqual(progress);

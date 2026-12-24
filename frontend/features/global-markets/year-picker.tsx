@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
+import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
+import type { AppLocale } from "@/lib/locale/app-locale";
+
 /** A compact, keyboard-accessible list of calendar years. */
-export function YearPicker({ years, value, onChange }: {
+export function YearPicker({ locale = "en", years, value, onChange }: {
+  locale?: AppLocale;
   years: string[];
   value: string;
   onChange: (year: string) => void;
@@ -37,7 +41,7 @@ export function YearPicker({ years, value, onChange }: {
             requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus());
           }
         }}>
-        {value || "Choose year"}<span aria-hidden="true">▾</span>
+        {value ? localizeDigits(value, locale) : locale === "bn" ? "বছর বেছে নিন" : "Choose year"}<span aria-hidden="true">▾</span>
       </button>
       {open && <ul className="gm-year-menu" role="listbox" aria-label="Calendar year" onKeyDown={(event) => {
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -51,7 +55,7 @@ export function YearPicker({ years, value, onChange }: {
         {years.map((year) => <li key={year}>
           <button type="button" role="option" aria-selected={value === year} onClick={() => {
             onChange(year); setOpen(false); trigger.current?.focus();
-          }}>{year}</button>
+          }}>{localizeDigits(year, locale)}</button>
         </li>)}
       </ul>}
     </div>

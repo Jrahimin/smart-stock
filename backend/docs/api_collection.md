@@ -2648,7 +2648,7 @@ Public educational scenario calculation for wealth tools. No persistence.
 
 **Path Params**
 
-* tool_slug: one of `fdr`, `dps`, `sanchayapatra`, `compound-growth`, `investment-evaluation`, `emi`, `cagr`, `zakat`, `retirement`
+* tool_slug: one of `fdr`, `dps`, `compound-growth`, `investment-evaluation`, `emi`, `cagr`, `retirement`
 
 **Body**
 
@@ -2667,25 +2667,56 @@ Public educational scenario calculation for wealth tools. No persistence.
 }
 ```
 
-For `sanchayapatra`, `inputs` supports:
+### POST /api/v1/wealth/tools/zakat/calculate
+
+**Description**
+Public. Nisab from the saved local 22K rate, and the Zakat due. No persistence.
+
+**Body**
+
+All amounts are optional and zero or more. `basis` is `silver` (default) or `gold`. `price_per_bhori` replaces the saved rate. Gold can be a value (`gold`), a weight (`gold_bhori`, `gold_ana` below 16, `gold_purity` of `22k`, `21k`, `18k` or `traditional`), or both.
 
 ```json
 {
-  "inputs": {
-    "certificate_type": "family-savings",
-    "principal": 1000000,
-    "purchase_date": "2026-06-08",
-    "annual_rate": 11.52,
-    "profit_distribution_type": "configured",
-    "account_identifier": "optional-certificate-number",
-    "notes": "Family certificate"
-  },
-  "assumptions": {
-    "country_code": "BD",
-    "inflation_rate": 8
-  }
+  "cash": 500000,
+  "gold": 0,
+  "investments": 0,
+  "receivables": 0,
+  "liabilities": 0,
+  "basis": "silver"
 }
 ```
+
+Returns `status` (`due`, `not_due`, `price_needed`), `wealth`, `nisab_gap` (wealth minus nisab), `zakat_amount`, `gold_only` and `nisab` with the price used, `saved_price_status` (`fresh`, `stale`, `missing`), its date and its source. `gold` has the rate for the chosen purity and the value of the weighed gold.
+
+### GET /api/v1/wealth/sanchayapatra/rates
+
+**Description**
+Public. The rates for today, their state (`current`, `expired`, `outdated`, `missing`), source notice, limits, buyers and one example per certificate.
+
+### POST /api/v1/wealth/sanchayapatra/calculate
+
+**Description**
+Public. Income, tax, early cash-in and maturity amounts for one certificate. Leave out `purchase_date` to buy today.
+
+**Body**
+
+```json
+{
+  "certificate_type": "family-savings",
+  "principal": 500000,
+  "purchase_date": "2026-08-10",
+  "joint": false,
+  "held_total": 0,
+  "held_same": 0
+}
+```
+
+**Errors**: `SANCHAYAPATRA_RATE_UNKNOWN`, `SANCHAYAPATRA_RATES_UNAVAILABLE`, `SANCHAYAPATRA_DATE_IN_FUTURE`, `SANCHAYAPATRA_NOT_OFFERED`
+
+### /api/v1/admin/sanchayapatra
+
+Super admin only: `revisions`, `revisions/{id}`, `drafts`, and per draft `preview`, `discard`, `publish`. See [wealth.md](wealth.md#sanchayapatra-rates).
 
 ### GET /api/v1/wealth/tax-planner/config
 

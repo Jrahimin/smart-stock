@@ -23,10 +23,11 @@ from app.modules.global_markets.catalog import (
     FX_PROVIDER,
     FX_URL,
     LOCAL,
-    LOCAL_GOLD_API,
     LOCAL_GOLD_PROVIDER,
     LOCAL_GOLD_QUALITY,
+    LOCAL_METAL_APIS,
     PURITIES,
+    SILVER_LOCAL,
     Asset,
 )
 from app.modules.global_markets.schemas import Observation, VatBasis
@@ -86,25 +87,28 @@ def number(raw: object) -> Decimal:
     return result
 
 
-async def local_gold_rates(client: httpx.AsyncClient, observed_at: datetime) -> list[Observation]:
-    data = await fetch_json(client, LOCAL_GOLD_API, attempts=1)
+async def local_metal_rates(
+    client: httpx.AsyncClient, observed_at: datetime, metal: Literal["gold", "silver"] = "gold"
+) -> list[Observation]:
+    url = LOCAL_METAL_APIS[metal]
+    data = await fetch_json(client, url, attempts=1)
     if not isinstance(data, dict) or (
         (data.get("commodity"), data.get("currency"), data.get("unit"))
-        != ("gold", "BDT", "gram")
+        != (metal, "BDT", "gram")
         or data.get("bhoriInGrams") != BHORI_GRAMS
         or data.get("source") != BAJUS_URL
     ):
-        raise ValueError("Unexpected Bangladesh gold feed")
+        raise ValueError(f"Unexpected Bangladesh {metal} feed")
     generated_at = datetime.fromisoformat(data["lastUpdate"])
     if generated_at.tzinfo is None or generated_at > observed_at + timedelta(minutes=2):
-        raise ValueError("Invalid Bangladesh gold feed build time")
+        raise ValueError(f"Invalid Bangladesh {metal} feed build time")
     rates = data["latest"]
     keys = ("k22", "k21", "k18", "traditional")
     if not isinstance(rates, dict) or any(type(rates.get(k)) not in (int, Decimal) for k in keys):
-        raise ValueError("Expected four numeric Bangladesh gold rates")
+        raise ValueError(f"Expected four numeric Bangladesh {metal} rates")
     prices = [number(rates[key]) for key in keys]
     if prices != sorted(prices, reverse=True):
-        raise ValueError("Bangladesh gold rates are out of purity order")
+        raise ValueError(f"Bangladesh {metal} rates are out of purity order")
     return [
         Observation(
             asset=asset.slug,
@@ -114,10 +118,10 @@ async def local_gold_rates(client: httpx.AsyncClient, observed_at: datetime) -> 
             price=price,
             provider=LOCAL_GOLD_PROVIDER,
             quality=LOCAL_GOLD_QUALITY,
-            source_url=LOCAL_GOLD_API,
+            source_url=url,
             vat="unspecified",
         )
-        for asset, price in zip(LOCAL, prices, strict=True)
+        for asset, price in zip(LOCAL if metal == "gold" else SILVER_LOCAL, prices, strict=True)
     ]
 
 

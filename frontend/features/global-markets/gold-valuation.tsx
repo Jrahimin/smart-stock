@@ -6,6 +6,7 @@ import { globalMarketsLanguage } from "./global-markets-language";
 
 import { offerGoldDraft } from "@/features/wealth/lib/gold-valuation-draft";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
+import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
 import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 
 import Link from "next/link";
@@ -194,7 +195,7 @@ export function GoldValuation({
               <input
                 type="text"
                 inputMode="decimal"
-                value={weight}
+                value={localizeDigits(weight, locale)}
                 onChange={(e) => setWeight(normalizeMoneyInput(e.target.value))}
               />
             </label>
@@ -232,8 +233,8 @@ export function GoldValuation({
             </label>
             {(buying || selling) && (
               <label>
-                {buying ? "VAT (%)" : "Deduction (%)"}
-                <input inputMode="decimal" value={buying ? tax : appliedAdjustment} onChange={(e) => {
+                {buying ? (bn ? "ভ্যাট (%)" : "VAT (%)") : bn ? "কাটতি (%)" : "Deduction (%)"}
+                <input inputMode="decimal" value={localizeDigits(buying ? tax : appliedAdjustment, locale)} onChange={(e) => {
                   if (buying) setTax(normalizeMoneyInput(e.target.value));
                   else { setPresetKind(null); setDeduction(normalizeMoneyInput(e.target.value)); }
                 }} />
@@ -248,7 +249,7 @@ export function GoldValuation({
                 {bn ? "মজুরি (৳)" : "Workmanship (৳)"}
                 <input
                   inputMode="decimal"
-                  value={appliedAdjustment}
+                  value={localizeDigits(appliedAdjustment, locale)}
                   onChange={(e) => {
                     setPresetKind(null);
                     setAdjustment(normalizeMoneyInput(e.target.value));

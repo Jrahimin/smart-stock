@@ -13,8 +13,8 @@ export function WealthFuturePath({ labels }: WealthFuturePathProps) {
       <svg viewBox="0 0 680 240" preserveAspectRatio="none" role="presentation">
         <defs>
           <linearGradient id="wealth-path-gradient" x1="0" x2="1" y1="1" y2="0">
-            <stop offset="0%" stopColor="#b77cff" />
-            <stop offset="72%" stopColor="#d3a8ff" />
+            <stop offset="0%" stopColor="var(--primary)" />
+            <stop offset="72%" stopColor="var(--accent)" />
             <stop offset="100%" stopColor="#ffe3a5" />
           </linearGradient>
           <filter id="wealth-path-glow" x="-20%" y="-40%" width="140%" height="180%">

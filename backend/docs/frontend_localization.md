@@ -60,7 +60,7 @@ Casual Bangla, mixed trading terms (BUY, RSI, Volume, FDR, etc.), Western digits
 
 ### Routes not localized yet (2026-07)
 
-`/wealth` and sub-routes (`/wealth/snapshot`, `/wealth/calendar`, `/wealth/tools/*`, `/wealth/compare/*`) — strings live in `frontend/features/wealth/` (start with `wealth-workspace-view.tsx`, `catalog/wealth-catalog.ts`).
+`/wealth` and sub-routes (`/wealth/snapshot`, `/wealth/calendar`, `/wealth/tools/*`, `/wealth/compare/*`) — strings live in `frontend/features/wealth/` (start with `wealth-workspace-view.tsx`, `catalog/wealth-catalog.ts`). DPS, FDR, Sanchayapatra, DPS vs FDR and Invest use plain Bangla with ৳ and Bangla digits (`wealth-savings-language.ts`, `investment-planner-language.ts`); say ট্যাক্স, not কর. Keep everyday finance words in English where people say them that way (rate, profit, account number, Money Snapshot). Menus and submenus (sidebar, mobile drawer, Wealth sub-nav) stay in English in both languages.
 
 ---
 

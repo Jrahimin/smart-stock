@@ -11,8 +11,6 @@ class CountryDefaults:
     default_fdr_rate: Decimal
     default_dps_rate: Decimal
     default_stock_return: Decimal
-    nisab_amount: Decimal
-    zakat_rate: Decimal
     deposit_label: str
     savings_label: str
 
@@ -24,10 +22,8 @@ COUNTRY_DEFAULTS: dict[str, CountryDefaults] = {
         currency_symbol="৳",
         inflation_rate=Decimal("8"),
         default_fdr_rate=Decimal("9"),
-        default_dps_rate=Decimal("8"),
+        default_dps_rate=Decimal("10"),
         default_stock_return=Decimal("12"),
-        nisab_amount=Decimal("650000"),
-        zakat_rate=Decimal("2.5"),
         deposit_label="FDR",
         savings_label="DPS",
     ),
@@ -39,8 +35,6 @@ COUNTRY_DEFAULTS: dict[str, CountryDefaults] = {
         default_fdr_rate=Decimal("5"),
         default_dps_rate=Decimal("4"),
         default_stock_return=Decimal("8"),
-        nisab_amount=Decimal("5000"),
-        zakat_rate=Decimal("2.5"),
         deposit_label="Fixed Deposit",
         savings_label="Recurring Savings",
     ),
@@ -68,7 +62,5 @@ def resolve_assumption(
         "fdr_rate": defaults.default_fdr_rate,
         "dps_rate": defaults.default_dps_rate,
         "stock_return": defaults.default_stock_return,
-        "nisab_amount": defaults.nisab_amount,
-        "zakat_rate": defaults.zakat_rate,
     }
     return mapping.get(key, Decimal("0"))
