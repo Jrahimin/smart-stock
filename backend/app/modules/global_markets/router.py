@@ -46,7 +46,8 @@ async def overview(service: Service) -> ApiResponse[Overview]:
         except ValidationError:
             await cache.delete(key)
     result = await service.overview(datetime.now(UTC))
-    quotes = [*result.assets, *(rate.official for rate in result.gold_rates if rate.official)]
+    local_rates = [*result.gold_rates, *result.silver_rates]
+    quotes = [*result.assets, *(rate.official for rate in local_rates if rate.official)]
     deadlines = [
         (q.valid_until - result.generated_at).total_seconds()
         for q in quotes

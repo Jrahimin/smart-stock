@@ -49,8 +49,9 @@ def test_future_value_annuity() -> None:
 
 
 def test_emi() -> None:
+    # The same figure is asserted for the page in frontend/features/wealth/planning-pages.test.tsx.
     result = calculate_emi(1000000, 12, 60)
-    assert result > Decimal("20000")
+    assert result.quantize(Decimal("1")) == Decimal("22244")
 
 
 def test_cagr() -> None:
@@ -373,6 +374,27 @@ def test_investment_evaluation_reconciles_profit_roi_and_break_even() -> None:
     assert response.assumptions_used["break_even_months"] == "52"
 
 
+def test_investment_evaluation_matches_the_page() -> None:
+    """The same figures are asserted in frontend/features/wealth/investment-planner.test.ts."""
+    inputs = {
+        "initial_investment": 500000,
+        "additional_costs": 50000,
+        "monthly_income": 40000,
+        "monthly_expenses": 15000,
+        "investment_months": 60,
+    }
+    service = WealthCalculationService()
+    values = service.calculate("investment-evaluation", inputs, WealthAssumptionsInput()).assumptions_used
+    assert values["net_profit"] == "950000.00"
+    assert values["roi_percent"] == "172.73"
+    assert values["break_even_months"] == "22"
+    assert values["annualized_return_percent"] == "22.22"
+
+    rising = {**inputs, "income_growth_rate": 5, "expense_growth_rate": 10, "tax_rate": 10}
+    values = service.calculate("investment-evaluation", rising, WealthAssumptionsInput()).assumptions_used
+    assert values["total_income"] == "1398046.50"
+
+
 def test_investment_evaluation_handles_zero_income_and_no_break_even() -> None:
     response = WealthCalculationService().calculate(
         "investment-evaluation",
@@ -527,30 +549,6 @@ def test_dps_applies_source_tax_to_returns_only() -> None:
     assert "source tax" in response.summary.lower()
 
 
-def test_sanchayapatra_tool_uses_certificate_configuration() -> None:
-    service = WealthCalculationService()
-    response = service.calculate(
-        "sanchayapatra",
-        {
-            "certificate_type": "family-savings",
-            "principal": 1000000,
-            "purchase_date": "2026-06-08",
-        },
-        WealthAssumptionsInput(inflation_rate=Decimal("8")),
-    )
-
-    monthly_profit = next(metric["value"] for metric in response.metrics if metric["label"] == "Monthly profit")
-    maturity_date = next(metric["value"] for metric in response.metrics if metric["label"] == "Final maturity date")
-    source_tax = next(metric["value"] for metric in response.metrics if metric["label"] == "Source tax deduction")
-    assert response.tool_slug == "sanchayapatra"
-    assert response.headline_value == Decimal("1474300.00")
-    assert monthly_profit == Decimal("8783.33")
-    assert source_tax == Decimal("52700.00")
-    assert maturity_date == "2031-06-08"
-    assert response.assumptions_used["certificate_type"] == "family-savings"
-    assert response.assumptions_used["government_default_rate"] == "10.54"
-
-
 def test_emi_projection_details_add_timeline_and_remaining_balance() -> None:
     service = WealthCalculationService()
     response = service.calculate(
@@ -615,3 +613,46 @@ def test_validate_slabs_requires_exactly_one_allowance_band() -> None:
         validate_slabs([SlabInput(1, True), SlabInput(1, False)])
 
     validate_slabs([SlabInput(1, True), SlabInput(2, False)])
+
+
+def _compare(slug: str, left: dict, right: dict):
+    return WealthComparisonService().evaluate(
+        slug,
+        WealthComparisonEvaluateRequest(left_inputs=left, right_inputs=right, assumptions=WealthAssumptionsInput(country_code="BD")),
+    )
+
+
+# The savings-page figures below are asserted against the browser maths in frontend/features/wealth/savings-pages.test.ts.
+def test_dps_check_figures_match_the_savings_page() -> None:
+    service = WealthCalculationService()
+    for monthly, years, expected in ((10000, 10, 1963605), (10000, 7, 1172554), (10000, 5, 756934)):
+        result = service.calculate("dps", {"monthly_payment": monthly, "tenure_value": years}, WealthAssumptionsInput(country_code="BD"))
+        assert round(result.headline_value) == expected
+
+
+def test_invest_example_cases_accept_a_negative_yearly_rate() -> None:
+    service = WealthCalculationService()
+    for rate, expected in ((-3, 592974), (6, 1001336), (12, 1480232)):
+        result = service.calculate(
+            "compound-growth",
+            {"principal": 100000, "monthly_contribution": 5000, "annual_rate": rate, "tenure_value": 10},
+            WealthAssumptionsInput(country_code="BD"),
+        )
+        assert round(result.headline_value) == expected
+
+
+def test_dps_vs_fdr_comparison_deducts_the_same_tax_as_the_tools() -> None:
+    result = _compare("dps-vs-fdr", {"monthly_payment": 10000, "years": 5}, {"principal": 600000, "years": 5})
+    assert round(result.left.final_value) == 756934
+    assert round(result.right.final_value) == 890857
+
+
+def test_fdr_vs_stocks_taxes_only_the_fdr_profit() -> None:
+    result = _compare("fdr-vs-stocks", {"principal": 500000, "years": 5}, {"principal": 500000, "years": 5})
+    assert round(result.left.final_value) == 742381
+    assert round(result.right.final_value) == 881171
+
+
+def test_comparison_keeps_an_entered_zero_rate() -> None:
+    result = _compare("dps-vs-fdr", {"monthly_payment": 10000, "annual_rate": 0, "years": 5}, {"principal": 600000, "annual_rate": 0, "years": 5})
+    assert result.left.final_value == result.right.final_value == Decimal("600000.00")

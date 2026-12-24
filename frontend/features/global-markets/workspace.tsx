@@ -66,17 +66,7 @@ export function GlobalMarketsWorkspace({
           {copy.loadingMarketObservations}
         </p>
       )}
-      {data ? (
-        <HistoryPanel
-          hero={hero}
-          key={chartRequest.revision}
-          data={data}
-          locale={locale}
-          purity={purity}
-          initialMarket={chartRequest.market}
-          onScenario={setScenario}
-        />
-      ) : hero}
+      <div className="gm-zone gm-zone-overview">{hero}</div>
       <div className="gm-zone gm-zone-personal">
         <GoldValuation
           scenario={scenario}
@@ -85,6 +75,18 @@ export function GlobalMarketsWorkspace({
           purity={purity}
           data={data}
         />
+      </div>
+      {data && (
+        <HistoryPanel
+          key={chartRequest.revision}
+          data={data}
+          locale={locale}
+          purity={purity}
+          initialMarket={chartRequest.market}
+          onScenario={setScenario}
+        />
+      )}
+      <div className="gm-zone gm-zone-personal">
         <TimeMachine locale={locale} />
       </div>
     </div>

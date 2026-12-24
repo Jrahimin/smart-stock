@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/lib/locale/app-locale";
+
 const EMPTY_VALUE = "—";
 
 type BangladeshNumberOptions = {
@@ -34,6 +36,21 @@ export function formatBangladeshNumber(
 export function formatBangladeshCurrency(value: string | number | null | undefined) {
   const formattedNumber = formatBangladeshNumber(value, { maximumFractionDigits: 0 });
   return formattedNumber === EMPTY_VALUE ? EMPTY_VALUE : `BDT ${formattedNumber}`;
+}
+
+export function localizeDigits(text: string | number, locale: AppLocale) {
+  return locale === "bn" ? String(text).replace(/\d/g, (digit) => String.fromCharCode(0x09e6 + Number(digit))) : String(text);
+}
+
+/** ৳ with Bangla digits on Bangla pages and Latin digits on English ones. */
+export function formatTaka(value: string | number | null | undefined, locale: AppLocale) {
+  const number = formatBangladeshNumber(value, { maximumFractionDigits: 0 });
+  if (number === EMPTY_VALUE) return EMPTY_VALUE;
+  return localizeDigits(number.startsWith("-") ? `−৳${number.slice(1)}` : `৳${number}`, locale);
+}
+
+export function formatLocalNumber(value: string | number | null | undefined, locale: AppLocale) {
+  return localizeDigits(formatBangladeshNumber(value).replace(/^-/, "−"), locale);
 }
 
 export function formatBangladeshCurrencyText(text: string | null | undefined) {

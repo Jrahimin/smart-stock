@@ -1,16 +1,19 @@
 import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
 import {
-  futureValueAnnuity,
   inflationAdjustedValue,
   lumpSumGrowth,
   yearsFromMonths,
 } from "@/features/wealth/lib/wealth-comparison-math";
+import { netDpsValue, netFdrValue } from "@/features/wealth/lib/net-savings-math";
 import type {
   WealthComparisonEvaluateResponse,
   WealthComparisonSlug,
   WealthInsightCard,
 } from "@/features/wealth/types/wealth-types";
 import { formatWealthCurrency } from "@/features/wealth/view-models/wealth-view-model";
+
+/** Bank profit is shown after 10% source tax, the same as the backend comparison service. */
+const SOURCE_TAX_RATE = 10;
 
 export type ComparisonScenarioState = {
   assumptions: Record<string, unknown>;
@@ -31,6 +34,9 @@ export type ComparisonNarrativeBeat = {
   id: string;
   isFuture?: boolean;
   isHere?: boolean;
+  /** Which side the beat is about, so translations never assume a winner. */
+  leader?: "left" | "right" | "tie";
+  leadAmount?: number;
   when: string;
 };
 
@@ -438,8 +444,8 @@ function findTurningPointYear(leftInputs: Record<string, number>, rightInputs: R
 
   for (let month = 1; month <= 360; month += 1) {
     const years = month / 12;
-    const dpsValue = futureValueAnnuity(monthly, dpsRate, years);
-    const fdrValue = lumpSumGrowth(principal, fdrRate, years);
+    const dpsValue = netDpsValue(monthly, dpsRate, years, SOURCE_TAX_RATE);
+    const fdrValue = netFdrValue(principal, fdrRate, years, SOURCE_TAX_RATE);
     if (dpsValue > fdrValue) {
       return Math.round(years * 10) / 10;
     }
@@ -645,15 +651,17 @@ function previewOptionValue(
 ) {
   if (comparisonSlug === "dps-vs-fdr") {
     if (side === "left") {
-      return futureValueAnnuity(Number(leftInputs.monthly_payment ?? 0), Number(leftInputs.annual_rate ?? WEALTH_DEFAULT_RATES.dps), years);
+      return Math.round(netDpsValue(Number(leftInputs.monthly_payment ?? 0), Number(leftInputs.annual_rate ?? WEALTH_DEFAULT_RATES.dps), years, SOURCE_TAX_RATE));
     }
-    return lumpSumGrowth(Number(rightInputs.principal ?? 0), Number(rightInputs.annual_rate ?? WEALTH_DEFAULT_RATES.fdr), years);
+    return Math.round(netFdrValue(Number(rightInputs.principal ?? 0), Number(rightInputs.annual_rate ?? WEALTH_DEFAULT_RATES.fdr), years, SOURCE_TAX_RATE));
   }
 
   if (comparisonSlug === "fdr-vs-stocks") {
     const principal = Number(leftInputs.principal ?? rightInputs.principal ?? 0);
     const rate = Number((side === "left" ? leftInputs.annual_rate : rightInputs.annual_rate) ?? WEALTH_DEFAULT_RATES.fdr);
-    return lumpSumGrowth(principal, rate, years);
+    return side === "left"
+      ? Math.round(netFdrValue(principal, rate, years, SOURCE_TAX_RATE))
+      : lumpSumGrowth(principal, rate, years);
   }
 
   if (comparisonSlug === "save-vs-spend") {
@@ -1335,6 +1343,8 @@ export function buildNarrativeBeats(
           ? "The paths stay close."
           : `${snapshot.leaderLabel} is ahead.`,
       id: "horizon",
+      leader: snapshot.favoredKey,
+      leadAmount: snapshot.leadAmount,
       isHere: atHorizon,
       when: snapshot.horizonYears >= 1 ? `Year ${formatHorizonYearLabel(snapshot.horizonYears)}` : "Your horizon",
     });

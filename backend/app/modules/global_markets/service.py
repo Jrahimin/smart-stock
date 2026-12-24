@@ -2,6 +2,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from typing import Literal
 
 from app.core.core_config import Settings
 from app.models import GlobalPrice
@@ -25,6 +26,7 @@ from app.modules.global_markets.catalog import (
     LOCAL_GOLD_QUALITY,
     LOCAL_GOLD_URL,
     PURITIES,
+    SILVER_LOCAL,
     TROY_OUNCE_GRAMS,
     Asset,
     ingestion_assets,
@@ -49,6 +51,7 @@ from app.modules.global_markets.schemas import (
 
 
 LOCAL_GOLD_SLUGS = {asset.slug for asset in LOCAL}
+LOCAL_FEED_SLUGS = LOCAL_GOLD_SLUGS | {asset.slug for asset in SILVER_LOCAL}
 LOCAL_GOLD_MAX_AGE = timedelta(hours=24)
 
 
@@ -98,7 +101,7 @@ class MarketService:
             (r for r in rows if r.quality == LOCAL_GOLD_QUALITY),
             key=lambda r: r.period_at,
             default=None,
-        ) if asset.slug in LOCAL_GOLD_SLUGS else None
+        ) if asset.slug in LOCAL_FEED_SLUGS else None
         if local_reference is not None:
             latest = local_reference
         friday_close = None
@@ -123,7 +126,7 @@ class MarketService:
             status = "stale"
         source = (
             LOCAL_GOLD_URL
-            if asset.slug in LOCAL_GOLD_SLUGS
+            if asset.slug in LOCAL_FEED_SLUGS
             else BAJUS_URL
             if asset.category == "local"
             else FX_URL
@@ -188,37 +191,53 @@ class MarketService:
                 q.change_pct = pct(float(latest.price), previous.value)
         return q
 
+    async def _apply_local_checks(self, quotes: dict[str, Quote], now: datetime) -> None:
+        if not self.settings.global_markets_bajus_public:
+            return
+        # A stored notice supplies an effective date; its board verification can expire.
+        for quote in quotes.values():
+            if quote.category == "local" and quote.price is not None:
+                quote.freshness = "stale"
+        for a in await self.repo.assets([s for s in quotes if s.startswith("bajus-")]):
+            q = quotes[a.slug]
+            if q.quality == LOCAL_GOLD_QUALITY:
+                q.checked_at = a.last_success_at
+                if q.checked_at:
+                    q.valid_until = q.checked_at + LOCAL_GOLD_MAX_AGE
+                    if now < q.valid_until:
+                        q.freshness = "fresh"
+                continue
+            if a.slug in LOCAL_GOLD_SLUGS:
+                # Preserve the last historical rate while the new feed starts up.
+                continue
+            q.notice_pending = a.notice_pending
+            q.detected_notice_url = a.detected_notice_url
+            q.detected_notice_at = a.detected_notice_at
+            q.verified_at = a.last_success_at
+            q.valid_until = (
+                a.last_success_at + timedelta(hours=24) if a.last_success_at else None
+            )
+            if q.price is not None and self.current_notice(a, now):
+                q.freshness = "notice"
+
+    async def local_rate(
+        self, metal: Literal["gold", "silver"], purity: str, now: datetime
+    ) -> Quote | None:
+        """One saved Bangladesh rate with the same freshness rules as the overview."""
+        slug = ("bajus-silver-" if metal == "silver" else "bajus-") + purity
+        asset = self.assets.get(slug)
+        if asset is None:
+            return None
+        quotes = {slug: self.quote(asset, await self.repo.recent([slug], now), now)}
+        await self._apply_local_checks(quotes, now)
+        return quotes[slug]
+
     async def overview(self, now: datetime) -> Overview:
         rows = defaultdict(list)
         for row in await self.repo.recent(list(self.assets), now):
             rows[row.asset].append(row)
         quotes = {s: self.quote(a, rows[s], now) for s, a in self.assets.items()}
-        if self.settings.global_markets_bajus_public:
-            # A stored notice supplies an effective date; its board verification can expire.
-            for quote in quotes.values():
-                if quote.category == "local" and quote.price is not None:
-                    quote.freshness = "stale"
-            for a in await self.repo.assets([s for s in self.assets if s.startswith("bajus-")]):
-                q = quotes[a.slug]
-                if q.quality == LOCAL_GOLD_QUALITY:
-                    q.checked_at = a.last_success_at
-                    if q.checked_at:
-                        q.valid_until = q.checked_at + LOCAL_GOLD_MAX_AGE
-                        if now < q.valid_until:
-                            q.freshness = "fresh"
-                    continue
-                if a.slug in LOCAL_GOLD_SLUGS:
-                    # Preserve the last historical rate while the new feed starts up.
-                    continue
-                q.notice_pending = a.notice_pending
-                q.detected_notice_url = a.detected_notice_url
-                q.detected_notice_at = a.detected_notice_at
-                q.verified_at = a.last_success_at
-                q.valid_until = (
-                    a.last_success_at + timedelta(hours=24) if a.last_success_at else None
-                )
-                if q.price is not None and self.current_notice(a, now):
-                    q.freshness = "notice"
+        await self._apply_local_checks(quotes, now)
         gold, fx = quotes.get("gold"), quotes.get("usd-bdt")
         usable = (
             gold
@@ -414,7 +433,7 @@ class MarketService:
                 self.settings.global_markets_quote_minutes,
             )
             if state == "notice":
-                if slug in LOCAL_GOLD_SLUGS:
+                if slug in LOCAL_GOLD_SLUGS or samples:
                     state = (
                         "fresh" if samples and a and a.last_success_at
                         and now - a.last_success_at < LOCAL_GOLD_MAX_AGE else "stale"
@@ -424,7 +443,7 @@ class MarketService:
             result.append(
                 SyncHealth(
                     asset=slug,
-                    provider=LOCAL_GOLD_PROVIDER if slug in LOCAL_GOLD_SLUGS else spec.provider,
+                    provider=LOCAL_GOLD_PROVIDER if slug in LOCAL_FEED_SLUGS else spec.provider,
                     observations=count or 0,
                     daily=daily or 0,
                     samples=samples or 0,

@@ -1,6 +1,7 @@
 import {
   Bell,
   Calculator,
+  Landmark,
   Flame,
   LayoutDashboard,
   LineChart,
@@ -11,11 +12,6 @@ import {
   Users,
   Workflow,
 } from "lucide-react";
-
-export function navigationLabel(label: string, locale = "en") {
-  const bn: Record<string,string> = { Dashboard:"ড্যাশবোর্ড", "Market Pulse":"মার্কেট পালস", Stocks:"শেয়ার", Scanner:"স্ক্যানার", Signals:"সিগন্যাল", "My Portfolio":"আমার পোর্টফোলিও", Operations:"পরিচালনা", Users:"ব্যবহারকারী", Configuration:"সেটিংস", "Tax Planner":"কর পরিকল্পনা", Jobs:"কাজ", "Email Campaigns":"ইমেইল প্রচার" };
-  return locale === "bn" ? bn[label] ?? label : label;
-}
 
 export const marketNavigationItems = [
   { label: "Dashboard", href: "/", guideId: "nav-dashboard", icon: LayoutDashboard, tone: "blue" as const },
@@ -31,6 +27,7 @@ export const adminNavigationItems = [
   { label: "Users", href: "/admin/users", icon: Users, exact: false },
   { label: "Configuration", href: "/admin/configuration", icon: Settings, exact: false },
   { label: "Tax Planner", href: "/admin/tax-planner", icon: Calculator, exact: false },
+  { label: "Sanchayapatra", href: "/admin/sanchayapatra", icon: Landmark, exact: false },
   { label: "Jobs", href: "/admin/jobs", icon: Workflow, exact: false },
   { label: "Email Campaigns", href: "/admin/email-campaigns", icon: Mail, exact: false },
 ] as const;

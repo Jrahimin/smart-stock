@@ -41,20 +41,47 @@ Landing (/wealth)
 |------|----------------|-------------|---------------|
 | `fdr` | FDR | Deposit, **FDR rate %**, years | User-editable; optional monthly/quarterly/yearly/maturity profit sharing; **source tax 10/15%** on interest |
 | `dps` | DPS | Monthly saving, **DPS rate %**, years | User-editable; optional account identifier; **source tax 10/15%** on returns |
-| `sanchayapatra` | Sanchayapatra | Certificate type, amount | Optional purchase date, rate override, payout style, certificate identifier, notes |
+| `sanchayapatra` | Sanchayapatra | Certificate, amount | Official rate for the purchase date from the published rate table. No user rate. See [Sanchayapatra rates](#sanchayapatra-rates) |
 | `compound-growth` | Invest | Principal, monthly contribution, **expected return %**, years | User-editable; optional withdrawal-rate income potential and monthly-income target inverse calculation |
 | `investment-evaluation` | Evaluate an investment | Initial investment, one-time costs, monthly income/expenses, period, optional exit value | Ownership, tax, fees, and yearly income/expense growth are optional; returns monthly net income, break-even, profit, ROI, and annualized return when valid |
 | `emi` | Loan / EMI | Loan amount, **loan rate %**, tenure (months) | User-editable |
 | `cagr` | CAGR | Start value, end value, years | Derived rate (no rate input) |
-| `zakat` | Zakat | Cash, gold, investments, receivables, liabilities | **Fixed 2.5%** on eligible wealth above nisab; not user-editable |
+| `zakat` | Zakat | Cash (hand, bank, mobile wallet), gold, investments, receivables, liabilities | **Fixed 2.5%** once wealth reaches nisab. See [Zakat nisab](#zakat-nisab) |
 | `tax-planner` | Tax Planner | Quick estimate or detailed yearly income and eligible investments | Bangladesh resident individual planning estimate; stateless V1, not a filing system |
-| `retirement` | Retirement goal | Goal, saved, monthly savings, **return %**, years | User-editable return |
+| `retirement` | Retirement | Page: monthly spending or saving, already saved, years, **profit %**, inflation. API: goal, saved, monthly savings, **return %**, years | User-editable |
 
 Inflation is adjustable separately (advanced assumption) for purchasing-power context.
 
 `compound-growth` can optionally estimate withdrawal-rate income from projected capital: `monthly_income = projected_capital × withdrawal_rate / 12`. For a monthly income target, it derives required capital and, when the annuity factor is positive, the additional monthly investment needed to close the gap. These are planning estimates, not guaranteed income.
 
 `investment-evaluation` keeps the estimate explicit: `total_capital = initial_investment + additional_costs`; monthly net income starts from `(monthly_income - monthly_expenses) × ownership_percentage` and applies optional tax and fees; `net_profit = total_income + exit_value - total_capital`; `roi_percent = net_profit / total_capital × 100`; and `break_even_months = total_capital / monthly_net_income`. Income and expense growth are applied every 12 months. Annualized return is returned only when capital, period, and total return value make the calculation valid.
+
+### Savings pages (DPS, FDR, DPS vs FDR, Invest)
+
+These four pages answer one question each and show the answer before any setting is changed: what a late DPS start costs, what an FDR returns, which of DPS and FDR gives more for the same total, and what an investment such as a flat, land, gold or a monthly offer really gives next to an FDR.
+
+- Displayed figures are calculated in the browser by `frontend/features/wealth/lib/net-savings-math.ts` (view models in `view-models/savings-view-model.ts`), so sliders and inputs respond at once. The backend keeps the same formulas for the API and saved scenarios. `savings-pages.test.ts` and `test_wealth_calculations.py` hold the same check figures: change both together.
+- DPS and FDR results are after source tax on profit only (10% unless changed). `dps-vs-fdr` and the FDR side of `fdr-vs-stocks` apply the same 10% in the API and in the page preview.
+- The Bangladesh DPS example rate is 10%, FDR 9%, inflation 8%. They are examples, labelled as such, and editable.
+- Invest has five cards, each answering its own question (`investment-planner-workspace.tsx` holds the numbers, `investment-views.tsx` the views, `view-models/investment-view-model.ts` the maths, `investment-language.ts` the words). Each card keeps its own numbers. The starting numbers are round examples, not market prices, and the page does not call the calculator API.
+  - Anything: total profit and ROI next to an FDR and the rise in prices. The profit can be typed as a yearly rate, a monthly rate or taka a month; switching converts the same deal at full precision. A monthly rate is twelve times itself a year. "Take it out" uses the same formulas as `_calculate_investment_evaluation`; "put it back" adds each year's profit to the money and earns the same rate on it. The money put in comes back at the end unless a sale price is typed. Above twice the FDR rate the tip links to the offer card with the same numbers. The yearly average spreads the whole return over the years, so income is not treated as reinvested while the FDR beside it compounds.
+  - Flat: how long rent alone takes to return everything paid, after costs and empty months, and the sale price that would equal an FDR. Looks up to 100 years ahead, then says never.
+  - Land: the price per katha that returns the money, and the one that equals an FDR.
+  - Gold: what jewellery brings when sold back. The bhori price comes from the Global Markets overview and can be typed over; an old price is dated in the tip, and a missing one asks for a price. BAJUS prices have included a fixed VAT since June 2026, so none is added. The 6% making charge and 15% shop deduction are editable examples, not confirmed current rules.
+  - Got an offer?: a promised monthly payment as a yearly rate beside an FDR, and the loss if payments stop and the main money is not returned. Up to 1.25 times the FDR rate reads as close, up to 2 as ask more, above that as be very careful. These limits are ours, not a regulator's.
+  - Shares link to the FDR vs stocks comparison instead of having a card.
+- Each page has one slider under its picture (`MarkedSlider`, with labelled stops): years late on DPS, years kept on the other three (up to 20, 20 and 30). Details under the answer are always open, as small cards (`MoreSection`). FDR terms of 1, 3, 6, 9 and 18 months are chosen in the settings line. `AmountSlider` sits under the typed amount: ৳50,000 steps up to ৳20 lakh on FDR, ৳500 steps up to ৳30,000 a month on DPS and DPS vs FDR.
+- Shared layout, inputs and drawings are in `frontend/features/wealth/components/savings/`. `WealthSubNav` takes `calm` on these pages only.
+
+- DPS, FDR, Invest and Loan / EMI carry artwork (`public/wealth/calculators/*.webp`, set with `art` on `AnswerCard`): beside the title on a phone, in the picture column from 820px. The live bars next to it are in `savings-heroes.tsx`; every amount they show comes from the view models. Kept calm on purpose: DPS opens on what you get with the cost of waiting beside it, Invest compares each card with an FDR (gold with what was paid), Loan shows loan against total interest (the first and last EMI split is in the cards below), and FDR states the price rise only in the tip.
+
+### Planning pages (Retirement, Loan / EMI, CAGR)
+
+These use the same card, slider and `net-savings-math.ts` as the savings pages; view models are in `view-models/planning-view-model.ts` and words in `wealth-planning-language.ts`.
+
+- **Retirement** starts from monthly spending today, not a target amount. Spending is raised by inflation to the retirement year and multiplied by the months the fund should last (20 years unless changed). After retirement the fund is assumed to grow only as fast as prices. "Need" gives the monthly saving, "have" gives the monthly spending a current saving allows in today's prices. Profit is before tax. The `retirement` API tool still projects a plain goal amount and is no longer called by this page.
+- **Loan / EMI** uses a reducing balance, the same as `calculate_emi`. The loan amount, interest rate and years are all set on the left, with nothing hidden; the other side shows results only. Periods move in half years from 1 to 25. A running loan's start date and amount paid are optional and sit in the cards below.
+- **CAGR** matches `calculate_cagr`. It is compared with an FDR (after 10% tax) and with keeping up with prices. A fall in value is shown as a fall, with the rise needed to recover.
 
 ### Comparisons (`POST /api/v1/wealth/comparisons/{comparison_slug}/evaluate`)
 
@@ -74,6 +101,17 @@ Inflation is adjustable separately (advanced assumption) for purchasing-power co
 | `PATCH /api/v1/wealth/snapshot` | Partial update; replaces asset/liability lists when provided |
 | `GET /api/v1/wealth/dashboard` | Net worth, clarity score, asset mix, insights, saved scenarios |
 | `POST /api/v1/wealth/scenarios` | Save a tool/comparison result |
+
+### Zakat nisab
+
+`ZakatService` is the only place nisab and Zakat are calculated. Nisab is 52.5 bhori of silver (the default, the owner's decision of 24 December 2026) or 7.5 bhori of gold, priced at the saved local 22K rate that Global Markets collects. There is no fixed taka threshold.
+
+- A saved rate is used only while it is fresh (24 hours after the last successful pull). A stale rate is returned with its date but never used. With no fresh rate the status is `price_needed` until the visitor enters a price per bhori.
+- Until something is entered, the page shows a labelled example (Tk 3,00,000 in cash) with the boxes left empty.
+- Gold is entered by weight (bhori and ana, at the BAJUS-based local rate for its purity) or by value. With no fresh gold rate, only the value can be entered.
+- Wealth equal to nisab is due. Amounts below zero or not numeric are rejected with 422.
+- `gold_only` lets the page point out that the gold nisab usually applies to someone who has only gold.
+- Entries stay in memory in the browser so the visitor can go to the gold value tool and come back. Nothing is stored.
 
 ### Public context
 
@@ -96,28 +134,42 @@ Optional projection context is stored in asset/liability `metadata` so users can
 Optional identifiers such as FDR account number, DPS account number, Sanchayapatra certificate number, or loan account number are stored as context only. They are never required for the first lightweight entry.
 `/wealth/calendar` provides a lightweight money calendar for maturity dates, profit payouts, EMIs, and payoff milestones derived from snapshot context.
 
-## Sanchayapatra configuration
+## Sanchayapatra rates
 
-Sanchayapatra certificate definitions live in `backend/app/modules/wealth/sanchayapatra_config.py`.
-The calculator consumes configuration values for:
+Code: `backend/app/modules/wealth/sanchayapatra/`. Rates, slabs, tax, limits, buyers and the source notice live in the
+`sanchayapatra_rate_revisions` table and are managed at `/admin/sanchayapatra` (super admin). There are no rates in the frontend,
+and `starter.py` only fills the very first draft; visitors never see it.
 
-- internal key
-- display name
-- duration
-- default profit rate
-- compounding/profit style
-- payout frequency
-- maturity calculation method
-- enabled flag
+**Rules**
 
-Initial enabled families:
+- `calculator.py` is the only calculation. Profit is simple interest on the invested amount, after tax.
+- For certificates that pay during the term, the maturity amount is the money put in. Profit already paid is not added again.
+- The purchase date picks the revision. Past purchases keep that revision's rate.
+- Until the National Savings method above the first slab is confirmed, larger amounts show the lower result, marked "at least".
+- Early cash-in amounts are estimates.
+- A row changed outside the admin screen fails its checksum and is not served.
 
-- Family Savings Certificate
-- 5-Year Bangladesh Savings Certificate
-- Pensioner Savings Certificate
-- 3-Month Profit Based Savings Certificate
+**What visitors see**
 
-The calculation service uses these definitions for maturity date, projected profit, next payout timing, and inflation-adjusted value. Future rate or rule updates should change configuration, not the calculation engine.
+| State | When | Page |
+|-------|------|------|
+| `current` | A published revision covers today | Normal |
+| `expired` | It ended up to 60 days ago | Earlier rates, with a notice |
+| `outdated` | It ended more than 60 days ago | No new-purchase figures; past purchases still work |
+| `missing` | Nothing usable is published | No figures |
+
+**Each half-year (January and July)**
+
+1. Open `/admin/sanchayapatra`, then **Add the next period**.
+2. Enter the rates and limits, and the notice number, date and government link.
+3. Check **Review & publish**, give a reason, tick the checks and publish.
+
+Use **Correct this revision** for a mistake in a published period. The old version stays in the history.
+
+**First release**: run the migration, then publish the first revision. Until then the page shows no figures.
+
+**Saved purchases** store the rate, tax, payout and dates with the asset. My Snapshot, the money calendar and the dashboard use only
+those. An entry without a saved rate shows no income.
 
 ## Tax Planner
 
@@ -172,7 +224,7 @@ Relationships: `User` → one `MoneySnapshot` → many assets/liabilities/histor
 
 - `/wealth` — workspace landing (situations, comparisons, Money Snapshot preview)
 - `/wealth/tools/[toolSlug]` — scenario tool
-- `/tools/invest` — Investment Planner with compound-growth and investment-evaluation modes; the legacy `/wealth/tools/compound-growth` route redirects here
+- `/tools/invest` — Invest: five cards (anything, flat, land, gold, offer); the legacy `/wealth/tools/compound-growth` route redirects here
 - `/wealth/compare/[comparisonSlug]` — comparison
 - `/wealth/snapshot` — add/edit assets, liabilities, monthly savings
 - `/wealth/global-markets` — Bangladesh gold valuation, official notices when enabled, international price history and comparisons. A visitor can open a calculated amount as an editable Gold Asset or Zakat draft. The value passes within the current tab and is saved only by the existing Wealth action. [Market operations](global_markets.md)

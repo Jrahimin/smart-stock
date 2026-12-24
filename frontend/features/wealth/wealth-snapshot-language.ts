@@ -78,6 +78,7 @@ export type WealthSnapshotLanguage = {
     removeItem: (label: string) => string;
   };
   fields: Record<string, string>;
+  certificateRate: Record<"needsDate" | "unknown" | "failed" | "label" | "applied" | "use", string>;
   profitDistribution: Record<string, string>;
   goldUnits: Record<string, string>;
 };
@@ -181,9 +182,6 @@ const english: WealthSnapshotLanguage = {
     maturityDate: "End / maturity date",
     sourceTax: "Source tax (%)",
     customSourceTax: "Custom source tax (%)",
-    governmentRate: "Government default rate",
-    governmentRateHint: "Updated from configuration.",
-    defaultRate: "Default rate",
     notesOptional: "Notes (optional)",
     certificateNumber: "Certificate / SP no. (optional)",
     outstandingBalance: "Outstanding balance",
@@ -194,6 +192,14 @@ const english: WealthSnapshotLanguage = {
     loanStartOptional: "Loan start date (optional)",
     autoMaturity: "Auto from certificate term",
     optionalReference: "Optional reference",
+  },
+  certificateRate: {
+    needsDate: "Add the amount and purchase date to find the official rate.",
+    unknown: "We have no checked rate for that date. Enter the rate on your certificate.",
+    failed: "The official rate did not load. You can enter it yourself.",
+    label: "Official rate that day",
+    applied: "This entry uses it. It will not change later.",
+    use: "Use this rate",
   },
   profitDistribution: {
     maturity: "Compound at maturity",
@@ -309,9 +315,6 @@ const bangla: WealthSnapshotLanguage = {
     maturityDate: "Maturity date",
     sourceTax: "Source tax (%)",
     customSourceTax: "Custom source tax (%)",
-    governmentRate: "Government default rate",
-    governmentRateHint: "Configuration থেকে আপডেট।",
-    defaultRate: "Default rate",
     notesOptional: "Note (ঐচ্ছিক)",
     certificateNumber: "Certificate / SP no. (ঐচ্ছিক)",
     outstandingBalance: "বাকি loan amount",
@@ -322,6 +325,14 @@ const bangla: WealthSnapshotLanguage = {
     loanStartOptional: "Loan শুরুর তারিখ (ঐচ্ছিক)",
     autoMaturity: "Certificate term থেকে auto",
     optionalReference: "Reference (ঐচ্ছিক)",
+  },
+  certificateRate: {
+    needsDate: "টাকার অঙ্ক আর কেনার তারিখ দিলে সেই দিনের সরকারি rate বসে যাবে।",
+    unknown: "ওই তারিখের check করা rate আমাদের কাছে নেই। সঞ্চয়পত্রে লেখা rate-টা বসান।",
+    failed: "সরকারি rate load করা গেল না। চাইলে নিজে লিখুন।",
+    label: "ওই দিনের সরকারি rate",
+    applied: "এই rate-ই ধরা হয়েছে। পরে আর বদলাবে না।",
+    use: "এই rate বসান",
   },
   profitDistribution: {
     maturity: "Maturity-তে compound",

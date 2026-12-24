@@ -8,7 +8,9 @@ TROY_OUNCE_GRAMS = Decimal("31.1034768")
 BAJUS_URL = "https://www.bajus.org/gold-price"
 LOCAL_GOLD_PROVIDER = "Gold Price Bangladesh"
 LOCAL_GOLD_URL = "https://gold-price.bd/"
-LOCAL_GOLD_API = LOCAL_GOLD_URL + "api/gold/latest.json"
+LOCAL_METAL_APIS = {
+    metal: LOCAL_GOLD_URL + f"api/{metal}/latest.json" for metal in ("gold", "silver")
+}
 LOCAL_GOLD_QUALITY = "local_reference"
 FX_PROVIDER = "Banca d’Italia via Frankfurter"
 FX_URL = "https://frankfurter.dev/providers/bdi/"

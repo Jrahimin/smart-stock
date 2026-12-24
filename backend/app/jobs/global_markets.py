@@ -25,7 +25,7 @@ from app.modules.global_markets.ingestion import (
     scheduled_history,
     scheduled_sync,
     sync_quotes,
-    sync_local_gold,
+    sync_local_metal,
 )
 from app.modules.global_markets.providers import DHAKA, BajusNotice
 
@@ -173,9 +173,10 @@ async def main() -> None:
     async with httpx.AsyncClient(timeout=10) as client:
         if args.command == "sync":
             results = await sync_quotes(client)
-            local = await sync_local_gold(client)
-            if local not in {"disabled", "not due"}:
-                results["Bangladesh gold"] = local
+            for metal in ("gold", "silver"):
+                local = await sync_local_metal(client, metal)
+                if local not in {"disabled", "not due"}:
+                    results[f"Bangladesh {metal}"] = local
             print(results or "No feeds due")
             if any(not v.startswith("stored ") for v in results.values()):
                 raise SystemExit(1)

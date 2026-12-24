@@ -12,7 +12,7 @@ const WEALTH_TOOL_SEO_TITLES: Partial<Record<WealthToolSlug, string>> = {
   fdr: "FDR Calculator Bangladesh",
   dps: "DPS Calculator Bangladesh",
   sanchayapatra: "Sanchayapatra Calculator Bangladesh",
-  "compound-growth": "Investment Growth Calculator",
+  "compound-growth": "Investment ROI Calculator Bangladesh",
   emi: "Loan EMI Calculator Bangladesh",
   cagr: "CAGR Calculator",
   zakat: "Zakat Calculator",

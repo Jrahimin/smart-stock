@@ -1,4 +1,5 @@
 import { getSanchayapatraConfig } from "@/features/wealth/catalog/sanchayapatra-catalog";
+import { savedCertificateMoney } from "@/features/wealth/lib/saved-certificate";
 import {
   ensureAssetPlanningDates,
   formatDateLabel,
@@ -160,6 +161,11 @@ export function estimateAssetExpectedValue(asset: SnapshotDraftAsset): { expecte
     return null;
   }
 
+  if (asset.category === "SANCHAYAPATRA") {
+    const saved = savedCertificateMoney({ metadata, value: asset.value });
+    return saved ? { expectedValue: saved.returned, growth: saved.returned - principal } : null;
+  }
+
   const storedMaturity = metadataValue(metadata, "projected_maturity");
   if (storedMaturity) {
     const expectedValue = Number(storedMaturity);
@@ -168,17 +174,12 @@ export function estimateAssetExpectedValue(asset: SnapshotDraftAsset): { expecte
     }
   }
 
-  if (asset.category !== "DEPOSIT" && asset.category !== "SANCHAYAPATRA") {
+  if (asset.category !== "DEPOSIT") {
     return null;
   }
 
   const depositType = metadataValue(metadata, "deposit_type");
-  const certificateType = metadataValue(metadata, "certificate_type") || "family-savings";
-  const certificateConfig = getSanchayapatraConfig(certificateType);
-  const rate = Number(
-    metadataValue(metadata, "interest_rate") ||
-      (asset.category === "SANCHAYAPATRA" ? certificateConfig.defaultRate : 9),
-  );
+  const rate = Number(metadataValue(metadata, "interest_rate") || 9);
 
   if (depositType === "dps") {
     const paymentCount = Number(metadataValue(metadata, "payment_count"));
@@ -200,14 +201,6 @@ export function estimateAssetExpectedValue(asset: SnapshotDraftAsset): { expecte
       if (expectedValue > principal) {
         return { expectedValue, growth: expectedValue - principal };
       }
-    }
-  }
-
-  if (asset.category === "SANCHAYAPATRA" && rate && metadataValue(metadata, "purchase_date")) {
-    const years = certificateConfig.durationYears;
-    const expectedValue = lumpSumGrowth(principal, rate, years);
-    if (expectedValue > principal) {
-      return { expectedValue, growth: expectedValue - principal };
     }
   }
 
@@ -329,20 +322,16 @@ function appendProfitEvents(
 }
 
 export function estimatePeriodicProfitValue(asset: SnapshotDraftAsset) {
-  const distribution =
-    metadataValue(asset.metadata, "profit_distribution") ||
-    (asset.category === "SANCHAYAPATRA" ? getSanchayapatraConfig(metadataValue(asset.metadata, "certificate_type") || "family-savings").profitDistribution : "monthly");
+  if (asset.category === "SANCHAYAPATRA") {
+    return Math.round(savedCertificateMoney(asset)?.payout ?? 0) || null;
+  }
+  const distribution = metadataValue(asset.metadata, "profit_distribution") || "monthly";
   const months = distribution === "quarterly" ? 3 : distribution === "yearly" ? 12 : distribution === "maturity" ? 0 : 1;
   if (!months) {
     return null;
   }
   const amount = Number(asset.value);
-  const certificateType = metadataValue(asset.metadata, "certificate_type") || "family-savings";
-  const rate = Number(
-    asset.metadata.interest_rate ||
-      (asset.category === "SANCHAYAPATRA" ? getSanchayapatraConfig(certificateType).defaultRate : undefined) ||
-      9,
-  );
+  const rate = Number(asset.metadata.interest_rate || 9);
   if (!amount || !rate) {
     return null;
   }

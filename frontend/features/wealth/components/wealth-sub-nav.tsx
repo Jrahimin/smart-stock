@@ -1,8 +1,9 @@
 "use client";
 
+import { ArrowLeftRight, Calculator, ChevronDown, Clock3, Globe, House, Layers, ReceiptText, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { DashboardLocaleSwitcher } from "@/features/market-dashboard/components/dashboard-locale-switcher";
 import { WealthGuideLauncher } from "@/features/guide/components/wealth-guide-launcher";
@@ -16,62 +17,76 @@ type WealthSubNavKey = "overview" | "taxPlanner" | "snapshot" | "timeTravel" | "
 const WEALTH_SUB_NAV_ITEMS: Array<{
   href: string;
   key: WealthSubNavKey;
-  icon: string;
   match: (path: string) => boolean;
 }> = [
-  { href: "/wealth", key: "overview", icon: "⌂", match: (path: string) => path === "/wealth" },
+  { href: "/wealth", key: "overview", match: (path: string) => path === "/wealth" },
   {
     href: "/wealth/tools/tax-planner",
     key: "taxPlanner",
-    icon: "◇",
     match: (path: string) => path.startsWith("/wealth/tools/tax-planner"),
   },
   {
     href: "/wealth/snapshot",
     key: "snapshot",
-    icon: "◈",
     match: (path: string) => path.startsWith("/wealth/snapshot"),
   },
   {
     href: "/wealth/calendar",
     key: "timeTravel",
-    icon: "◷",
     match: (path: string) => path.startsWith("/wealth/calendar"),
   },
   {
     href: "/wealth/compare/dps-vs-fdr",
     key: "compare",
-    icon: "⇄",
     match: (path: string) => path.startsWith("/wealth/compare"),
   },
-  { href: "/wealth/global-markets", key: "globalMarkets", icon: "◎", match: (path) => path.startsWith("/wealth/global-markets") },
+  { href: "/wealth/global-markets", key: "globalMarkets", match: (path) => path.startsWith("/wealth/global-markets") },
 ] as const;
+
+const ICONS: Record<WealthSubNavKey, ReactNode> = {
+  overview: <House size={15} />,
+  globalMarkets: <Globe size={15} />,
+  taxPlanner: <ReceiptText size={15} />,
+  snapshot: <WalletCards size={15} />,
+  timeTravel: <Clock3 size={15} />,
+  compare: <ArrowLeftRight size={15} />,
+};
 
 export function WealthSubNav({ locale }: { locale?: AppLocale }) {
   const pathname = usePathname();
   const language = getWealthLandingLanguage(locale ?? "en");
+  // Menus stay in English in both languages.
+  const menu = getWealthLandingLanguage("en").nav;
   const [overview, taxPlanner, snapshot, calendar, compare, markets] = WEALTH_SUB_NAV_ITEMS;
+  const navRef = useRef<HTMLElement>(null);
+
+  // The menu is a single scrolling row on phones, so bring the current page into view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && active) nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left - 4;
+  }, [pathname]);
 
   return (
     <div className="wealth-sub-nav-shell">
       <span className="wealth-sub-nav-brand">
         <span aria-hidden="true" className="wealth-sub-nav-brand-icon">
-          ◆
+          <Layers size={15} />
         </span>
-        <span className="wealth-sub-nav-brand-text">{locale === "bn" ? "সম্পদ পরিকল্পনা" : "Wealth Workspace"}</span>
+        <span className="wealth-sub-nav-brand-text">Wealth Workspace</span>
       </span>
 
       <span aria-hidden="true" className="wealth-sub-nav-divider" />
 
-      <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" data-guide="wealth-menu">
-        <WealthSubNavLink item={overview} label={language.nav[overview.key]} pathname={pathname} />
-        <WealthSubNavLink item={markets} label={language.nav.globalMarkets} pathname={pathname} />
-        <WealthCalculatorsNavItem copy={language.nav} pathname={pathname} />
-        <WealthSubNavLink item={taxPlanner} label={language.nav[taxPlanner.key]} pathname={pathname} guideId="wealth-tax-planner" />
+      <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" data-guide="wealth-menu" ref={navRef}>
+        <WealthSubNavLink item={overview} label={menu[overview.key]} pathname={pathname} />
+        <WealthSubNavLink item={markets} label={menu.globalMarkets} pathname={pathname} />
+        <WealthCalculatorsNavItem copy={menu} pathname={pathname} />
+        <WealthSubNavLink item={taxPlanner} label={menu[taxPlanner.key]} pathname={pathname} guideId="wealth-tax-planner" />
         <span data-guide="wealth-other-tools" className="wealth-sub-nav-guide-group">
-          <WealthSubNavLink item={snapshot} label={language.nav[snapshot.key]} pathname={pathname} />
-          <WealthSubNavLink item={calendar} label={language.nav[calendar.key]} pathname={pathname} />
-          <WealthSubNavLink item={compare} label={language.nav[compare.key]} pathname={pathname} />
+          <WealthSubNavLink item={snapshot} label={menu[snapshot.key]} pathname={pathname} />
+          <WealthSubNavLink item={calendar} label={menu[calendar.key]} pathname={pathname} />
+          <WealthSubNavLink item={compare} label={menu[compare.key]} pathname={pathname} />
         </span>
       </nav>
 
@@ -110,7 +125,7 @@ function WealthSubNavLink({
       data-guide={guideId}
     >
       <span aria-hidden="true" className="wealth-sub-nav-inline-icon">
-        {item.icon}
+        {ICONS[item.key]}
       </span>
       <span className="wealth-sub-nav-item-label">{label}</span>
     </Link>
@@ -175,13 +190,13 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
         type="button"
       >
         <span aria-hidden="true" className="wealth-sub-nav-inline-icon">
-          {activeCalculator?.icon ?? "✦"}
+          <Calculator size={15} />
         </span>
         <span className="wealth-sub-nav-trigger-label">
           {activeCalculator ? `${copy.calculators} · ${activeCalculator.label}` : copy.calculators}
         </span>
         <span aria-hidden="true" className="wealth-sub-nav-chevron">
-          ▾
+          <ChevronDown size={14} />
         </span>
       </button>
 
@@ -200,9 +215,6 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
                   role="menuitem"
                 >
                   <span className="wealth-sub-nav-menu-label">{item.label}</span>
-                  <span aria-hidden="true" className="wealth-sub-nav-menu-icon">
-                    {item.icon}
-                  </span>
                 </Link>
               );
             })}

@@ -1,0 +1,59 @@
+/* The live half of the DPS, FDR, Invest and Loan heroes. Colours come from the page in savings.module.css. */
+.live { --rule: color-mix(in srgb, var(--soft) 32%, transparent); display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.head { align-content: center; display: grid; gap: 8px; min-width: 0; }
+.head > p { color: var(--soft); font-size: 1.05rem; line-height: 1.4; margin: 0; }
+.head > strong { color: var(--gold-ink); display: block; font-size: 1.6rem; font-weight: 750; line-height: 1.2; }
+.head[data-tone="green"] > strong { color: var(--accent); }
+.head[data-tone="coral"] > strong { color: var(--coral-ink); }
+[data-art="sanchayapatra"] .head > p { font-size: 1.18rem; }
+[data-art="sanchayapatra"] .head > strong { font-size: 2.1rem; }
+
+.muted { --tone: var(--stone-t1); }
+.green { --tone: var(--bar-green-2); }
+.gold { --tone: var(--bar-gold-2); }
+.coral { --tone: var(--bar-coral-2); }
+
+.row { display: grid; gap: 8px; min-width: 0; }
+.row p { align-items: baseline; display: flex; min-height: 1.6rem; gap: 4px 12px; justify-content: space-between; line-height: 1.25; margin: 0; }
+.row p > span { font-size: 1rem; font-weight: 550; }
+.row p > b { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+
+.bar { background: var(--groove); border-radius: 7px; display: flex; height: 12px; min-width: 0; overflow: hidden; }
+.bar > div { background: var(--tone); flex: none; transition: width 0.25s ease-out; }
+.bar > div + div { box-shadow: inset 2px 0 var(--surface); }
+.hatched { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--gold-ink) 50%, transparent) 0 1.5px, transparent 1.5px 7px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-ink) 40%, transparent); }
+
+.figure > span { align-items: center; display: inline-flex; gap: 8px; }
+.figure i { background: var(--tone); border-radius: 3px; flex: none; height: 11px; width: 11px; }
+
+.figure { font-size: 1.5rem; line-height: 1.2; min-width: 0; }
+.figure > span { color: var(--soft); font-size: 1rem; }
+.figure > b { display: block; font-weight: 750; letter-spacing: -0.01em; white-space: nowrap; }
+.goldText { color: var(--gold-ink); }
+.coralText { color: var(--coral-ink); }
+
+.duo { display: flex; flex-wrap: wrap; gap: 10px 40px; }
+
+.sum { align-items: end; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.plus { color: var(--soft); font-size: 1.4rem; line-height: 1.3; }
+@container (min-width: 820px) {
+  .live { gap: 13px; }
+  /* The loan form is the taller half, so these parts spread down to meet its EMI. */
+  [data-art="loan"] .live { align-content: space-between; gap: 20px; height: 100%; padding-bottom: 14px; }
+  .head { min-height: calc(var(--art-w) * var(--art-ratio) - 6px); padding-right: calc(var(--art-w) + 20px); }
+  [data-art="sanchayapatra"] .head { min-height: calc(var(--art-w) * var(--art-ratio) + 4px); }
+  .head > strong { font-size: 1.9rem; }
+  [data-art="sanchayapatra"] .head > p { font-size: 1.28rem; }
+  [data-art="sanchayapatra"] .head > strong { font-size: 2.45rem; }
+  .large { font-size: 2.1rem; }
+  .row p { min-height: 1.85rem; }
+  .row p > b { font-size: 1.35rem; }
+  .row p > span { font-size: 1.05rem; }
+  .figure { font-size: 1.7rem; }
+  /* The safe stands on the left here, with the two amounts stacked beside it. */
+  .sum { align-content: center; gap: 4px; grid-template-columns: minmax(0, 1fr); min-height: calc(var(--art-w) * var(--art-ratio)); padding-left: calc(var(--art-w) + 28px); }
+  .plus { align-items: center; display: flex; gap: 12px; }
+  .plus::before, .plus::after { background: var(--rule); content: ""; flex: 1; height: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .live * { transition: none !important; } }

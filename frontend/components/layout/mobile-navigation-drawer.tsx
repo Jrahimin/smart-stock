@@ -23,11 +23,9 @@ import {
   adminNavigationItems,
   isNavigationItemActive,
   marketNavigationItems,
-  navigationLabel,
 } from "@/lib/navigation/terminal-navigation-config";
 
 type MobileNavigationDrawerProps = {
-  locale?: string;
   guide?: ReactNode;
   guideTitleId?: string;
   guideStep?: "menu";
@@ -45,7 +43,6 @@ function renderMarketNavLink(
   item: (typeof marketNavigationItems)[number],
   pathname: string,
   onNavigate: (href: string) => void,
-  locale = "en",
 ) {
   const Icon = item.icon;
   const isActive = isNavigationItemActive(pathname, item.href);
@@ -60,13 +57,12 @@ function renderMarketNavLink(
       onNavigate={() => onNavigate(item.href)}
     >
       <Icon aria-hidden="true" className={`terminal-nav-icon terminal-nav-icon-${item.tone}`} size={18} />
-      <span>{navigationLabel(item.label, locale)}</span>
+      <span>{item.label}</span>
     </Link>
   );
 }
 
 export function MobileNavigationDrawer({
-  locale = "en",
   guide,
   guideStep,
   guideTitleId,
@@ -189,7 +185,7 @@ export function MobileNavigationDrawer({
           <nav aria-label="Primary navigation" className="mobile-nav-drawer-navigation" data-guide="primary-navigation">
             {canAccessAdmin ? (
               <section className="mobile-nav-drawer-section">
-                <p className="mobile-nav-drawer-section-label terminal-nav-section-label-ops">{locale === "bn" ? "পরিচালনা" : "Operations"}</p>
+                <p className="mobile-nav-drawer-section-label terminal-nav-section-label-ops">Operations</p>
                 <div className="terminal-nav-ops-group">
                   <div className="mobile-nav-ops-row">
                     <Link
@@ -199,7 +195,7 @@ export function MobileNavigationDrawer({
                       onNavigate={() => onNavigate("/admin")}
                     >
                       <ShieldCheck aria-hidden="true" className="terminal-nav-icon terminal-nav-icon-blue" size={18} />
-                      <span>{locale === "bn" ? "পরিচালনা" : "Operations"}</span>
+                      <span>Operations</span>
                     </Link>
                     <button
                       aria-expanded={opsExpanded}
@@ -225,7 +221,7 @@ export function MobileNavigationDrawer({
                             onNavigate={() => onNavigate(item.href)}
                           >
                             <Icon aria-hidden="true" size={14} />
-                            <span>{navigationLabel(item.label, locale)}</span>
+                            <span>{item.label}</span>
                           </Link>
                         );
                       })}
@@ -237,8 +233,8 @@ export function MobileNavigationDrawer({
             ) : null}
 
             <section className="mobile-nav-drawer-section" data-dashboard-guide-group="wealth">
-              <p className="mobile-nav-drawer-section-label terminal-nav-section-label-wealth">{locale === "bn" ? "সম্পদ" : "Wealth"}</p>
-              <WealthWorkspaceNavPill locale={locale} collapsed={false} isActive={isWealthActive} onNavigate={() => onNavigate("/wealth")} />
+              <p className="mobile-nav-drawer-section-label terminal-nav-section-label-wealth">Wealth</p>
+              <WealthWorkspaceNavPill collapsed={false} isActive={isWealthActive} onNavigate={() => onNavigate("/wealth")} />
               {guideActive && <div data-tour-wealth-artwork="" />}
             </section>
 
@@ -246,16 +242,16 @@ export function MobileNavigationDrawer({
               <p className="mobile-nav-drawer-section-label terminal-nav-section-label-market">Smart Stock</p>
               {marketNavigationItems
                 .filter((item) => !TRADING_WORKSPACE_HREFS.has(item.href))
-                .map((item) => renderMarketNavLink(item, pathname, onNavigate, locale))}
+                .map((item) => renderMarketNavLink(item, pathname, onNavigate))}
               <div className="mobile-nav-trading-workspace-guide" data-guide="trading-workspace">
                 {marketNavigationItems
                   .filter((item) => TRADING_WORKSPACE_HREFS.has(item.href))
-                  .map((item) => renderMarketNavLink(item, pathname, onNavigate, locale))}
+                  .map((item) => renderMarketNavLink(item, pathname, onNavigate))}
               </div>
             </section>
 
             <section className="mobile-nav-drawer-section">
-              <p className="mobile-nav-drawer-section-label">{locale === "bn" ? "অ্যাকাউন্ট" : "Account"}</p>
+              <p className="mobile-nav-drawer-section-label">Account</p>
               {!storeHydrated || isLoading ? null : isAuthenticated && user ? (
                 <>
                   <Link
@@ -294,7 +290,7 @@ export function MobileNavigationDrawer({
             </section>
 
             <section className="mobile-nav-drawer-section">
-              <p className="mobile-nav-drawer-section-label">{locale === "bn" ? "সেটিংস" : "Settings"}</p>
+              <p className="mobile-nav-drawer-section-label">Settings</p>
               <SidebarThemeToggle collapsed={false} ready={storeHydrated} />
             </section>
           </nav>

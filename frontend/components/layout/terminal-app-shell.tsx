@@ -181,7 +181,6 @@ export function TerminalAppShell({ children, dashboardLocale = DEFAULT_LOCALE }:
         guide={guideInDrawer ? guideCard : null}
         guideTitleId={guideInDrawer ? DASHBOARD_GUIDE_TITLE_ID : undefined}
         guideStep={guideInDrawer ? "menu" : undefined}
-        locale={dashboardLocale}
         isOpen={isMobileNavigationOpen}
         menuButtonRef={menuButtonRef}
         onClose={handleMobileNavClose}
@@ -230,7 +229,6 @@ export function TerminalAppShell({ children, dashboardLocale = DEFAULT_LOCALE }:
         </div>
         <div className="terminal-sidebar-primary">
           <TerminalSidebarNav
-            locale={dashboardLocale}
             collapsed={isSidebarCollapsed}
             pathname={pathname}
             onNavigate={activeGuide ? handleMenuDestination : undefined}

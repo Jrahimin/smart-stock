@@ -1,512 +1,414 @@
 "use client";
 
+import { ExternalLink, ShieldCheck, Users } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { WealthProjectionSection } from "@/features/wealth/components/wealth-projection-section";
-import { WealthSaveSnapshotCard } from "@/features/wealth/components/wealth-save-snapshot-card";
-import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
-import { getCalculatorAccountIdentifierLabel } from "@/features/wealth/lib/calculator-snapshot";
-import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
-import {
-  SANCHAYAPATRA_CERTIFICATE_OPTIONS,
-  buildSanchayapatraMetadata,
-  getSanchayapatraConfig,
-} from "@/features/wealth/catalog/sanchayapatra-catalog";
-import { appendLocalScenarioTitle, readLocalMoneySnapshot, saveLocalMoneySnapshotDraft } from "@/features/wealth/lib/local-money-snapshot";
-import { useWealthTool } from "@/features/wealth/hooks/use-wealth-tool";
-import type { WealthToolCalculateResponse } from "@/features/wealth/types/wealth-types";
-import { formatWealthCurrency } from "@/features/wealth/view-models/wealth-view-model";
 import { useAuth } from "@/features/auth/context/auth-context";
+import { WEALTH_TOOL_CONFIG } from "@/features/wealth/catalog/wealth-catalog";
+import {
+  AmountSlider,
+  fillSentence,
+  MarkedSlider,
+  MoneyInput,
+  percentText,
+  Segmented,
+  useNumberField,
+} from "@/features/wealth/components/savings/savings-inputs";
+import { BarRow, GapBar, HeroHead, HeroPicture } from "@/features/wealth/components/savings/savings-heroes";
+import {
+  AnswerCard,
+  BigAnswer,
+  HeroImage,
+  MoreSection,
+  SaveBlock,
+  SavingsPage,
+  SettingsLine,
+  SplitFigures,
+  TipRow,
+  type HeroArt,
+} from "@/features/wealth/components/savings/savings-page";
+import styles from "@/features/wealth/components/savings/savings.module.css";
+import { useCertificateCalculation, useCertificateRates } from "@/features/wealth/hooks/use-certificate";
+import {
+  appendLocalScenarioTitle,
+  readLocalMoneySnapshot,
+  saveLocalMoneySnapshotDraft,
+} from "@/features/wealth/lib/local-money-snapshot";
+import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
+import type {
+  CalculateCertificateRequest,
+  CertificateCalculation,
+  CertificateKey,
+  CertificateRates,
+  CertificateResult,
+  LimitProblem,
+} from "@/features/wealth/types/sanchayapatra-types";
+import {
+  certificateAmountRange,
+  certificateMetadata,
+  readCertificateResult,
+} from "@/features/wealth/view-models/sanchayapatra-view-model";
+import { formatDay, formatShortDay, getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
 import { saveWealthScenario } from "@/lib/api/wealth-api";
-import { getWealthToolsLanguage } from "@/features/wealth/wealth-tools-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
-type PlannerMode = "income" | "wealth";
+const CARD_ART: Record<CertificateKey, HeroArt> = {
+  "family-savings": "family",
+  "pensioner-savings": "pensioner",
+  "three-month-profit": "quarter",
+  "five-year-bangladesh": "five-year",
+};
+const OFFICIAL_SITE = "https://nationalsavings.gov.bd";
 
-const JOURNEY_STOP_KEYS = [
-  { key: "purchase" as const, labelKey: "journeyPurchase" as const },
-  { key: "first-payment" as const, labelKey: "journeyFirstPayment" as const },
-  { key: "passive-income" as const, labelKey: "journeyPassiveIncome" as const },
-  { key: "maturity" as const, labelKey: "journeyMaturity" as const },
-] as const;
+export function SanchayapatraToolWorkspace({ initialRates, locale }: { initialRates: CertificateRates | null; locale: AppLocale }) {
+  const rates = useCertificateRates(initialRates);
+  const copy = getWealthSavingsLanguage(locale).sanchayapatra;
 
-export function SanchayapatraToolWorkspace({ locale }: { locale: AppLocale }) {
-  const copy = getWealthToolsLanguage(locale);
+  if (!rates.data) {
+    return (
+      <SavingsPage locale={locale}>
+        <div aria-busy={rates.isPending} className={styles.card} style={{ minHeight: 320 }}>
+          {rates.isError ? (
+            <div className={styles.words}>
+              <h1>{copy.title[1]}</h1>
+              <p className={styles.error} role="alert">{copy.loadFailed}</p>
+              <button className={styles.primaryButton} onClick={() => void rates.refetch()} type="button">{copy.retry}</button>
+            </div>
+          ) : null}
+        </div>
+      </SavingsPage>
+    );
+  }
+  if (rates.data.state === "missing" || rates.data.state === "outdated" || rates.data.certificates.length === 0) {
+    return (
+      <SavingsPage locale={locale}>
+        <div className={styles.card}>
+          <div className={styles.words}>
+            <h1>{copy.missingTitle}</h1>
+            <p className={styles.sentence}>{copy.missingBody}</p>
+            <div className={styles.linkList}>
+              <a className={styles.primaryButton} href={rates.data.source?.url ?? OFFICIAL_SITE} rel="noreferrer" target="_blank">{copy.officialSite}</a>
+              <Link className={styles.quietButton} href="/wealth/tools/fdr">{copy.meanwhileFdr}</Link>
+            </div>
+          </div>
+        </div>
+      </SavingsPage>
+    );
+  }
+  return <CertificateCalculator locale={locale} rates={rates.data} />;
+}
+
+function openingAnswer(rates: CertificateRates, example: CertificateResult): CertificateCalculation | null {
+  if (!rates.revision_id || !rates.effective_from || !rates.effective_to) return null;
+  return {
+    ...example,
+    revision_id: rates.revision_id,
+    rate_state: rates.state === "current" ? "current" : "expired",
+    effective_from: rates.effective_from,
+    effective_to: rates.effective_to,
+    purchase_date: rates.as_of,
+  };
+}
+
+function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: CertificateRates }) {
+  const language = getWealthSavingsLanguage(locale);
+  const copy = language.sanchayapatra;
   const { isAuthenticated } = useAuth();
-  const [mode, setMode] = useState<PlannerMode>("income");
-  const [certificateType, setCertificateType] = useState("family-savings");
-  const [principal, setPrincipal] = useState("1000000");
+  const [picked, setPicked] = useState<CertificateKey>("family-savings");
+  const amount = useNumberField(String(Number(rates.example_principal)), { min: 1 });
+  const heldTotal = useNumberField("0");
+  const heldSame = useNumberField("0");
   const [purchaseDate, setPurchaseDate] = useState("");
-  const [sourceTaxPreset, setSourceTaxPreset] = useState("10");
-  const [customSourceTax, setCustomSourceTax] = useState("10");
-  const [inflationRate, setInflationRate] = useState<string>(WEALTH_DEFAULT_RATES.inflation);
-  const [accountIdentifier, setAccountIdentifier] = useState("");
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [wantsJoint, setWantsJoint] = useState(false);
+  const [keep, setKeep] = useState<number | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [account, setAccount] = useState("");
 
-  const certificateConfig = useMemo(() => getSanchayapatraConfig(certificateType), [certificateType]);
+  const certificate = rates.certificates.find((item) => item.key === picked) ?? rates.certificates[0];
+  const joint = wantsJoint && certificate.joint_limit !== null;
+  const range = certificateAmountRange(certificate, joint);
+  const request: CalculateCertificateRequest = {
+    certificate_type: certificate.key,
+    principal: amount.value,
+    ...(purchaseDate ? { purchase_date: purchaseDate } : {}),
+    ...(joint ? { joint } : {}),
+    ...(heldTotal.value ? { held_total: heldTotal.value } : {}),
+    ...(heldSame.value ? { held_same: heldSame.value } : {}),
+  };
+  // The opening amount comes with the rates, so the first view and each card answer at once.
+  const example = Object.keys(request).length === 2 && amount.value === Number(rates.example_principal) ? certificate.example : null;
+  const known = useMemo(() => (example ? openingAnswer(rates, example) : null), [example, rates]);
+  const calculation = useCertificateCalculation(known ? null : request);
+  // While a new answer loads, keep the last one for this certificate rather than an empty space.
+  const [last, setLast] = useState<CertificateCalculation | null>(known);
+  const fresh = known ?? (calculation.settled ? calculation.data ?? null : null);
+  if (fresh && fresh !== last) setLast(fresh);
+  const shown = fresh ?? (last?.certificate_type === certificate.key ? last : null);
+  const saved = fresh;
 
-  const inputs = useMemo(() => {
-    const payload: Record<string, string> = {
-      certificate_type: certificateType,
-      principal,
-      source_tax_preset: sourceTaxPreset,
-      profit_distribution_type: "configured",
-    };
-    if (purchaseDate) {
-      payload.purchase_date = purchaseDate;
-    }
-    if (sourceTaxPreset === "custom") {
-      payload.source_tax_rate = customSourceTax;
-    }
-    return payload;
-  }, [certificateType, customSourceTax, principal, purchaseDate, sourceTaxPreset]);
+  const money = (value: number | string) => formatTaka(value, locale);
+  const date = (iso: string) => formatDay(iso, locale);
+  const lakh = (value: string | number) => language.shortTaka(Number(value));
+  const name = locale === "bn" ? certificate.name_bn : certificate.name_en;
+  const buyers = locale === "bn" ? certificate.buyers_bn : certificate.buyers_en;
+  const payout = certificate.payout_months ?? 0;
+  const view = shown ? readCertificateResult(shown, keep ?? shown.tenure_years) : null;
+  const keptYears = view ? language.years(view.kept) : "";
+  const invalid = amount.invalid || heldTotal.invalid || heldSame.invalid;
+  const problem = invalid ? null : fresh?.limit_problem ?? null;
+  const error = invalid
+    ? language.common.amountError
+    : calculation.errorCode && !known
+      ? calculation.errorCode === "SANCHAYAPATRA_RATE_UNKNOWN" ? copy.unknownDate : copy.calculationFailed
+      : problem ? problemText(problem) : null;
 
-  const assumptions = useMemo(
-    () => ({
-      country_code: "BD",
-      inflation_rate: inflationRate ? Number(inflationRate) : undefined,
-    }),
-    [inflationRate],
-  );
-
-  const { result, isLoading, isError } = useWealthTool("sanchayapatra", inputs, assumptions);
-
-  const projection = useMemo(() => {
-    if (!result) {
-      return null;
-    }
-    const assumptionsUsed = result.assumptions_used ?? {};
-    const investment = Number(principal) || 0;
-    const maturityValue = Number(result.headline_value) || 0;
-    const earnedReturn = Math.max(maturityValue - investment, 0);
-    const returnShare = maturityValue > 0 ? (earnedReturn / maturityValue) * 100 : 0;
-    const capitalShare = Math.max(100 - returnShare, 0);
-    const inflationAdjusted = findMetricValue(result, "inflation-adjusted");
-    const rawPayout = assumptionsUsed.next_payment_amount ?? findMetricValue(result, "profit");
-    const normalizedPayout = rawPayout != null ? Number(rawPayout) : null;
-    const payoutLabel = resolvePayoutLabel(result, locale);
-
-    return {
-      assumptionsUsed,
-      capitalShare,
-      earnedReturn,
-      inflationAdjusted: inflationAdjusted != null ? Number(inflationAdjusted) : null,
-      investment,
-      maturityValue,
-      payoutAmount: normalizedPayout != null && !Number.isNaN(normalizedPayout) ? normalizedPayout : null,
-      payoutLabel,
-      returnShare,
-    };
-  }, [principal, result, locale]);
-
-  function handleCertificateChange(nextType: string) {
-    const config = getSanchayapatraConfig(nextType);
-    setCertificateType(nextType);
-    setSourceTaxPreset(config.defaultSourceTax);
-    setCustomSourceTax(config.defaultSourceTax);
+  function problemText({ allowed, code }: LimitProblem) {
+    if (code === "below_minimum" && allowed) return copy.belowMinimum(money(allowed).replace("৳", ""));
+    if (!allowed) return copy.noRoom;
+    if (code === "above_combined_limit" && heldTotal.value) return copy.aboveCombined(lakh(allowed));
+    return heldSame.value ? copy.aboveLimit(lakh(allowed)) : copy.aboveLimitFresh(lakh(allowed), joint);
   }
 
-  async function handleSaveCertificate() {
-    if (!result) {
-      return;
-    }
+  function choose(key: CertificateKey) {
+    setPicked(key);
+    setKeep(null);
+    // "Of these, how much of this kind" was about the other certificate.
+    heldSame.set("0");
+  }
 
-    const config = getSanchayapatraConfig(certificateType);
+  function addToSnapshot() {
+    if (!saved) return;
     const current = readLocalMoneySnapshot();
-    const metadata = {
-      ...buildSanchayapatraMetadata(certificateType),
-      ...(purchaseDate ? { purchase_date: purchaseDate } : {}),
-      ...(sourceTaxPreset === "custom" ? { source_tax_rate: customSourceTax } : { source_tax_preset: sourceTaxPreset }),
-      ...(accountIdentifier.trim() ? { account_identifier: accountIdentifier.trim() } : {}),
-    };
-
     saveLocalMoneySnapshotDraft({
       monthly_savings: current.monthly_savings,
       assets: [
         ...current.assets,
         {
           category: "SANCHAYAPATRA",
-          label: config.displayName,
-          value: Number(principal),
-          metadata,
+          label: copy.savedLabel(name),
+          value: Number(saved.principal),
+          metadata: { ...certificateMetadata(saved), ...(account.trim() ? { account_identifier: account.trim() } : {}) },
         },
       ],
       liabilities: current.liabilities,
     });
+    appendLocalScenarioTitle(WEALTH_TOOL_CONFIG.sanchayapatra.title);
+  }
 
-    appendLocalScenarioTitle("Government Savings Planner");
-    if (isAuthenticated) {
+  async function saveScenario() {
+    if (isAuthenticated && saved) {
       await saveWealthScenario({
         scenario_type: "TOOL",
         slug: "sanchayapatra",
-        title: "Government Savings Planner",
-        input_json: inputs,
-        output_json: result,
+        title: WEALTH_TOOL_CONFIG.sanchayapatra.title,
+        input_json: { ...request, purchase_date: saved.purchase_date },
+        output_json: saved,
       });
     }
-
-    setSaveMessage(copy.sanchayapatra.saveMessage);
+    appendLocalScenarioTitle(WEALTH_TOOL_CONFIG.sanchayapatra.title);
   }
 
   return (
-    <section className="wealth-tool-workspace wealth-sp-planner">
-      <WealthSubNav locale={locale} />
+    <SavingsPage locale={locale}>
+      <fieldset className={styles.certificates}>
+        <legend className={styles.srOnly}>{copy.choose}</legend>
+        {rates.certificates.map((item) => (
+          <label className={styles.certificate} key={item.key}>
+            <input checked={item.key === certificate.key} name="certificate" onChange={() => choose(item.key)} type="radio" value={item.key} />
+            <HeroImage art={CARD_ART[item.key]} className={styles.certificateArt} />
+            <span className={styles.certificateText}>
+              <b>{locale === "bn" ? item.name_bn : item.name_en}</b>
+              <strong>{copy.pays[item.payout_months ?? 0]}</strong>
+              <small>
+                <span className={styles.audience}>{locale === "bn" ? item.audience_bn : item.audience_en} · </span>
+                {copy.cardYears(language.years(item.tenure_years))} · {percentText(Number(item.card_rate), locale)}
+              </small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
 
-      <header className="wealth-hero-card wealth-sp-hero">
-        <div>
-          <p className="eyebrow">{copy.sanchayapatra.eyebrow}</p>
-          <h1>{copy.sanchayapatra.title}</h1>
-          <p>{copy.sanchayapatra.description}</p>
-        </div>
-        <div className="wealth-sp-mode-toggle" aria-label={copy.sanchayapatra.eyebrow}>
-          <button
-            className={mode === "income" ? "wealth-sp-mode-active" : ""}
-            onClick={() => setMode("income")}
-            type="button"
-          >
-            {copy.sanchayapatra.income}
-          </button>
-          <button
-            className={mode === "wealth" ? "wealth-sp-mode-active" : ""}
-            onClick={() => setMode("wealth")}
-            type="button"
-          >
-            {copy.sanchayapatra.wealth}
-          </button>
-        </div>
-      </header>
-
-      <div className="wealth-sp-stage">
-        <section className="wealth-panel wealth-sp-control-panel">
-          <div className="wealth-sp-primary-inputs">
-            <label className="wealth-field">
-              <span>{copy.sanchayapatra.certificate}</span>
-              <select onChange={(event) => handleCertificateChange(event.target.value)} value={certificateType}>
-                {SANCHAYAPATRA_CERTIFICATE_OPTIONS.map((certificate) => (
-                  <option key={certificate.value} value={certificate.value}>
-                    {certificate.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="wealth-field wealth-sp-large-field">
-              <span>{copy.sanchayapatra.investment}</span>
-              <input inputMode="decimal" onChange={(event) => setPrincipal(event.target.value)} value={principal} />
-            </label>
-            <label className="wealth-field wealth-field-optional">
-              <span>{copy.sanchayapatra.purchaseDate}</span>
-              <input onChange={(event) => setPurchaseDate(event.target.value)} type="date" value={purchaseDate} />
-            </label>
-          </div>
-
-          <article className="wealth-sp-rate-info" aria-label="Government rate information">
-            <span>{copy.sanchayapatra.governmentRate}</span>
-            <strong>{certificateConfig.defaultRate}%</strong>
-            <small>{copy.sanchayapatra.configuredRate}</small>
-          </article>
-
-          <WealthProjectionSection
-            accountIdentifier={accountIdentifier}
-            accountIdentifierLabel={getCalculatorAccountIdentifierLabel("sanchayapatra", locale)}
-            customSourceTax={customSourceTax}
-            inflationRate={inflationRate}
-            onAccountIdentifierChange={setAccountIdentifier}
-            onCustomSourceTaxChange={setCustomSourceTax}
-            onInflationRateChange={setInflationRate}
-            onSourceTaxPresetChange={setSourceTaxPreset}
-            showInflation
-            showSourceTax
-            sourceTaxPreset={sourceTaxPreset}
-            title={copy.common.detailsTitle}
-            hint={copy.common.detailsHint}
+      <AnswerCard
+        art="sanchayapatra"
+        error={null}
+        picture={view ? (
+          <HeroPicture>
+            <HeroHead tone={view.gain < 0 ? "coral" : "green"}><p>{copy.totalProfit(keptYears)}</p><strong>{money(view.gain)}</strong></HeroHead>
+            <BarRow label={copy.pictureStart} value={money(view.principal)}><GapBar muted of={Math.max(view.total, view.principal)} value={view.principal} /></BarRow>
+            <BarRow label={copy.pictureTotal(view.paidOut)} value={money(view.total)}><GapBar of={Math.max(view.total, view.principal)} value={view.total} /></BarRow>
+            {view.years.length > 1 ? (
+              <MarkedSlider
+                label={copy.slider}
+                marks={view.years.map((row) => ({ label: formatLocalNumber(row.years, locale), value: row.years }))}
+                max={view.years.length}
+                min={1}
+                now={copy.sliderNow(keptYears, view.full)}
+                onChange={setKeep}
+                value={view.kept}
+                valueText={keptYears}
+              />
+            ) : null}
+          </HeroPicture>
+        ) : null}
+        settings={(
+          <SettingsLine
+            action={copy.settingsAction}
             locale={locale}
-          />
-        </section>
-
-        <section className="wealth-panel wealth-sp-result-panel">
-          {isLoading ? <p className="wealth-muted-copy">{copy.common.updating}</p> : null}
-          {isError ? <p className="wealth-error-copy">{copy.common.calculationError}</p> : null}
-          {result && projection ? (
-            <>
-              <div className="wealth-result-hero">
-                <p className="eyebrow">{copy.sanchayapatra.maturityEyebrow}</p>
-                <h2>{formatWealthCurrency(projection.maturityValue)}</h2>
-                <p className="wealth-result-summary">
-                  {buildHeadlineSummary(mode, projection.investment, projection.maturityValue, certificateConfig, copy.sanchayapatra)}
-                </p>
+            onToggle={setSettingsOpen}
+            open={settingsOpen}
+            summary={view && shown ? copy.settings(percentText(view.rate, locale), view.taxed, shown.rate_state) : ""}
+          >
+            <label className={styles.settingField}>
+              <span>{copy.purchaseDate}<small>{copy.purchaseDateHint}</small></span>
+              <span className={styles.pill}>
+                <input
+                  className={styles.dateField}
+                  max={rates.as_of}
+                  min={rates.earliest_purchase_date ?? undefined}
+                  onChange={(event) => setPurchaseDate(event.target.value)}
+                  type="date"
+                  value={purchaseDate}
+                />
+              </span>
+            </label>
+            <div className={styles.settingField}>
+              <span>{copy.heldTotal}</span>
+              <MoneyInput invalid={heldTotal.invalid} label={copy.heldTotal} locale={locale} onChange={heldTotal.set} value={heldTotal.raw} />
+            </div>
+            <div className={styles.settingField}>
+              <span>{copy.heldSame(name)}</span>
+              <MoneyInput invalid={heldSame.invalid} label={copy.heldSame(name)} locale={locale} onChange={heldSame.set} value={heldSame.raw} />
+            </div>
+            {certificate.joint_limit !== null ? (
+              <div className={styles.settingField}>
+                <span>{copy.ownership}</span>
+                <Segmented
+                  label={copy.ownership}
+                  onChange={(value) => setWantsJoint(value === "joint")}
+                  options={[{ label: copy.single, value: "single" }, { label: copy.joint, value: "joint" }]}
+                  small
+                  value={joint ? "joint" : "single"}
+                />
               </div>
-
-              {mode === "income" && projection.payoutAmount != null && projection.payoutAmount > 0 ? (
-                <article className="wealth-sp-income-highlight">
-                  <p className="eyebrow">{copy.sanchayapatra.incomeEyebrow}</p>
-                  <h3>{formatWealthCurrency(projection.payoutAmount)}</h3>
-                  <p>
-                    {copy.sanchayapatra.incomeBody.replace(
-                      "{payout}",
-                      projection.payoutLabel.toLowerCase(),
-                    )}
-                  </p>
-                </article>
-              ) : null}
-
-              <CapitalReturnCard
-                copy={copy.sanchayapatra}
-                capitalShare={projection.capitalShare}
-                earnedReturn={projection.earnedReturn}
-                investment={projection.investment}
-                returnShare={projection.returnShare}
-              />
-
-              <JourneyTimeline
-                assumptionsUsed={projection.assumptionsUsed}
-                certificateConfig={certificateConfig}
-                copy={copy.sanchayapatra}
-                locale={locale}
-                purchaseDate={purchaseDate}
-              />
-
-              {projection.inflationAdjusted != null ? (
-                <article className="wealth-sp-purchasing-card">
-                  <div className="wealth-sp-card-heading">
-                    <div>
-                      <p className="eyebrow">{copy.sanchayapatra.purchasingEyebrow}</p>
-                      <h3>{copy.sanchayapatra.purchasingTitle}</h3>
-                    </div>
-                  </div>
-                  <div className="wealth-sp-purchasing-values">
-                    <div>
-                      <span>{copy.sanchayapatra.nominalMaturity}</span>
-                      <strong>{formatWealthCurrency(projection.maturityValue)}</strong>
-                    </div>
-                    <div>
-                      <span>{copy.sanchayapatra.equivalentToday}</span>
-                      <strong>{formatWealthCurrency(projection.inflationAdjusted)}</strong>
-                    </div>
-                  </div>
-                  <p className="wealth-sp-purchasing-helper">{copy.sanchayapatra.purchasingHelper}</p>
-                </article>
-              ) : null}
-
-              <PlannerInsightCard
-                certificateName={certificateConfig.displayName}
-                copy={copy.sanchayapatra}
-                durationYears={certificateConfig.durationYears}
-                mode={mode}
-                payoutLabel={projection.payoutLabel}
-                returnShare={projection.returnShare}
-              />
-
-              <WealthSaveSnapshotCard
-                onSave={() => void handleSaveCertificate()}
-                saveLabel={copy.sanchayapatra.save}
-                saveMessage={saveMessage}
-                title={copy.sanchayapatra.snapshotTrackTitle}
-                description={copy.common.snapshotEyebrow}
-                locale={locale}
-              />
-
-              <p className="wealth-disclaimer">{result.disclaimer}</p>
-            </>
-          ) : null}
-        </section>
-      </div>
-
-      <footer className="wealth-sp-educational-footer">
-        {copy.sanchayapatra.disclaimer}
-      </footer>
-    </section>
-  );
-}
-
-function CapitalReturnCard({
-  copy,
-  investment,
-  earnedReturn,
-  capitalShare,
-  returnShare,
-}: {
-  copy: ReturnType<typeof getWealthToolsLanguage>["sanchayapatra"];
-  investment: number;
-  earnedReturn: number;
-  capitalShare: number;
-  returnShare: number;
-}) {
-  return (
-    <article className="wealth-sp-capital-card">
-      <div className="wealth-sp-card-heading">
-        <div>
-          <p className="eyebrow">{copy.capitalEyebrow}</p>
-          <h3>{copy.capitalTitle}</h3>
-        </div>
-        <span>{copy.capitalShare.replace("{pct}", String(Math.round(returnShare)))}</span>
-      </div>
-      <div className="wealth-sp-capital-bar" aria-label={copy.capitalAria}>
-        <span className="wealth-sp-capital-principal" style={{ width: `${capitalShare}%` }} />
-        <span className="wealth-sp-capital-return" style={{ width: `${returnShare}%` }} />
-      </div>
-      <div className="wealth-sp-capital-values">
-        <span>{copy.capitalInvestment.replace("{amount}", formatWealthCurrency(investment))}</span>
-        <span>{copy.capitalReturn.replace("{amount}", formatWealthCurrency(earnedReturn))}</span>
-      </div>
-    </article>
-  );
-}
-
-function JourneyTimeline({
-  assumptionsUsed,
-  certificateConfig,
-  copy,
-  locale,
-  purchaseDate,
-}: {
-  assumptionsUsed: Record<string, unknown>;
-  certificateConfig: ReturnType<typeof getSanchayapatraConfig>;
-  copy: ReturnType<typeof getWealthToolsLanguage>["sanchayapatra"];
-  locale: AppLocale;
-  purchaseDate: string;
-}) {
-  const purchaseLabel = purchaseDate
-    ? formatPreviewDate(purchaseDate, locale)
-    : formatPreviewDate(String(assumptionsUsed.purchase_date ?? new Date().toISOString().slice(0, 10)), locale);
-  const firstPaymentLabel = assumptionsUsed.next_payment_date
-    ? formatPreviewDate(String(assumptionsUsed.next_payment_date), locale)
-    : certificateConfig.profitDistribution === "maturity"
-      ? copy.atMaturity
-      : copy.afterPurchase;
-  const maturityLabel = assumptionsUsed.maturity_date
-    ? formatPreviewDate(String(assumptionsUsed.maturity_date), locale)
-    : copy.yearsDuration.replace("{years}", String(certificateConfig.durationYears));
-
-  const stopDetails: Record<(typeof JOURNEY_STOP_KEYS)[number]["key"], string> = {
-    purchase: purchaseLabel,
-    "first-payment": firstPaymentLabel,
-    "passive-income": copy.yearsDuration.replace("{years}", String(certificateConfig.durationYears)),
-    maturity: maturityLabel,
-  };
-
-  return (
-    <article className="wealth-sp-journey-card">
-      <div className="wealth-sp-card-heading">
-        <div>
-          <p className="eyebrow">{copy.journeyEyebrow}</p>
-          <h3>{copy.journeyTitle}</h3>
-        </div>
-      </div>
-      <div className="wealth-sp-journey-track" aria-hidden="true">
-        <span className="wealth-sp-journey-line" />
-        {JOURNEY_STOP_KEYS.map((stop, index) => (
-          <span className="wealth-sp-journey-stop" key={stop.key} style={{ left: `${(index / (JOURNEY_STOP_KEYS.length - 1)) * 100}%` }}>
-            <span className="wealth-sp-journey-dot" />
-          </span>
-        ))}
-      </div>
-      <div className="wealth-sp-journey-labels">
-        {JOURNEY_STOP_KEYS.map((stop) => (
-          <div className="wealth-sp-journey-label" key={stop.key}>
-            <strong>{copy[stop.labelKey]}</strong>
-            <small>{stopDetails[stop.key]}</small>
+            ) : null}
+          </SettingsLine>
+        )}
+        stale={error !== null || fresh === null}
+      >
+        <h1>{copy.title[payout]}</h1>
+        {rates.state === "expired" && rates.effective_to && !purchaseDate ? (
+          <p className={styles.late}><b>{copy.lateTitle}</b>{copy.lateBody(date(rates.effective_to))}</p>
+        ) : null}
+        <p className={styles.sentence}>
+          {fillSentence(copy.sentence, {
+            amount: <MoneyInput invalid={amount.invalid || problem !== null} label={copy.amountLabel} locale={locale} onChange={amount.set} value={amount.raw} />,
+            name: <b>{copy.inName(name)}</b>,
+          })}
+        </p>
+        <AmountSlider
+          field={amount}
+          label={copy.amountLabel}
+          locale={locale}
+          range={range}
+          // Only the two ends carry the word; the line break shows on narrow screens, where CSS keeps it.
+          short={(value) => (value === range.min || value === range.max ? language.shortTaka(value).replace(" ", "\n") : formatLocalNumber(value / 100_000, locale))}
+        />
+        {error ? (
+          <div>
+            <p className={styles.error} role="alert">{error}</p>
+            {problem?.allowed ? (
+              <button className={styles.textLink} onClick={() => amount.set(String(Number(problem.allowed)))} type="button">{copy.useAmount(money(problem.allowed))}</button>
+            ) : calculation.errorCode === "SANCHAYAPATRA_RATE_UNKNOWN" ? (
+              <button className={styles.textLink} onClick={() => setPurchaseDate("")} type="button">{copy.clearDate}</button>
+            ) : calculation.errorCode && !known ? (
+              <button className={styles.textLink} onClick={() => void calculation.refetch()} type="button">{copy.retry}</button>
+            ) : null}
           </div>
-        ))}
-      </div>
-    </article>
+        ) : null}
+        {view && shown ? (
+          <>
+            <BigAnswer
+              label={view.payout !== null
+                ? copy.answer(copy.when[payout], view.taxed, shown.is_minimum)
+                : view.full ? copy.answerEnd(keptYears, view.taxed, shown.is_minimum) : copy.answerEarly(keptYears)}
+              locale={locale}
+              value={view.payout ?? view.now.returned}
+            />
+            <SplitFigures
+              items={[
+                view.paidOut
+                  ? { label: view.full ? copy.backAtEnd : copy.backEarly, value: view.now.returned }
+                  : { label: copy.ownMoney, value: view.principal },
+                view.paidOut && !view.full
+                  ? { label: copy.receivedBy(keptYears), value: view.now.received }
+                  : { label: copy.maturity, value: formatShortDay(shown.maturity_date, locale) },
+              ]}
+              locale={locale}
+            />
+          </>
+        ) : null}
+      </AnswerCard>
+
+      <TipRow
+        icon={<Users size={18} strokeWidth={1.8} />}
+        tip={<><strong>{copy.whoCanBuy}</strong> {buyers} {copy.limit(lakh(certificate.single_limit), certificate.joint_limit ? lakh(certificate.joint_limit) : null)}</>}
+      />
+
+      {rates.effective_to && rates.source ? (
+        <p className={styles.source}>
+          <ShieldCheck aria-hidden="true" size={16} />
+          <span>
+            {locale === "bn"
+              ? <>{copy.valid} <b>{date(rates.effective_to)}</b> পর্যন্ত।</>
+              : <>{copy.valid} <b>{date(rates.effective_to)}</b>.</>}
+            {rates.first_slab_limit ? ` ${(shown?.is_minimum ? copy.stepNote : copy.cardRate)(lakh(rates.first_slab_limit))}` : null}
+            {rates.source.checked_on ? ` ${copy.checked(date(rates.source.checked_on))}` : null}
+          </span>
+          <a href={rates.source.url} rel="noreferrer" target="_blank">{copy.notice} <ExternalLink aria-hidden="true" size={13} style={{ display: "inline", marginTop: 0 }} /></a>
+        </p>
+      ) : null}
+
+      <MoreSection>
+        {view && shown ? (
+          <>
+            <section>
+              <h2>{copy.earlyTitle}</h2>
+              <p>{copy.earlyBody}</p>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">{copy.earlyYears}</th>
+                    {view.paidOut ? <th scope="col">{copy.earlyReceived}</th> : null}
+                    <th scope="col">{copy.earlyReturned}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.years.map((row) => (
+                    <tr key={row.years}>
+                      <th scope="row">{language.years(row.years)}</th>
+                      {view.paidOut ? <td>{money(row.received)}</td> : null}
+                      <td>{money(row.returned)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+            <section>
+              <h2>{copy.breakdownTitle}</h2>
+              <table className={styles.table}>
+                <tbody>
+                  <tr><th scope="row">{copy.grossProfit}</th><td>{money(view.grossProfit)}</td></tr>
+                  <tr><th scope="row">{copy.tax(percentText(view.taxRate, locale))}</th><td>{money(-view.tax)}</td></tr>
+                  <tr><th scope="row">{copy.netProfit}</th><td>{money(view.netProfit)}</td></tr>
+                  <tr><th scope="row">{copy.maturity}</th><td>{date(shown.maturity_date)}</td></tr>
+                </tbody>
+              </table>
+            </section>
+          </>
+        ) : null}
+        {saved && !error ? <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} /> : null}
+      </MoreSection>
+    </SavingsPage>
   );
-}
-
-function PlannerInsightCard({
-  mode,
-  returnShare,
-  durationYears,
-  payoutLabel,
-  certificateName,
-  copy,
-}: {
-  mode: PlannerMode;
-  returnShare: number;
-  durationYears: number;
-  payoutLabel: string;
-  certificateName: string;
-  copy: ReturnType<typeof getWealthToolsLanguage>["sanchayapatra"];
-}) {
-  const insight = buildPlannerInsight({ certificateName, durationYears, mode, payoutLabel, returnShare, copy });
-
-  return (
-    <article className="wealth-insight-card wealth-insight-neutral wealth-sp-insight-card">
-      <p className="eyebrow">{copy.insightEyebrow}</p>
-      <h3>{insight}</h3>
-    </article>
-  );
-}
-
-function buildHeadlineSummary(
-  mode: PlannerMode,
-  investment: number,
-  maturityValue: number,
-  certificateConfig: ReturnType<typeof getSanchayapatraConfig>,
-  copy: ReturnType<typeof getWealthToolsLanguage>["sanchayapatra"],
-) {
-  const template = mode === "income" ? copy.headlineIncome : copy.headlineWealth;
-  return template
-    .replace("{investment}", formatWealthCurrency(investment))
-    .replace("{years}", String(certificateConfig.durationYears))
-    .replace("{maturity}", formatWealthCurrency(maturityValue));
-}
-
-function buildPlannerInsight({
-  mode,
-  returnShare,
-  durationYears,
-  payoutLabel,
-  certificateName,
-  copy,
-}: {
-  mode: PlannerMode;
-  returnShare: number;
-  durationYears: number;
-  payoutLabel: string;
-  certificateName: string;
-  copy: ReturnType<typeof getWealthToolsLanguage>["sanchayapatra"];
-}) {
-  if (returnShare >= 55) {
-    return copy.insightApproaching;
-  }
-  if (returnShare < 28) {
-    return copy.insightProtected;
-  }
-  if (mode === "income") {
-    return copy.insightSteadyIncome.replace("{payout}", payoutLabel.toLowerCase());
-  }
-  return copy.insightStability
-    .replace("{name}", certificateName)
-    .replace("{years}", String(durationYears));
-}
-
-function findMetricValue(result: WealthToolCalculateResponse, needle: string) {
-  const metric = result.metrics.find((item) => item.label.toLowerCase().includes(needle.toLowerCase()));
-  if (metric?.value == null || metric.value === "") {
-    return null;
-  }
-  return metric.value;
-}
-
-function resolvePayoutLabel(result: WealthToolCalculateResponse, locale: AppLocale) {
-  const payoutMetric = result.metrics.find((metric) => {
-    const label = metric.label.toLowerCase();
-    return label.includes("profit") && !label.includes("total");
-  });
-  if (locale === "bn") {
-    return getWealthToolsLanguage(locale).sanchayapatra.profitPayment;
-  }
-  return payoutMetric?.label ?? "Profit payment";
-}
-
-function formatPreviewDate(value: string, locale: AppLocale) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
 }

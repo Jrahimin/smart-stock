@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { MetricCard } from "@/components/ui/metric-card";
+import { CertificateRateHint, clearOfficialRate } from "@/features/wealth/components/certificate-rate-hint";
 import { SnapshotAssetAllocation } from "@/features/wealth/components/snapshot-asset-allocation";
 import { SnapshotCompletenessCard } from "@/features/wealth/components/snapshot-completeness-card";
 import { SnapshotEntryList } from "@/features/wealth/components/snapshot-entry-list";
@@ -648,7 +649,7 @@ function SanchayapatraSnapshotDetailFields({
 }) {
   const certificateType = metadataValue(draft.metadata, "certificate_type") || "family-savings";
   const config = getSanchayapatraConfig(certificateType);
-  const sourceTaxPreset = metadataValue(draft.metadata, "source_tax_preset") || "10";
+  const sourceTaxPreset = metadataValue(draft.metadata, "source_tax_preset");
 
   return (
     <div className="wealth-sp-snapshot-details">
@@ -660,7 +661,7 @@ function SanchayapatraSnapshotDetailFields({
               const nextType = event.target.value;
               onChange({
                 ...draft,
-                metadata: { ...draft.metadata, ...buildSanchayapatraMetadata(nextType) },
+                metadata: { ...clearOfficialRate(draft.metadata), ...buildSanchayapatraMetadata(nextType) },
               });
             }}
             value={certificateType}
@@ -676,7 +677,7 @@ function SanchayapatraSnapshotDetailFields({
           <span>{copy.fields.startDate}</span>
           <input
             onChange={(event) =>
-              onChange({ ...draft, metadata: setMetadataValue(draft.metadata, "purchase_date", event.target.value) })
+              onChange({ ...draft, metadata: setMetadataValue(clearOfficialRate(draft.metadata), "purchase_date", event.target.value) })
             }
             type="date"
             value={metadataValue(draft.metadata, "purchase_date")}
@@ -709,6 +710,7 @@ function SanchayapatraSnapshotDetailFields({
             }
             value={sourceTaxPreset}
           >
+            <option disabled value="">—</option>
             <option value="10">10%</option>
             <option value="15">15%</option>
             <option value="custom">{toolsCopy.common.custom}</option>
@@ -716,13 +718,7 @@ function SanchayapatraSnapshotDetailFields({
         </label>
       </div>
 
-      <div className="wealth-government-rate-chip-row">
-        <div className="wealth-government-rate-chip">
-          <span>{copy.fields.defaultRate}</span>
-          <strong>{config.defaultRate}%</strong>
-        </div>
-        <small>{copy.fields.governmentRateHint}</small>
-      </div>
+      <CertificateRateHint asset={draft} locale={locale} onChange={onChange} />
 
       <div className="wealth-form-row">
         {sourceTaxPreset === "custom" ? (
@@ -738,13 +734,12 @@ function SanchayapatraSnapshotDetailFields({
           </label>
         ) : null}
         <label className="wealth-field wealth-field-optional">
-          <span>{copy.fields.rateOverride}</span>
+          <span>{copy.fields.interestRate}</span>
           <input
             inputMode="decimal"
             onChange={(event) =>
-              onChange({ ...draft, metadata: setMetadataValue(draft.metadata, "interest_rate", event.target.value) })
+              onChange({ ...draft, metadata: { ...draft.metadata, interest_rate: event.target.value, rate_revision_id: undefined } })
             }
-            placeholder={config.defaultRate}
             value={metadataValue(draft.metadata, "interest_rate")}
           />
         </label>
@@ -806,7 +801,6 @@ type AssetFieldKey =
   | "gold_weight_unit"
   | "source_tax_preset"
   | "source_tax_rate"
-  | "government_rate"
   | "notes";
 
 function getAssetEssentialFields(optionId: string): AssetFieldKey[] {
@@ -1003,18 +997,6 @@ function AssetField({
           <option value="maturity">{copy.profitDistribution.atMaturity}</option>
         </select>
       </label>
-    );
-  }
-
-  if (field === "government_rate") {
-    const certificateType = metadataValue(draft.metadata, "certificate_type") || "family-savings";
-    const config = getSanchayapatraConfig(certificateType);
-    return (
-      <div className="wealth-government-rate-card wealth-field-compact">
-        <span>{copy.fields.governmentRate}</span>
-        <strong>{config.defaultRate}%</strong>
-        <small>{copy.fields.governmentRateHint}</small>
-      </div>
     );
   }
 
@@ -1314,6 +1296,8 @@ function buildAssetMetadata(asset: DraftAsset) {
   const monthlyProfit = periodicProfit && months ? Math.round((periodicProfit * 12) / months) : null;
   return {
     ...metadata,
+    // Never keep an income figure that belonged to an earlier rate.
+    ...(asset.category === "SANCHAYAPATRA" ? { monthly_profit: undefined, periodic_profit: undefined } : {}),
     ...(monthlyProfit ? { monthly_profit: monthlyProfit } : {}),
     ...(periodicProfit ? { periodic_profit: periodicProfit } : {}),
   };

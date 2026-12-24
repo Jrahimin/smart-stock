@@ -18,7 +18,7 @@ from app.modules.global_markets.providers import (
     daily_bar,
     fetch_json,
     fx_history,
-    local_gold_rates,
+    local_metal_rates,
     metal_reference_history,
     midnight,
     published_notice,
@@ -265,11 +265,11 @@ async def test_overview_purity_bhori_and_stale_or_missing_fx():
         "latest": {"k22": 8000, "k21": 7600, "k18": 6900, "traditional": 6000},
     }
     async with client(lambda _: httpx.Response(200, json=feed)) as http:
-        rates = await local_gold_rates(http, NOW)
+        rates = await local_metal_rates(http, NOW)
         assert all(r.source_at != r.period_at and r.vat == "unspecified" for r in rates)
     with pytest.raises(ValueError):
         async with client(lambda _: httpx.Response(200, json={**feed, "latest": {"k22": 8000}})) as http:
-            await local_gold_rates(http, NOW)
+            await local_metal_rates(http, NOW)
     gold = row("gold", DAY, Decimal("3110.34768"), kind="quote", hour=12)
     fx = row("usd-bdt", DAY, 120)
     repo = SimpleNamespace(

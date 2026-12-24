@@ -11,9 +11,7 @@ from app.modules.wealth.formulas.financial_formulas import (
     calculate_future_value_annuity,
     calculate_inflation_adjusted_value,
     calculate_lump_sum_growth,
-    calculate_zakat_amount,
 )
-from app.modules.wealth.sanchayapatra_config import get_enabled_sanchayapatra_definition
 from app.modules.wealth.wealth_assumptions_service import get_country_defaults, resolve_assumption
 from app.modules.wealth.wealth_schemas import (
     WealthAssumptionsInput,
@@ -25,12 +23,10 @@ from app.modules.wealth.wealth_schemas import (
 SUPPORTED_TOOLS = {
     "fdr",
     "dps",
-    "sanchayapatra",
     "compound-growth",
     "investment-evaluation",
     "emi",
     "cagr",
-    "zakat",
     "retirement",
 }
 
@@ -71,15 +67,6 @@ def _days_in_month(year: int, month: int) -> int:
     else:
         next_month = date(year, month + 1, 1)
     return (next_month - date(year, month, 1)).days
-
-
-def _next_payout_date(purchase_date: date, frequency_months: int | None, today: date) -> date | None:
-    if frequency_months is None:
-        return None
-    candidate = _add_months(purchase_date, frequency_months)
-    while candidate <= today:
-        candidate = _add_months(candidate, frequency_months)
-    return candidate
 
 
 def _payout_frequency_months(distribution: str) -> int | None:
@@ -128,20 +115,10 @@ def _resolve_deposit_source_tax_rate(
     return default
 
 
-def _resolve_source_tax_rate(inputs: dict[str, Any], definition) -> Decimal:
-    return _resolve_deposit_source_tax_rate(inputs, definition.default_source_tax)
-
-
-def _apply_source_tax_to_profit(gross_profit: Decimal, source_tax_rate: Decimal) -> tuple[Decimal, Decimal]:
+def apply_source_tax_to_profit(gross_profit: Decimal, source_tax_rate: Decimal) -> tuple[Decimal, Decimal]:
     source_tax_deduction = (gross_profit * source_tax_rate / Decimal("100")).quantize(Decimal("0.01"))
     net_profit = (gross_profit - source_tax_deduction).quantize(Decimal("0.01"))
     return net_profit, source_tax_deduction
-
-
-def _resolve_certificate_rate(inputs: dict[str, Any], definition) -> Decimal:
-    if inputs.get("annual_rate") not in (None, ""):
-        return _decimal_input(inputs, "annual_rate", definition.default_profit_rate)
-    return definition.default_profit_rate
 
 
 def _resolve_tenure_years(inputs: dict[str, Any], default_years: Decimal | int | float = 1) -> tuple[Decimal, str]:
@@ -201,7 +178,7 @@ class WealthCalculationService:
                 compounding_periods_per_year=compounding_periods,
             )
             gross_interest_earned = (gross_maturity_value - principal).quantize(Decimal("0.01"))
-            net_interest_earned, source_tax_deduction = _apply_source_tax_to_profit(gross_interest_earned, source_tax_rate)
+            net_interest_earned, source_tax_deduction = apply_source_tax_to_profit(gross_interest_earned, source_tax_rate)
             maturity_value = (principal + net_interest_earned).quantize(Decimal("0.01"))
             periodic_profit = None
             headline_value = maturity_value
@@ -214,7 +191,7 @@ class WealthCalculationService:
             gross_periodic_profit = (
                 principal * annual_rate * Decimal(payout_frequency_months) / Decimal("1200")
             ).quantize(Decimal("0.01"))
-            periodic_profit, _ = _apply_source_tax_to_profit(gross_periodic_profit, source_tax_rate)
+            periodic_profit, _ = apply_source_tax_to_profit(gross_periodic_profit, source_tax_rate)
             maturity_value = principal
             headline_value = periodic_profit
             headline_label = _payout_label(payout_frequency_months)
@@ -226,11 +203,11 @@ class WealthCalculationService:
             gross_interest_earned = (
                 gross_periodic_profit * years * Decimal("12") / Decimal(payout_frequency_months)
             ).quantize(Decimal("0.01"))
-            net_interest_earned, source_tax_deduction = _apply_source_tax_to_profit(gross_interest_earned, source_tax_rate)
+            net_interest_earned, source_tax_deduction = apply_source_tax_to_profit(gross_interest_earned, source_tax_rate)
         interest_earned = net_interest_earned
         real_value = calculate_inflation_adjusted_value(principal + interest_earned, inflation_rate, years)
         gross_monthly_income_equiv = (principal * annual_rate / Decimal("1200")).quantize(Decimal("0.01"))
-        monthly_income_equiv, _ = _apply_source_tax_to_profit(gross_monthly_income_equiv, source_tax_rate)
+        monthly_income_equiv, _ = apply_source_tax_to_profit(gross_monthly_income_equiv, source_tax_rate)
         metrics = [
             _metric("Principal", principal),
             _metric("Gross interest earned", gross_interest_earned),
@@ -306,7 +283,7 @@ class WealthCalculationService:
         gross_maturity_value = calculate_future_value_annuity(monthly_payment, annual_rate, years)
         total_contributed = (monthly_payment * Decimal("12") * years).quantize(Decimal("0.01"))
         gross_growth_from_returns = (gross_maturity_value - total_contributed).quantize(Decimal("0.01"))
-        net_growth_from_returns, source_tax_deduction = _apply_source_tax_to_profit(gross_growth_from_returns, source_tax_rate)
+        net_growth_from_returns, source_tax_deduction = apply_source_tax_to_profit(gross_growth_from_returns, source_tax_rate)
         maturity_value = (total_contributed + net_growth_from_returns).quantize(Decimal("0.01"))
         real_value = calculate_inflation_adjusted_value(maturity_value, inflation_rate, years)
 
@@ -357,141 +334,6 @@ class WealthCalculationService:
                 "inflation_rate": str(inflation_rate),
                 "source_tax_rate": str(source_tax_rate),
                 "source_tax_deduction": str(source_tax_deduction),
-            },
-        )
-
-    def _calculate_sanchayapatra(
-        self,
-        inputs: dict[str, Any],
-        assumptions: WealthAssumptionsInput,
-    ) -> WealthToolCalculateResponse:
-        defaults = get_country_defaults(assumptions.country_code)
-        definition = get_enabled_sanchayapatra_definition(str(inputs.get("certificate_type") or "family-savings"))
-        principal = _decimal_input(inputs, "principal")
-        annual_rate = _resolve_certificate_rate(inputs, definition)
-        source_tax_rate = _resolve_source_tax_rate(inputs, definition)
-        distribution_override = str(inputs.get("profit_distribution_type") or "configured")
-        payout_frequency_months = (
-            definition.payout_frequency_months
-            if distribution_override == "configured"
-            else _payout_frequency_months(distribution_override)
-        )
-        inflation_rate = resolve_assumption(
-            country_code=assumptions.country_code,
-            key="inflation_rate",
-            override=assumptions.inflation_rate,
-        )
-        purchase_date = _date_input(inputs, "purchase_date", date.today()) or date.today()
-        duration_years = definition.duration_years
-        maturity_date = _add_months(purchase_date, definition.duration_months)
-        total_profit = (principal * annual_rate * duration_years / Decimal("100")).quantize(Decimal("0.01"))
-        gross_maturity_value = (principal + total_profit).quantize(Decimal("0.01"))
-        source_tax_deduction = (total_profit * source_tax_rate / Decimal("100")).quantize(Decimal("0.01"))
-        net_maturity_value = (gross_maturity_value - source_tax_deduction).quantize(Decimal("0.01"))
-        inflation_adjusted_value = calculate_inflation_adjusted_value(
-            net_maturity_value,
-            inflation_rate,
-            duration_years,
-        )
-
-        payout_value: Decimal | None = None
-        payout_label = "Profit at maturity"
-        if payout_frequency_months:
-            payout_value = (
-                principal * annual_rate * Decimal(payout_frequency_months) / Decimal("1200")
-            ).quantize(Decimal("0.01"))
-            payout_label = _payout_label(payout_frequency_months)
-
-        next_payment = _next_payout_date(
-            purchase_date,
-            payout_frequency_months,
-            date.today(),
-        )
-
-        metrics = [
-            _metric("Current investment", principal),
-            _metric(payout_label, payout_value or total_profit),
-            _metric("Next payment date", next_payment.isoformat() if next_payment else "On maturity"),
-            _metric("Gross maturity value", gross_maturity_value),
-            _metric("Total profit", total_profit),
-            _metric("Source tax deduction", source_tax_deduction),
-            _metric("Net maturity value", net_maturity_value),
-            _metric("Inflation-adjusted value", inflation_adjusted_value),
-            _metric("Final maturity date", maturity_date.isoformat()),
-        ]
-
-        timeline = [
-            WealthTimelinePoint(label="Current investment", value=principal, real_value=principal),
-        ]
-        if payout_value and next_payment:
-            timeline.append(
-                WealthTimelinePoint(
-                    label=f"Next {payout_label.lower()} ({next_payment:%d %b %Y})",
-                    value=payout_value,
-                )
-            )
-        timeline.append(
-            WealthTimelinePoint(
-                label=f"Certificate matures ({maturity_date:%d %b %Y})",
-                value=net_maturity_value,
-                real_value=inflation_adjusted_value,
-            )
-        )
-
-        return WealthToolCalculateResponse(
-            tool_slug="sanchayapatra",
-            headline_value=net_maturity_value,
-            headline_label="Net maturity value",
-            summary=(
-                f"After an estimated {source_tax_rate:g}% source tax on profit, "
-                f"{definition.display_name} could return about {defaults.currency_symbol}{net_maturity_value:,.0f} "
-                f"by {maturity_date:%B %Y}."
-            ),
-            metrics=metrics,
-            timeline=timeline,
-            insights=[
-                WealthInsightCard(
-                    id="sanchayapatra-first-class",
-                    title="A separate savings picture",
-                    body="Sanchayapatra behaves differently from FDR, so it is tracked as its own asset class.",
-                    severity=WealthInsightSeverity.INFO,
-                ),
-                WealthInsightCard(
-                    id="sanchayapatra-source-tax",
-                    title="Source tax is applied to profit only",
-                    body="Principal stays intact. Only earned profit is reduced by the source tax assumption you choose.",
-                    severity=WealthInsightSeverity.INFO,
-                ),
-                WealthInsightCard(
-                    id="sanchayapatra-rate-updates",
-                    title="Rules can change",
-                    body="Certificate definitions come from configuration so rates, tax defaults, and payout rules can be updated without rewriting the calculator.",
-                    severity=WealthInsightSeverity.NEUTRAL,
-                ),
-            ],
-            next_steps=[
-                {"label": "Compare with FDR", "href": "/wealth/compare/fdr-vs-stocks"},
-                {"label": "Compare with DPS", "href": "/wealth/compare/dps-vs-fdr"},
-                {"label": "Open Money Snapshot", "href": "/wealth/snapshot"},
-            ],
-            assumptions_used={
-                "certificate_type": definition.internal_key,
-                "display_name": definition.display_name,
-                "government_default_rate": str(definition.default_profit_rate),
-                "annual_rate": str(annual_rate),
-                "source_tax_rate": str(source_tax_rate),
-                "inflation_rate": str(inflation_rate),
-                "purchase_date": purchase_date.isoformat(),
-                "maturity_date": maturity_date.isoformat(),
-                "gross_maturity_value": str(gross_maturity_value),
-                "total_profit": str(total_profit),
-                "source_tax_deduction": str(source_tax_deduction),
-                "profit_style": definition.profit_style,
-                "profit_distribution_type": distribution_override,
-                "payout_frequency_months": payout_frequency_months,
-                "maturity_calculation_method": definition.maturity_calculation_method,
-                "next_payment_date": next_payment.isoformat() if next_payment else None,
-                "next_payment_amount": str(payout_value) if payout_value else None,
             },
         )
 
@@ -825,48 +667,6 @@ class WealthCalculationService:
             ],
             next_steps=[{"label": "Explore compound growth", "href": "/tools/invest"}],
             assumptions_used={},
-        )
-
-    def _calculate_zakat(self, inputs: dict[str, Any], assumptions: WealthAssumptionsInput) -> WealthToolCalculateResponse:
-        defaults = get_country_defaults(assumptions.country_code)
-        cash = _decimal_input(inputs, "cash")
-        gold = _decimal_input(inputs, "gold")
-        investments = _decimal_input(inputs, "investments")
-        receivables = _decimal_input(inputs, "receivables")
-        liabilities = _decimal_input(inputs, "liabilities")
-        nisab = resolve_assumption(country_code=assumptions.country_code, key="nisab_amount", override=inputs.get("nisab_amount"))
-        zakat_rate = resolve_assumption(country_code=assumptions.country_code, key="zakat_rate", override=inputs.get("zakat_rate"))
-
-        eligible_wealth = cash + gold + investments + receivables - liabilities
-        zakat_amount = calculate_zakat_amount(eligible_wealth, nisab_threshold=nisab, zakat_rate=zakat_rate)
-
-        return WealthToolCalculateResponse(
-            tool_slug="zakat",
-            headline_value=zakat_amount,
-            headline_label="Estimated Zakat",
-            summary=f"Based on your inputs, eligible wealth is about {defaults.currency_symbol}{eligible_wealth:,.0f}.",
-            metrics=[
-                _metric("Eligible wealth", eligible_wealth),
-                _metric("Nisab threshold", nisab),
-                _metric("Zakat rate", zakat_rate),
-            ],
-            timeline=[
-                WealthTimelinePoint(label="Eligible wealth", value=eligible_wealth),
-                WealthTimelinePoint(label="Estimated Zakat", value=zakat_amount),
-            ],
-            insights=[
-                WealthInsightCard(
-                    id="zakat-disclaimer",
-                    title="Educational estimate only",
-                    body="Complex holdings, business assets, and timing rules may need scholarly guidance.",
-                    severity=WealthInsightSeverity.WARNING,
-                ),
-            ],
-            next_steps=[
-                {"label": "Add gold to Money Snapshot", "href": "/wealth/snapshot"},
-                {"label": "Compare save vs spend", "href": "/wealth/compare/save-vs-spend"},
-            ],
-            assumptions_used={"nisab_amount": str(nisab), "zakat_rate": str(zakat_rate)},
         )
 
     def _calculate_retirement(self, inputs: dict[str, Any], assumptions: WealthAssumptionsInput) -> WealthToolCalculateResponse:

@@ -20,3 +20,6 @@ tsconfig.tsbuildinfo
 deploy/.deploy-counter-*
 .env.production.local
 
+
+# Promo film projects, kept on this machine only
+motion-graphics/
