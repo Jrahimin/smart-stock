@@ -31,14 +31,18 @@ const HERO_ART = {
   "five-year": { height: 400, width: 291 },
   flat: { height: 720, width: 705 },
   gold: { height: 211, width: 496 },
+  "gold-globe": { height: 400, width: 371 },
   invest: { height: 620, width: 733 },
   land: { height: 491, width: 720 },
   loan: { height: 684, width: 755 },
+  "money-tree": { height: 640, width: 465 },
   offer: { height: 409, width: 720 },
   pensioner: { height: 359, width: 440 },
   quarter: { height: 400, width: 293 },
   retirement: { height: 478, width: 560 },
   sanchayapatra: { height: 748, width: 820 },
+  "tax-cut": { height: 400, width: 400 },
+  "zakat-box": { height: 400, width: 371 },
 } as const;
 export type HeroArt = keyof typeof HERO_ART;
 

@@ -21,6 +21,7 @@ import {
   TipRow,
   TipText,
 } from "@/features/wealth/components/savings/savings-page";
+import { carryTo } from "@/features/wealth/components/savings/savings-carry";
 import { HeroFigure, HeroHead, HeroPicture, SplitBar } from "@/features/wealth/components/savings/savings-heroes";
 import heroStyles from "@/features/wealth/components/savings/savings-heroes.module.css";
 import styles from "@/features/wealth/components/savings/savings.module.css";
@@ -127,7 +128,7 @@ export function LoanToolWorkspace({ locale }: { locale: AppLocale }) {
       </AnswerCard>
 
       <TipRow
-        next={{ href: "/wealth/compare/loan-prepayment-vs-investing", label: copy.next }}
+        next={{ href: "/wealth/tools/dps", label: copy.next, onClick: () => carryTo("dps", { amount: Math.round(story.emi), years: Math.min(20, Math.max(1, Math.round(months / 12))) }) }}
         tip={story.sooner && story.sooner.saved > 0 ? <TipText parts={copy.tip(money(story.sooner.saved), money(story.sooner.more))} /> : copy.tipShort}
       />
 

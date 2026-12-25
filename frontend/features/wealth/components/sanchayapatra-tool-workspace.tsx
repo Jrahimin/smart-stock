@@ -153,10 +153,14 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
   const name = locale === "bn" ? certificate.name_bn : certificate.name_en;
   const buyers = locale === "bn" ? certificate.buyers_bn : certificate.buyers_en;
   const payout = certificate.payout_months ?? 0;
-  const view = shown ? readCertificateResult(shown, keep ?? shown.tenure_years) : null;
+  // Above a purchase limit the answer is worked out on the limit; with no room left there is nothing to show.
+  const overLimit = fresh?.limit_problem?.code === "above_limit" || fresh?.limit_problem?.code === "above_combined_limit";
+  const noRoom = overLimit && !fresh?.limit_problem?.allowed;
+  const view = shown && !noRoom ? readCertificateResult(shown, keep ?? shown.tenure_years) : null;
   const keptYears = view ? language.years(view.kept) : "";
   const invalid = amount.invalid || heldTotal.invalid || heldSame.invalid;
   const problem = invalid ? null : fresh?.limit_problem ?? null;
+  const counted = overLimit && !noRoom;
   const error = invalid
     ? language.common.amountError
     : calculation.errorCode && !known
@@ -294,7 +298,7 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
             ) : null}
           </SettingsLine>
         )}
-        stale={error !== null || fresh === null}
+        stale={(error !== null && !counted) || fresh === null}
       >
         <h1>{copy.title[payout]}</h1>
         {rates.state === "expired" && rates.effective_to && !purchaseDate ? (
@@ -316,7 +320,7 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
         />
         {error ? (
           <div>
-            <p className={styles.error} role="alert">{error}</p>
+            <p className={styles.error} role="alert">{error}{counted && fresh ? ` ${copy.countedOn(money(fresh.principal))}` : null}</p>
             {problem?.allowed ? (
               <button className={styles.textLink} onClick={() => amount.set(String(Number(problem.allowed)))} type="button">{copy.useAmount(money(problem.allowed))}</button>
             ) : calculation.errorCode === "SANCHAYAPATRA_RATE_UNKNOWN" ? (
@@ -407,7 +411,7 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
             </section>
           </>
         ) : null}
-        {saved && !error ? <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} /> : null}
+        {saved && (!error || counted) ? <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} /> : null}
       </MoreSection>
     </SavingsPage>
   );

@@ -102,24 +102,29 @@ export function YearsInput({ label, locale, max, onChange, unit, value }: {
   };
   return (
     <label className={`${styles.pill} ${read(raw) === null ? styles.pillInvalid : ""}`}>
-      <input
-        aria-invalid={read(raw) === null || undefined}
-        aria-label={label}
-        autoComplete="off"
-        className={styles.years}
-        inputMode="numeric"
-        maxLength={2}
-        onBlur={() => setTyped(null)}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          const next = read(event.target.value);
-          if (next !== null) onChange(next);
-        }}
-        onFocus={(event) => event.target.select()}
-        type="text"
-        value={localizeDigits(raw, locale)}
-      />
-      <span>{unit}</span>
+      {/* The hidden digits size the box, so two digits fit in either script. */}
+      <span className={`${styles.fit} ${styles.years}`}>
+        <span aria-hidden="true">{localizeDigits("00", locale)}</span>
+        <span aria-hidden="true">{localizeDigits(String(max), locale)}</span>
+        <input
+          aria-invalid={read(raw) === null || undefined}
+          aria-label={label}
+          autoComplete="off"
+          inputMode="numeric"
+          maxLength={2}
+          onBlur={() => setTyped(null)}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            const next = read(event.target.value);
+            if (next !== null) onChange(next);
+          }}
+          onFocus={(event) => event.target.select()}
+          size={1}
+          type="text"
+          value={localizeDigits(raw, locale)}
+        />
+      </span>
+      <span className={styles.unit}>{unit}</span>
     </label>
   );
 }
@@ -140,7 +145,7 @@ export function MarkedSlider({ compact = false, exact = true, label, marks, max,
   max: number;
   min: number;
   /** Heading above the track, for example "কত বছর রাখবেন? ৩ বছর". */
-  now?: string;
+  now?: ReactNode;
   onChange: (value: number) => void;
   step?: number;
   value: number;

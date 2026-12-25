@@ -61,7 +61,7 @@ export function MobileAppHeader({
       <div className="mobile-app-header-actions">
         {guideLauncher === "dashboard" ? (
           <DashboardGuideLauncher className="mobile-app-header-guide-button" locale={guideLocale} />
-        ) : guideLauncher === "wealth" ? <WealthGuideLauncher className="mobile-app-header-guide-button" locale={guideLocale} /> : guideLauncher === "tax-planner" ? <TaxPlannerGuideLauncher className="mobile-app-header-guide-button" locale={guideLocale} /> : null}
+        ) : guideLauncher === "wealth" ? <WealthGuideLauncher className="mobile-app-header-guide-button mobile-app-header-guide-button-framed" locale={guideLocale} /> : guideLauncher === "tax-planner" ? <TaxPlannerGuideLauncher className="mobile-app-header-guide-button" locale={guideLocale} /> : null}
         <button
           aria-label={bn ? "শেয়ার বা প্রতীক খুঁজুন" : "Search stocks and symbols"}
           className="mobile-app-header-search-button"

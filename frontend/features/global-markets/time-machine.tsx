@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
+import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
 import { alignedDates } from "./discovery-math";
 import { wholeTaka, percent } from "./market-data";
@@ -224,10 +225,38 @@ function verdict(locale: AppLocale, rows: ResultRow[], principal: number, first:
   return `${lead} ${outcome}`;
 }
 
+/**
+ * A link straight to this tool should end on it, although the parts above are still loading and
+ * pushing it down. It follows for a moment and lets go as soon as the visitor does anything.
+ */
+function useLandOnTool(tool: RefObject<HTMLElement | null>, ready: boolean, asked: boolean) {
+  useEffect(() => {
+    const section = tool.current;
+    if (!ready || !section) return;
+    if (!asked && window.location.hash !== `#${section.id}`) return;
+    const land = () => section.scrollIntoView?.({ behavior: "instant", block: "start" });
+    const gestures = ["keydown", "pointerdown", "touchstart", "wheel"] as const;
+    // The whole page is watched, because it is what grows above the tool.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(land);
+    const stop = () => {
+      observer?.disconnect();
+      window.clearTimeout(timer);
+      gestures.forEach((name) => window.removeEventListener(name, stop));
+    };
+    const timer = window.setTimeout(stop, 4000);
+    gestures.forEach((name) => window.addEventListener(name, stop, { passive: true }));
+    observer?.observe(document.body);
+    land();
+    return stop;
+  }, [asked, ready, tool]);
+}
+
 export function TimeMachine({ locale }: { locale: AppLocale }) {
   const bn = locale === "bn";
+  const tool = useRef<HTMLElement>(null);
   return (
     <section
+      ref={tool}
       className="gm-panel gm-feature gm-machine"
       id="investment-time-machine"
       aria-labelledby="gm-machine-heading"
@@ -245,19 +274,22 @@ export function TimeMachine({ locale }: { locale: AppLocale }) {
           </p>
         </div>
       </header>
-      <HistoricalValues locale={locale} />
+      <HistoricalValues locale={locale} tool={tool} />
     </section>
   );
 }
 
-function HistoricalValues({ locale }: { locale: AppLocale }) {
+function HistoricalValues({ locale, tool }: { locale: AppLocale; tool: RefObject<HTMLElement | null> }) {
   const bn = locale === "bn";
   const gold = useMarketHistory("gold", "all", "BDT"),
     silver = useMarketHistory("silver", "all", "BDT"),
     fx = useMarketHistory("usd-bdt", "all", "BDT");
-  const [amount, setAmount] = useState("100000");
+  // A link from the Wealth page can ask about an amount and a number of years.
+  const [asked] = useState(() => peekCarried("gold"));
+  useEffect(() => clearCarried("gold"), []);
+  const [amount, setAmount] = useState(() => String(asked?.amount ?? 100_000));
   const [date, setDate] = useState("");
-  const [period, setPeriod] = useState(12);
+  const [chosenPeriod, setPeriod] = useState(() => (asked ? asked.years * 12 : 12));
   const queries = [gold, fx, silver];
   const series = queries.flatMap((q) =>
     q.data && q.data.points.length > 1
@@ -268,13 +300,18 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
   const marketEnd = dates.at(-1);
   const yearAgo = marketEnd ? monthsBefore(marketEnd, 12) : "";
   const defaultStart = dates[0] && dates[0] > yearAgo ? dates[0] : yearAgo;
-  const requestedStart = date || defaultStart;
+  // Years asked for by a link count only when prices reach that far back.
+  const askedStart = !date && chosenPeriod > 12 && marketEnd ? monthsBefore(marketEnd, chosenPeriod) : "";
+  const reaches = Boolean(askedStart && askedStart >= dates[0]);
+  const period = !date && chosenPeriod > 12 && !reaches ? 12 : chosenPeriod;
+  const requestedStart = date || (reaches ? askedStart : defaultStart);
   const windowDates = dates.filter((day) => day >= requestedStart);
   const first = windowDates[0];
   const last = windowDates.at(-1);
   const validAmount =
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= minAmount && Number(amount) <= maxAmount;
   const comparable = first && last && first < last && (!date || date >= dates[0]);
+  useLandOnTool(tool, queries.every((q) => !q.isLoading), Boolean(asked));
   if (queries.some((q) => q.isLoading))
     return <p role="status">{bn ? "আগের দর আনা হচ্ছে…" : "Loading past prices…"}</p>;
   const rows =
@@ -472,8 +509,8 @@ function HistoricalValues({ locale }: { locale: AppLocale }) {
       )}
       <p className="gm-note">
         {bn
-          ? "হিসাব টাকায়, আন্তর্জাতিক দরে। এটা দেশের জুয়েলারির দর নয়। কর, ফি আর কেনা-বেচার ফারাক ধরা হয়নি।"
-          : "In taka, using international prices. This is not the local jewellery rate. Tax, fees, and the buy–sell gap are not included."}
+          ? "হিসাব টাকায়, আন্তর্জাতিক দরে। এটা দেশের জুয়েলারির দর নয়। ট্যাক্স, ফি আর কেনা-বেচার ফারাক ধরা হয়নি। আগের দাম দেখে সামনের লাভ বলা যায় না।"
+          : "In taka, using international prices. This is not the local jewellery rate. Tax, fees, and the buy–sell gap are not included. Past prices do not promise future ones."}
       </p>
     </>
   );

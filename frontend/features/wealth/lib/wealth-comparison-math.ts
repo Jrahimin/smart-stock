@@ -21,18 +21,3 @@ export function futureValueAnnuity(payment: number, annualRate: number, years: n
   }
   return Math.round(payment * (((1 + periodicRate) ** periods - 1) / periodicRate));
 }
-
-export function inflationAdjustedValue(nominalValue: number, inflationRate: number, years: number) {
-  if (!nominalValue) {
-    return 0;
-  }
-  const inflation = inflationRate / 100;
-  if (inflation === 0) {
-    return Math.round(nominalValue);
-  }
-  return Math.round(nominalValue / (1 + inflation) ** years);
-}
-
-export function yearsFromMonths(months: number) {
-  return Math.max(months, 0) / 12;
-}

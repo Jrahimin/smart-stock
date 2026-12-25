@@ -2796,7 +2796,7 @@ Public comparison evaluation between two financial scenarios.
 
 **Path Params**
 
-* comparison_slug: one of `dps-vs-fdr`, `fdr-vs-stocks`, `save-vs-spend`, `loan-prepayment-vs-investing`, `inflation-impact`
+* comparison_slug: `dps-vs-fdr`
 
 ### GET /api/v1/wealth/seasonal-context
 

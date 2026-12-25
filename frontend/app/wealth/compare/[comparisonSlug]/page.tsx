@@ -6,7 +6,6 @@ import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { TerminalAppShell } from "@/components/layout/terminal-app-shell";
 import { WEALTH_COMPARISON_DEFAULTS } from "@/features/wealth/catalog/wealth-catalog";
 import { DpsVsFdrWorkspace } from "@/features/wealth/components/dps-vs-fdr-workspace";
-import { WealthComparisonWorkspace } from "@/features/wealth/components/wealth-comparison-workspace";
 import type { WealthComparisonSlug } from "@/features/wealth/types/wealth-types";
 import { LOCALE_COOKIE_NAME, parseAppLocale } from "@/lib/locale/app-locale";
 import {
@@ -44,11 +43,7 @@ export default async function WealthComparisonPage({ params }: WealthComparisonP
   return (
     <TerminalAppShell dashboardLocale={locale}>
       <JsonLdScript data={buildWealthComparisonBreadcrumbJsonLd(comparisonSlug)} />
-      {comparisonSlug === "dps-vs-fdr" ? (
-        <DpsVsFdrWorkspace locale={locale} />
-      ) : (
-        <WealthComparisonWorkspace comparisonSlug={comparisonSlug} locale={locale} />
-      )}
+      <DpsVsFdrWorkspace locale={locale} />
     </TerminalAppShell>
   );
 }

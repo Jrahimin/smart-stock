@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { getComparisonRateLabel, localizeComparisonBeat, localizeComparisonMoment } from "@/features/wealth/wealth-comparison-language";
-import type { ComparisonHorizonSnapshot } from "@/features/wealth/view-models/wealth-comparison-view-model";
 import { getInvestmentLanguage } from "@/features/wealth/investment-language";
 import { getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
 import { WEALTH_COMPARISON_DEFAULTS, WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
@@ -14,6 +12,8 @@ import {
   buildFdrStory,
   monthsToReach,
 } from "@/features/wealth/view-models/savings-view-model";
+import { listWealthSitemapPaths } from "@/lib/seo/wealth-page-seo";
+import nextConfig from "../../next.config";
 
 // The same figures are asserted against the backend in backend/app/tests/test_wealth_calculations.py.
 const dps = (monthly: number, delayYears: number, years = 10) =>
@@ -138,23 +138,18 @@ describe("Bangla pages", () => {
   });
 });
 
-describe("shared comparison pages", () => {
-  const snapshot = { favoredKey: "right", horizonYears: 5, leadAmount: 138_790 } as ComparisonHorizonSnapshot;
-
-  it("names the side that is really ahead", () => {
-    expect(localizeComparisonMoment("fdr-vs-stocks", snapshot).summaryLine).toContain("শেয়ার");
-    expect(localizeComparisonBeat("fdr-vs-stocks", { id: "horizon", leader: "right", leadAmount: 138_790, when: "Year 5", headline: "", detail: "" }))
-      .toMatchObject({ when: "৫ বছর পর", headline: "শেয়ার এগিয়ে থাকতে পারে" });
-    expect(localizeComparisonMoment("inflation-impact", { ...snapshot, favoredKey: "tie" }).summaryLine).not.toContain("সমান");
-  });
-
-  it("never calls an FDR rate a DPS rate", () => {
-    expect(getComparisonRateLabel("bn", "fdr-vs-stocks", "left")).toContain("FDR");
-    expect(getComparisonRateLabel("bn", "fdr-vs-stocks", "right")).not.toContain("FDR");
-    expect(getComparisonRateLabel("en", "fdr-vs-stocks", "left")).toBe("FDR rate (%)");
+describe("compare pages", () => {
+  it("lists only DPS vs FDR and sends the removed pages on for good", async () => {
+    expect(listWealthSitemapPaths().filter((path) => path.startsWith("/wealth/compare"))).toEqual(["/wealth/compare/dps-vs-fdr"]);
+    const compare = (await nextConfig.redirects!()).filter(({ source }) => source.startsWith("/wealth/compare/"));
+    expect(compare.map(({ source, destination }) => [source, destination])).toEqual([
+      ["/wealth/compare/inflation-impact", "/wealth/tools/fdr"],
+      ["/wealth/compare/:slug(save-vs-spend|fdr-vs-stocks)", "/tools/invest"],
+      ["/wealth/compare/loan-prepayment-vs-investing", "/wealth/tools/emi"],
+    ]);
+    expect(compare.every((redirect) => "permanent" in redirect && redirect.permanent)).toBe(true);
   });
 });
-
 
 describe("slider stops", () => {
   it("prints round years with both ends and never crowds them", () => {

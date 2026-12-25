@@ -14,7 +14,7 @@ The Wealth Workspace is an educational money-decision surface inside Smart Stock
 
 ```text
 Landing (/wealth)
-  → Pick a situation (FDR, DPS, Loan, Zakat, compare…)
+  → See the cost of waiting (DPS example), then Global Markets, Tax Planner or a calculator
   → Tool or comparison page (live calculation)
   → Insights + next steps (compare, save scenario, open snapshot)
   → Money Snapshot (/wealth/snapshot) — add assets, liabilities, monthly savings
@@ -61,15 +61,15 @@ Inflation is adjustable separately (advanced assumption) for purchasing-power co
 These four pages answer one question each and show the answer before any setting is changed: what a late DPS start costs, what an FDR returns, which of DPS and FDR gives more for the same total, and what an investment such as a flat, land, gold or a monthly offer really gives next to an FDR.
 
 - Displayed figures are calculated in the browser by `frontend/features/wealth/lib/net-savings-math.ts` (view models in `view-models/savings-view-model.ts`), so sliders and inputs respond at once. The backend keeps the same formulas for the API and saved scenarios. `savings-pages.test.ts` and `test_wealth_calculations.py` hold the same check figures: change both together.
-- DPS and FDR results are after source tax on profit only (10% unless changed). `dps-vs-fdr` and the FDR side of `fdr-vs-stocks` apply the same 10% in the API and in the page preview.
+- DPS and FDR results are after source tax on profit only (10% unless changed). `dps-vs-fdr` applies the same 10% in the API and in the page.
 - The Bangladesh DPS example rate is 10%, FDR 9%, inflation 8%. They are examples, labelled as such, and editable.
 - Invest has five cards, each answering its own question (`investment-planner-workspace.tsx` holds the numbers, `investment-views.tsx` the views, `view-models/investment-view-model.ts` the maths, `investment-language.ts` the words). Each card keeps its own numbers. The starting numbers are round examples, not market prices, and the page does not call the calculator API.
   - Anything: total profit and ROI next to an FDR and the rise in prices. The profit can be typed as a yearly rate, a monthly rate or taka a month; switching converts the same deal at full precision. A monthly rate is twelve times itself a year. "Take it out" uses the same formulas as `_calculate_investment_evaluation`; "put it back" adds each year's profit to the money and earns the same rate on it. The money put in comes back at the end unless a sale price is typed. Above twice the FDR rate the tip links to the offer card with the same numbers. The yearly average spreads the whole return over the years, so income is not treated as reinvested while the FDR beside it compounds.
   - Flat: how long rent alone takes to return everything paid, after costs and empty months, and the sale price that would equal an FDR. Looks up to 100 years ahead, then says never.
   - Land: the price per katha that returns the money, and the one that equals an FDR.
   - Gold: what jewellery brings when sold back. The bhori price comes from the Global Markets overview and can be typed over; an old price is dated in the tip, and a missing one asks for a price. BAJUS prices have included a fixed VAT since June 2026, so none is added. The 6% making charge and 15% shop deduction are editable examples, not confirmed current rules.
-  - Got an offer?: a promised monthly payment as a yearly rate beside an FDR, and the loss if payments stop and the main money is not returned. Up to 1.25 times the FDR rate reads as close, up to 2 as ask more, above that as be very careful. These limits are ours, not a regulator's.
-  - Shares link to the FDR vs stocks comparison instead of having a card.
+  - Got an offer?: a promised monthly payment as a yearly rate beside an FDR after 10% tax, and the loss if payments stop and the main money is not returned. Up to 1.25 times that after-tax FDR rate reads as close, up to 2 as ask more, above that as be very careful. These limits are ours, not a regulator's.
+  - Shares link to the Stocks page instead of having a card.
 - Each page has one slider under its picture (`MarkedSlider`, with labelled stops): years late on DPS, years kept on the other three (up to 20, 20 and 30). Details under the answer are always open, as small cards (`MoreSection`). FDR terms of 1, 3, 6, 9 and 18 months are chosen in the settings line. `AmountSlider` sits under the typed amount: ৳50,000 steps up to ৳20 lakh on FDR, ৳500 steps up to ৳30,000 a month on DPS and DPS vs FDR.
 - Shared layout, inputs and drawings are in `frontend/features/wealth/components/savings/`. `WealthSubNav` takes `calm` on these pages only.
 
@@ -88,10 +88,8 @@ These use the same card, slider and `net-savings-math.ts` as the savings pages; 
 | Slug | What it compares |
 |------|------------------|
 | `dps-vs-fdr` | Monthly DPS discipline vs lump-sum FDR |
-| `fdr-vs-stocks` | FDR certainty vs investing |
-| `save-vs-spend` | Saving vs spending now |
-| `loan-prepayment-vs-investing` | Interest avoided vs investment gain |
-| `inflation-impact` | Nominal vs inflation-adjusted value |
+
+Four older comparisons were removed on 25 December 2026. Their pages redirect permanently (`frontend/next.config.ts`): `inflation-impact` to FDR, `save-vs-spend` and `fdr-vs-stocks` to Invest, `loan-prepayment-vs-investing` to Loan / EMI. The API refuses their slugs. Scenarios people saved from them are untouched.
 
 ### Money Snapshot & dashboard (protected)
 
@@ -121,13 +119,13 @@ These use the same card, slider and `net-savings-math.ts` as the savings pages; 
 
 ## User journey to the wealth dashboard
 
-1. **Arrive** at `/wealth` — choose a situation (e.g. “Lock money in FDR” / **FDR**).
+1. **Arrive** at `/wealth` — see how much less a DPS pays when it starts 3 years late, move the slider, then open DPS or pick another question.
 2. **Explore** — enter amount, **interest rate**, and horizon; results update live.
 3. **Understand** — read insights (liquidity, inflation, trade-offs).
 4. **Continue** — compare another path, save scenario, or open Money Snapshot.
 5. **Build picture** — at `/wealth/snapshot`, add cash, FDR, Sanchayapatra, stocks, gold, property, and loans; save.
 6. **Sign in** (optional) — sync snapshot to backend.
-7. **Dashboard** — landing Money Snapshot section and `/wealth/snapshot` show net worth, clarity, passive-income estimate, and saved scenarios.
+7. **Dashboard** — `/wealth/snapshot` shows net worth, clarity, passive-income estimate, and saved scenarios.
 
 **Clarity score** (0–100) reflects how much useful context is saved (asset values, liabilities, rates, maturity dates, goals, scenarios)—not how wealthy someone is.
 Optional projection context is stored in asset/liability `metadata` so users can start with only values and add details later.
@@ -142,6 +140,7 @@ and `starter.py` only fills the very first draft; visitors never see it.
 
 **Rules**
 
+- Above a purchase limit the figures are worked out on the limit, and the page says so. With no room left it shows the warning only.
 - `calculator.py` is the only calculation. Profit is simple interest on the invested amount, after tax.
 - For certificates that pay during the term, the maturity amount is the money put in. Profit already paid is not added again.
 - The purchase date picks the revision. Past purchases keep that revision's rate.
@@ -222,7 +221,7 @@ Relationships: `User` → one `MoneySnapshot` → many assets/liabilities/histor
 
 ## Frontend routes
 
-- `/wealth` — workspace landing (situations, comparisons, Money Snapshot preview)
+- `/wealth` — landing. The number comes from `buildDpsDelayStory` with the DPS page's own starting values (`view-models/wealth-landing-view-model.ts`), and the button carries the chosen delay to DPS. Below it are two large cards (Global Markets and Tax Planner), six calculator cards, three text links and one Snapshot bar, which shows the saved money once something is saved on the device or in the account. The Global Markets card shows the saved BAJUS 22K price and the USD/BDT rate, and names the date of either when it is not current. Its question (৳1 lakh of gold 5 years ago) carries that amount and period to the "what if" tool on Global Markets, which uses international prices, not the jewellery rate; if prices do not reach back that far, the tool shows one year. On taller wide screens the artwork and type grow. Copy is in `wealth-landing-language.ts`.
 - `/wealth/tools/[toolSlug]` — scenario tool
 - `/tools/invest` — Invest: five cards (anything, flat, land, gold, offer); the legacy `/wealth/tools/compound-growth` route redirects here
 - `/wealth/compare/[comparisonSlug]` — comparison

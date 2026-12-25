@@ -107,7 +107,9 @@ describe("land, gold and offers", () => {
 
   it("puts a monthly promise beside an FDR", () => {
     const offer = { amount: 100_000, monthly: 5_000, stopMonth: 6 };
-    expect(buildOfferStory(offer, FDR)).toMatchObject({ yearly: 60, care: "high", monthsToOwnMoney: 20, fdrMonthly: 675, received: 30_000, ifStopped: -70_000 });
+    expect(buildOfferStory(offer, FDR)).toMatchObject({ yearly: 60, care: "high", monthsToOwnMoney: 20, fdrMonthly: 675, fdrYearly: 8.1, received: 30_000, ifStopped: -70_000 });
+    // 60% against the 8.1% an FDR leaves after tax.
+    expect(buildOfferStory(offer, FDR).timesFdr).toBeCloseTo(7.4, 1);
     expect(buildOfferStory({ ...offer, monthly: 750 }, FDR).care).toBe("near");
     expect(buildOfferStory({ ...offer, monthly: 1_200 }, FDR).care).toBe("some");
     expect(buildOfferStory({ ...offer, monthly: 0 }, FDR)).toMatchObject({ monthsToOwnMoney: null, yearly: 0 });

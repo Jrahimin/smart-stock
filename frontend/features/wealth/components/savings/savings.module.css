@@ -122,8 +122,9 @@
 .pill .fit input { font-size: inherit; width: 100%; }
 .pill .fitRate input { min-width: 100%; width: 0; }
 .pill select { cursor: pointer; min-height: 40px; padding: 0 24px 0 9px; }
-.pill .years { text-align: right; width: 2ch; }
-.pill .years + span { color: var(--ink); font-size: 1.08rem; font-weight: 700; margin-left: 2px; }
+.pill .years { min-width: 0; text-align: right; }
+.pill .years input { text-align: right; }
+.pill .unit { color: var(--ink); font-size: 1.08rem; font-weight: 700; margin-left: 2px; }
 .pill select option { background: var(--surface); color: var(--ink); }
 .pillInvalid { border-color: var(--coral-ink); }
 .error { color: var(--coral-ink); font-size: 0.95rem; font-weight: 600; margin: 0; }
@@ -396,7 +397,7 @@
   .sentence .pill:has(select) { padding: 0; }
   .sentence .pill select { padding: 0 32px 0 12px; }
   .sentence .pill:has(select) > svg { right: 11px; }
-  .sentence .pill :is(.fit, select, .years, .years + span) { font-size: 1.16rem; }
+  .sentence .pill :is(.fit, select, .unit) { font-size: 1.16rem; }
   .answer { font-size: min(3.9rem, 5.4cqw); line-height: 1.12em; margin-top: 0; }
   .answer p { font-size: 1.14rem; }
   .split dd { font-size: 1.28rem; }

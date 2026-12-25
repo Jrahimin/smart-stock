@@ -9,35 +9,9 @@ export type WealthToolSlug =
   | "retirement"
   | "tax-planner";
 
-export type WealthComparisonSlug =
-  | "dps-vs-fdr"
-  | "fdr-vs-stocks"
-  | "save-vs-spend"
-  | "loan-prepayment-vs-investing"
-  | "inflation-impact";
+export type WealthComparisonSlug = "dps-vs-fdr";
 
 export type WealthInsightSeverity = "INFO" | "POSITIVE" | "WARNING" | "NEUTRAL";
-
-export type WealthScenarioId =
-  | "global-markets"
-  | "tax-planning"
-  | "extra-savings"
-  | "passive-income"
-  | "retire-earlier"
-  | "loan"
-  | "zakat"
-  | "compare"
-  | "inflation";
-
-export type WealthIntentHref =
-  | "/wealth/tools/tax-planner"
-  | "/wealth/tools/dps"
-  | "/wealth/tools/fdr"
-  | "/wealth/tools/sanchayapatra"
-  | "/tools/invest"
-  | "/wealth/tools/emi"
-  | "/wealth/tools/zakat"
-  | "/wealth/tools/retirement";
 
 export type WealthInsightCard = {
   id: string;
@@ -64,29 +38,6 @@ export type WealthToolCalculateResponse = {
   insights: WealthInsightCard[];
   next_steps: Array<{ label: string; href: string }>;
   assumptions_used: Record<string, unknown>;
-  disclaimer: string;
-};
-
-export type WealthComparisonOptionResult = {
-  key: string;
-  label: string;
-  final_value: string | number;
-  real_value?: string | number | null;
-  liquidity_note: string;
-  behavior_note: string;
-  risk_note: string;
-};
-
-export type WealthComparisonEvaluateResponse = {
-  comparison_slug: string;
-  title: string;
-  summary: string;
-  left: WealthComparisonOptionResult;
-  right: WealthComparisonOptionResult;
-  difference_value: string | number;
-  difference_percent?: string | number | null;
-  insights: WealthInsightCard[];
-  next_steps: Array<{ label: string; href: string }>;
   disclaimer: string;
 };
 
@@ -144,19 +95,10 @@ export type WealthDashboard = {
   insights: WealthInsightCard[];
 };
 
-export type WealthScenarioLauncher = {
-  id: WealthScenarioId;
-  href: string;
-  cue: string;
-  productLabel?: string;
-};
-
 export type WealthComparisonCardModel = {
   slug: WealthComparisonSlug;
   title: string;
   description: string;
-  cue: string;
-  accent: "steady" | "growth" | "choice" | "debt" | "inflation";
 };
 
 export type LocalMoneySnapshotDraft = {

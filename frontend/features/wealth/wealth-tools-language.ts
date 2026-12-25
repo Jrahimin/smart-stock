@@ -7,13 +7,6 @@ type ZakatEducationSection = {
   body: string;
 };
 
-export type ComparisonScenarioChipId =
-  | "rate-up"
-  | "rate-down"
-  | "inflation-up"
-  | "save-more"
-  | "extend";
-
 type WealthDpsLanguage = {
   eyebrow: string;
   title: string;
@@ -101,48 +94,6 @@ type WealthTaxLanguage = {
   eduLabel: string;
 };
 
-type WealthComparisonLanguage = {
-  title: string;
-  subtitle: string;
-  loading: string;
-  error: string;
-  heroEyebrow: string;
-  prelude: string;
-  scenarioEyebrow: string;
-  scenarioTitle: string;
-  alternateEyebrow: string;
-  insightEyebrow: string;
-  insightTitle: string;
-  powerEyebrow: string;
-  powerTitle: string;
-  ahead: string;
-  realPower: string;
-  inflationTakes: string;
-  updating: string;
-  alternate: string;
-  alternateTitle: string;
-  insights: string;
-  insightsTitle: string;
-  power: string;
-  continue: string;
-  save: string;
-  explore: string;
-  timeTravel: string;
-  horizonEyebrow: string;
-  horizonQuestion: string;
-  horizonYears: (value: number) => string;
-  journeyLabel: string;
-  jumpMomentsAria: string;
-  travelAria: string;
-  journeyStations: string;
-  goToStop: string;
-  crossover: string;
-  today: string;
-  retirement: string;
-  year: string;
-  scenarioChips: Record<ComparisonScenarioChipId, { label: string; description: string }>;
-};
-
 export type WealthToolsLanguage = {
   common: {
     optional: string;
@@ -157,7 +108,6 @@ export type WealthToolsLanguage = {
   fdr: Record<string, string>;
   dps: WealthDpsLanguage;
   tax: WealthTaxLanguage;
-  comparison: WealthComparisonLanguage;
   zakat: {
     learnMore: string;
     modal: {
@@ -346,73 +296,6 @@ const english: WealthToolsLanguage = {
     heroChips: ["No tax forms", "No uploads", "Plain language", "Planning focused"],
     heroAsideCaption: "More money kept in your pocket.",
     eduLabel: "What usually helps",
-  },
-
-  comparison: {
-    title: "Two paths. Different futures.",
-    subtitle:
-      "Compare regular DPS savings with a lump-sum FDR over time.",
-    loading: "Exploring futures...",
-    error:
-      "Could not evaluate this comparison right now.",
-    heroEyebrow: "Future simulator",
-    prelude:
-      "See how the two paths could change.",
-    scenarioEyebrow: "Your scenario",
-    scenarioTitle: "What you’re comparing",
-    alternateEyebrow: "Alternate futures",
-    insightEyebrow: "What this future teaches",
-    insightTitle: "Observations from your journey",
-    powerEyebrow: "Purchasing power",
-    powerTitle:
-      "What each future may feel like after inflation",
-    ahead: "Ahead",
-    realPower: "Real purchasing power",
-    inflationTakes: "Inflation takes",
-    updating: "Updating your futures...",
-    alternate: "Alternate futures",
-    alternateTitle: "Try another possible path",
-    insights: "What this future teaches",
-    insightsTitle: "Observations from your journey",
-    power: "Purchasing power",
-    continue: "Continue the story",
-    save: "Save this scenario",
-    explore: "Explore a different assumption",
-    timeTravel: "View in Time Travel",
-    horizonEyebrow: "Comparison horizon",
-    horizonQuestion: "How long should this comparison run?",
-    horizonYears: (value) => (value === 1 ? "1 Year" : `${value} Years`),
-    journeyLabel: "Your journey",
-    jumpMomentsAria: "Jump to key moments",
-    travelAria: "Travel through financial time",
-    journeyStations: "Journey stations",
-    goToStop: "Go to {label}",
-    crossover: "Crossover",
-    today: "Today",
-    retirement: "Retirement",
-    year: "Year {value}",
-    scenarioChips: {
-      "rate-up": {
-        label: "Higher Rates",
-        description: "Explore a future where returns rise 1%.",
-      },
-      "rate-down": {
-        label: "Conservative Future",
-        description: "See what happens if rates fall 1%.",
-      },
-      "inflation-up": {
-        label: "Higher Inflation",
-        description: "Prices rise faster — purchasing power shifts.",
-      },
-      "save-more": {
-        label: "Save More",
-        description: "What if you commit 20% more each month?",
-      },
-      extend: {
-        label: "Retire Earlier",
-        description: "Stretch the journey five years further.",
-      },
-    },
   },
 
   zakat: {
@@ -654,73 +537,6 @@ const bangla: WealthToolsLanguage = {
     ],
     heroAsideCaption: "Tax কমলে পকেটে কতটা বেশি থাকতে পারে",
     eduLabel: "সাধারণত কী কাজে আসে",
-  },
-
-  comparison: {
-    title: "দুই পথ, দুই রকম ভবিষ্যৎ",
-    subtitle:
-      "মাসে মাসে DPS, নাকি একবারে FDR? সময়ের সঙ্গে দুই পথ তুলনা করুন।",
-    loading: "দুই option পাশাপাশি মিলিয়ে দেখা হচ্ছে...",
-    error:
-      "এখন comparison-টা তৈরি করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
-    heroEyebrow: "Future Simulator",
-    prelude:
-      "সময় এগিয়ে সম্ভাব্য ফলাফল দেখুন।",
-    scenarioEyebrow: "আপনার হিসাব",
-    scenarioTitle: "যে দুই option মিলিয়ে দেখছেন",
-    alternateEyebrow: "আরেকভাবে হলে",
-    insightEyebrow: "এই তুলনা কী বলছে",
-    insightTitle: "হিসাব থেকে যে ছবিটা পাওয়া যাচ্ছে",
-    powerEyebrow: "Purchasing Power",
-    powerTitle:
-      "Inflation-এর পরে টাকার কেনার ক্ষমতা কতটা থাকবে",
-    ahead: "এগিয়ে",
-    realPower: "আজকের দামে value",
-    inflationTakes: "Inflation-এ যতটা কমে",
-    updating: "নতুন হিসাব তৈরি হচ্ছে...",
-    alternate: "আরেকভাবে হলে",
-    alternateTitle: "অন্যভাবে হলে দেখুন",
-    insights: "এই তুলনা কী বলছে",
-    insightsTitle: "হিসাব থেকে যে ছবিটা পাওয়া যাচ্ছে",
-    power: "Purchasing Power",
-    continue: "এবার কী করবেন",
-    save: "এই হিসাবটা save করুন",
-    explore: "Assumption বদলে আবার দেখুন",
-    timeTravel: "Time Travel-এ দেখুন",
-    horizonEyebrow: "Comparison horizon",
-    horizonQuestion: "কতদিনের হিসাব দেখতে চান?",
-    horizonYears: (value) => `${value} বছর`,
-    journeyLabel: "আপনার পথ",
-    jumpMomentsAria: "গুরুত্বপূর্ণ সময়ে যান",
-    travelAria: "সময় ধরে হিসাব দেখুন",
-    journeyStations: "Journey-এর ধাপ",
-    goToStop: "{label}-এ যান",
-    crossover: "Crossover",
-    today: "আজ",
-    retirement: "Retirement",
-    year: "বছর {value}",
-    scenarioChips: {
-      "rate-up": {
-        label: "Rate বেশি হলে",
-        description: "Return 1% বাড়লে সামনের ছবি কেমন বদলাতে পারে, দেখুন।",
-      },
-      "rate-down": {
-        label: "কম rate ধরে দেখুন",
-        description: "Rate 1% কমলে দুই পথে কী পার্থক্য হতে পারে, দেখুন।",
-      },
-      "inflation-up": {
-        label: "Inflation বেশি হলে",
-        description: "দাম দ্রুত বাড়লে purchasing power কোথায় কমে, দেখুন।",
-      },
-      "save-more": {
-        label: "আরও বেশি save",
-        description: "মাসে 20% বেশি রাখলে কী বদলায়, দেখুন।",
-      },
-      extend: {
-        label: "সময় আরও বাড়ান",
-        description: "সময় 5 বছর বাড়িয়ে সামনে কী হয়, দেখুন।",
-      },
-    },
   },
 
   zakat: {

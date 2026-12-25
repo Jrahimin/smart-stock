@@ -61,7 +61,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
   const taxField = useNumberField("10", { max: 100 });
   const inflationField = useNumberField(WEALTH_DEFAULT_RATES.inflation, { max: 30 });
   const [years, setYears] = useState(() => peekCarried("dps")?.years ?? 10);
-  const [delayYears, setDelayYears] = useState(DEFAULT_DELAY);
+  const [delayYears, setDelayYears] = useState(() => peekCarried("dps")?.delay ?? DEFAULT_DELAY);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [account, setAccount] = useState("");
   useEffect(() => clearCarried("dps"), []);
@@ -193,6 +193,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
             <HeroHead>
               <p>{story.delay > 0 && !never ? copy.lateLead(delayText) : waitLead}</p>
               <strong>{waitValue}</strong>
+              {!isGoal && story.delay > 0 ? <p>{copy.gapParts(money(story.notDeposited), money(story.lostGrowth))}</p> : null}
             </HeroHead>
             <BarRow label={copy.startToday} value={amount(nowValue)}>
               <GapBar of={scale} value={nowValue} />

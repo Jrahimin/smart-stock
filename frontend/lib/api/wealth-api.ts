@@ -1,7 +1,6 @@
 import { backendApiGet, backendApiPatch, backendApiPost } from "@/lib/api/backend-api-client";
 import type {
   MoneySnapshot,
-  WealthComparisonEvaluateResponse,
   WealthDashboard,
   WealthSeasonalContext,
   WealthToolCalculateResponse,
@@ -22,19 +21,6 @@ export function calculateWealthTool(
 
 export function calculateZakat(inputs: ZakatInputs) {
   return backendApiPost<ZakatResult>("/wealth/tools/zakat/calculate", inputs);
-}
-
-export function evaluateWealthComparison(
-  comparisonSlug: string,
-  leftInputs: Record<string, unknown>,
-  rightInputs: Record<string, unknown>,
-  assumptions?: Record<string, unknown>,
-) {
-  return backendApiPost<WealthComparisonEvaluateResponse>(`/wealth/comparisons/${comparisonSlug}/evaluate`, {
-    left_inputs: leftInputs,
-    right_inputs: rightInputs,
-    assumptions: assumptions ?? { country_code: "BD" },
-  });
 }
 
 export function getWealthSeasonalContext() {

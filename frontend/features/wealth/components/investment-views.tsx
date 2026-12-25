@@ -201,6 +201,7 @@ export function AnythingView(props: ViewProps) {
             <HeroHead tone={story.lead < 0 ? "coral" : "green"}>
               <p>{copy.againstFdr}</p>
               <strong>{story.lead === 0 ? copy.same : story.lead > 0 ? copy.more(money(story.lead)) : copy.less(money(-story.lead))}</strong>
+              <p>{all.taxNote(value("taxRate") > 0 ? percent(value("taxRate")) : null, percent(FDR_TAX))}</p>
             </HeroHead>
             <BarRow label={copy.thisOne} value={money(story.profit)}><GapBar of={widest} value={story.profit} /></BarRow>
             <BarRow label="FDR" value={money(story.fdr.profit)}><GapBar muted of={widest} value={story.fdr.profit} /></BarRow>
@@ -285,7 +286,7 @@ export function AnythingView(props: ViewProps) {
         <section>
           <h2>{copy.shares.title}</h2>
           <p>{copy.shares.text}</p>
-          <Link className={styles.textLink} href="/wealth/compare/fdr-vs-stocks">{copy.shares.link}<ArrowRight aria-hidden="true" size={15} /></Link>
+          <Link className={styles.textLink} href="/stocks">{copy.shares.link}<ArrowRight aria-hidden="true" size={15} /></Link>
         </section>
       </MoreSection>
     </>
@@ -320,7 +321,9 @@ export function FlatView(props: ViewProps) {
         error={error}
         picture={(
           <HeroPicture>
-            <HeroHead tone={story.income < 0 ? "coral" : "green"}><p>{copy.share(yearText)}</p><strong>{copy.shareValue(percent(Math.round(story.share)))}</strong></HeroHead>
+            <HeroHead tone={story.income < 0 ? "coral" : "green"}><p>{copy.share(yearText)}</p><strong>{copy.shareValue(percent(Math.round(story.share)))}</strong>
+              <p>{all.taxNote(null, percent(FDR_TAX))}</p>
+            </HeroHead>
             <BarRow label={copy.fromRent} value={money(story.income)}><GapBar of={widest} value={story.income} /></BarRow>
             <BarRow label={copy.fdrProfit} value={money(story.fdrProfit)}><GapBar muted of={widest} value={story.fdrProfit} /></BarRow>
             {yearSlider}
@@ -367,7 +370,9 @@ export function LandView(props: ViewProps) {
         error={error}
         picture={(
           <HeroPicture>
-            <HeroHead><p>{copy.rise(yearText)}</p><strong>{percent(story.rise)}</strong></HeroHead>
+            <HeroHead><p>{copy.rise(yearText)}</p><strong>{percent(story.rise)}</strong>
+              <p>{all.taxNote(null, percent(FDR_TAX))}</p>
+            </HeroHead>
             <BarRow label={copy.recover} value={money(story.toRecover)}><GapBar muted of={widest} value={story.toRecover} /></BarRow>
             <BarRow label={all.matchFdr} value={money(story.toMatchFdr)}><GapBar of={widest} value={story.toMatchFdr} /></BarRow>
             {yearSlider}
@@ -489,7 +494,7 @@ export function OfferView(props: ViewProps) {
   const stop = field("stopMonth");
   const story = buildOfferStory({ amount, monthly: field("income").value, stopMonth: stop.value }, fdr);
   const error = errorIn(["amount", "income"]);
-  const widest = Math.max(story.yearly, fdr.rate);
+  const widest = Math.max(story.yearly, story.fdrYearly);
   const months = language.months(stop.value);
   const lost = Math.max(-story.ifStopped, 0);
   return (
@@ -504,7 +509,7 @@ export function OfferView(props: ViewProps) {
               <strong>{copy.care[story.care]}</strong>
             </HeroHead>
             <BarRow label={copy.thisOffer} value={all.perYear(percent(story.yearly))}><SplitBar first={{ label: "", value: story.care === "near" ? story.yearly : 0 }} of={widest} second={{ label: "", value: story.care === "near" ? 0 : story.yearly }} tone={story.care === "high" ? "coral" : "gold"} /></BarRow>
-            <BarRow label="FDR" value={all.perYear(percent(fdr.rate))}><GapBar muted of={widest} value={fdr.rate} /></BarRow>
+            <BarRow label={all.fdrAfterTax} value={all.perYear(percent(story.fdrYearly))}><GapBar muted of={widest} value={story.fdrYearly} /></BarRow>
             <BarRow label={copy.stopped(months)} value={story.ifStopped < 0 ? <span className={styles.lossText}>{copy.loss(money(lost))}</span> : story.ifStopped > 0 ? copy.gain(money(story.ifStopped)) : copy.even}>
               <SplitBar first={{ label: "", value: story.received }} of={Math.max(amount, story.received)} second={{ label: "", value: lost }} tone="coral" />
             </BarRow>

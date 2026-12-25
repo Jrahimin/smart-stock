@@ -1,97 +1,189 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { ArrowRight, Droplets, Lightbulb, Scale, TrendingDown } from "lucide-react";
-import { useMemo } from "react";
+import { useState, type CSSProperties } from "react";
 
-import { MoneySnapshotCard } from "@/features/wealth/components/money-snapshot-card";
-import { ScenarioLauncher } from "@/features/wealth/components/scenario-launcher";
-import { WealthFuturePath } from "@/features/wealth/components/wealth-future-path";
-import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
+import { dateLabel } from "@/features/global-markets/market-data";
 import { WealthOverviewGuide } from "@/features/guide/components/wealth-overview-guide";
-import {
-  WEALTH_OVERVIEW_SCENARIO_LAUNCHERS,
-} from "@/features/wealth/catalog/wealth-catalog";
-import { useWealthDashboard } from "@/features/wealth/hooks/use-wealth-dashboard";
-import { readLocalMoneySnapshot } from "@/features/wealth/lib/local-money-snapshot";
-import { useAuth } from "@/features/auth/context/auth-context";
-import { getWealthLandingLanguage } from "@/features/wealth/wealth-language";
+import { carryTo } from "@/features/wealth/components/savings/savings-carry";
+import { MarkedSlider, percentText } from "@/features/wealth/components/savings/savings-inputs";
+import { fitText, HeroImage, SavingsPage, useCountUp } from "@/features/wealth/components/savings/savings-page";
+import savings from "@/features/wealth/components/savings/savings.module.css";
+import { useLandingPrices, useSavedMoney } from "@/features/wealth/hooks/use-wealth-landing";
+import { formatRate, formatTaka, localizeDigits } from "@/features/wealth/lib/wealth-formatters";
+import { buildLandingDelay, LANDING_DELAY, LANDING_EXAMPLE, LANDING_GOLD_BACK } from "@/features/wealth/view-models/wealth-landing-view-model";
+import { getWealthLandingCopy, type WealthLandingCopy } from "@/features/wealth/wealth-landing-language";
 import { DEFAULT_LOCALE, type AppLocale } from "@/lib/locale/app-locale";
 
+import styles from "./wealth-landing.module.css";
+
+type SectionProps = { copy: WealthLandingCopy; locale: AppLocale };
+
+/** Tool names stay in English in both languages, like the menus. */
+const TOOLS = [
+  { art: "dps", href: "/wealth/tools/dps", id: "dps", name: "DPS" },
+  { art: "fdr", href: "/wealth/tools/fdr", id: "fdr", name: "FDR" },
+  { art: "sanchayapatra", href: "/wealth/tools/sanchayapatra", id: "sanchayapatra", name: "Sanchayapatra" },
+  { art: "invest", href: "/tools/invest", id: "invest", name: "Invest" },
+  { art: "loan", href: "/wealth/tools/emi", id: "emi", name: "Loan / EMI" },
+  { art: "zakat-box", href: "/wealth/tools/zakat", id: "zakat", name: "Zakat" },
+] as const;
+
+const MORE_TOOLS = [
+  { href: "/wealth/tools/retirement", label: "Retirement" },
+  { href: "/wealth/tools/cagr", label: "CAGR" },
+  { href: "/wealth/compare/dps-vs-fdr", label: "DPS vs FDR" },
+];
+
 export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppLocale }) {
-  const { isAuthenticated } = useAuth();
-  const { dashboard, isLoading, isError } = useWealthDashboard();
-  const language = getWealthLandingLanguage(locale);
-  const localDraft = useMemo(() => readLocalMoneySnapshot(), []);
-
+  const copy = getWealthLandingCopy(locale);
   return (
-    <div className="wealth-workspace-view">
-      <WealthSubNav locale={locale} />
+    <SavingsPage locale={locale}>
       <WealthOverviewGuide locale={locale} />
+      <div className={styles.stack}>
+        <DelayHero copy={copy} locale={locale} />
 
-      {isLoading ? (
-        <p className="wealth-muted-copy" role="status">
-          {language.states.loading}
-        </p>
-      ) : null}
-      {isError ? (
-        <p className="wealth-error-copy" role="alert">
-          {language.states.error}
-        </p>
-      ) : null}
-      {isAuthenticated && !dashboard && !isLoading && !isError ? (
-        <p className="wealth-muted-copy" role="status">
-          {language.states.empty}
-        </p>
-      ) : null}
-
-      <header className="wealth-hero-card">
-        <div className="wealth-hero-copy">
-          <p className="eyebrow">{language.hero.eyebrow}</p>
-          <h1>{language.hero.title}</h1>
-          <p>{language.hero.description}</p>
-          <Link className="wealth-primary-button wealth-hero-cta" href="#wealth-decisions">
-            {language.hero.cta}
-            <ArrowRight aria-hidden="true" size={16} strokeWidth={2.2} />
-          </Link>
+        <div className={styles.features}>
+          <MarketsCard copy={copy} locale={locale} />
+          <TaxCard copy={copy} />
         </div>
-        <WealthFuturePath labels={language.hero.timeline} />
-      </header>
 
-      <ScenarioLauncher locale={locale} scenarios={WEALTH_OVERVIEW_SCENARIO_LAUNCHERS} />
+        <h2 className={styles.heading}>{copy.tools.title}</h2>
+        <nav aria-label={copy.tools.title} className={styles.tools} data-guide="wealth-questions">
+          {TOOLS.map((tool) => (
+            <Link href={tool.href} key={tool.id}>
+              <HeroImage art={tool.art} className={styles.toolArt} />
+              <span><b>{tool.name}</b><small>{copy.tools[tool.id]}</small></span>
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label={copy.more} className={styles.more}>
+          {MORE_TOOLS.map((tool) => <Link href={tool.href} key={tool.href}>{tool.label}</Link>)}
+        </nav>
 
-      <MoneySnapshotCard
-        dashboard={dashboard}
-        isAuthenticated={isAuthenticated}
-        isError={isError}
-        isLoading={isLoading}
-        insights={dashboard?.insights}
-        localScenarioCount={localDraft.savedScenarioTitles.length}
-        locale={locale}
-      />
+        <SnapshotBar copy={copy} locale={locale} />
+      </div>
+    </SavingsPage>
+  );
+}
 
-      <section className="wealth-principles-section">
-        <div className="wealth-section-heading">
-          <span aria-hidden="true" className="wealth-principles-heading-icon">
-            <Lightbulb size={15} strokeWidth={1.9} />
-          </span>
-          <h2>{language.insights.principlesEyebrow}</h2>
+function MarketsCard({ copy, locale }: SectionProps) {
+  const { dollar, gold, isPending } = useLandingPrices();
+  const text = copy.markets;
+  const day = (value: string | null) => (value ? dateLabel(locale, value) : null);
+  const goldDay = day(gold?.asOf ?? null);
+  const dollarDay = day(dollar?.asOf ?? null);
+  return (
+    <Link
+      className={styles.feature}
+      href="/wealth/global-markets#investment-time-machine"
+      onClick={() => carryTo("gold", LANDING_GOLD_BACK)}
+    >
+      <span className={styles.words}>
+        <small>Global Markets</small>
+        <b>{text.title}</b>
+        <span className={styles.prices}>
+          {gold && (!gold.old || goldDay) ? (
+            <span>{goldDay ? text.goldOn(goldDay) : text.gold} <strong>{formatTaka(gold.price, locale)}</strong></span>
+          ) : isPending ? null : <span>{text.goldMissing}</span>}
+          {dollar && (!dollar.old || dollarDay) ? (
+            <span className={styles.dollar}>{dollarDay ? text.dollarOn(dollarDay) : text.dollar} <strong>{formatRate(dollar.price, locale)}</strong></span>
+          ) : null}
+        </span>
+        <em>{text.cta}<ArrowRight aria-hidden="true" size={16} /></em>
+      </span>
+      <span className={styles.stage}><HeroImage art="gold-globe" className={styles.featureArt} /></span>
+    </Link>
+  );
+}
+
+function TaxCard({ copy }: { copy: WealthLandingCopy }) {
+  const text = copy.tax;
+  return (
+    <Link className={styles.feature} href="/wealth/tools/tax-planner">
+      <span className={styles.words}>
+        <small>Tax Planner</small>
+        <b>{text.title}</b>
+        <span className={styles.line}>{text.line}</span>
+        <em>{text.cta}<ArrowRight aria-hidden="true" size={16} /></em>
+      </span>
+      <span className={styles.stage}><HeroImage art="tax-cut" className={styles.featureArt} /></span>
+    </Link>
+  );
+}
+
+function DelayHero({ copy, locale }: SectionProps) {
+  const [delay, setDelay] = useState(LANDING_DELAY.first);
+  const text = copy.hero;
+  const story = buildLandingDelay(delay);
+  const less = formatTaka(story.gap, locale);
+  const shown = useCountUp(story.gap);
+  const yearsText = (count: number) => text.years(count, localizeDigits(count, locale));
+  const [titleStart, titleEnd] = text.title(yearsText(delay));
+  return (
+    <section className={styles.hero}>
+      <div className={styles.say}>
+        <h1><span>{titleStart}</span> <span>{titleEnd}</span></h1>
+        <p className={styles.less}>
+          <strong style={fitText(less, 9.6)}>
+            <span aria-hidden="true">{formatTaka(shown, locale)}</span>
+            <span className={savings.srOnly}>{less}</span>
+          </strong>{" "}
+          <span>{text.less}</span>
+        </p>
+      </div>
+      <div className={styles.trees} style={{ "--late": story.laterHeight } as CSSProperties}>
+        <figure>
+          <div className={styles.stand}><HeroImage art="money-tree" className={styles.tree} /></div>
+          <figcaption><span>{text.today}</span><b>{formatTaka(story.today, locale)}</b></figcaption>
+        </figure>
+        <figure className={styles.late}>
+          <div className={styles.stand}><i aria-hidden="true" /><HeroImage art="money-tree" className={styles.tree} /></div>
+          <figcaption><span>{text.later(yearsText(delay))}</span><b>{formatTaka(story.later, locale)}</b></figcaption>
+        </figure>
+      </div>
+      <div className={styles.act}>
+        <div data-guide="wealth-delay">
+          <MarkedSlider
+            label={text.slider}
+            marks={LANDING_DELAY.stops.map((stop) => ({ label: localizeDigits(stop, locale), value: stop }))}
+            max={LANDING_DELAY.max}
+            min={LANDING_DELAY.min}
+            now={<>{text.slider} <em>{yearsText(delay)}</em></>}
+            onChange={setDelay}
+            value={delay}
+            valueText={text.sliderValue(yearsText(delay), less)}
+          />
         </div>
-        <section className="wealth-education-strip">
-          {[TrendingDown, Droplets, Scale].map((Icon, index) => {
-            const bite = language.insights.education[index];
+        <Link
+          className={styles.go}
+          href="/wealth/tools/dps"
+          onClick={() => carryTo("dps", { amount: LANDING_EXAMPLE.monthly, delay, years: LANDING_EXAMPLE.years })}
+        >
+          {text.cta}<ArrowRight aria-hidden="true" size={18} />
+        </Link>
+        <p className={styles.example}>
+          {text.example(formatTaka(LANDING_EXAMPLE.monthly, locale), yearsText(LANDING_EXAMPLE.years), percentText(LANDING_EXAMPLE.annualRate, locale))}
+        </p>
+      </div>
+    </section>
+  );
+}
 
-            return (
-            <article className="wealth-education-card" key={bite}>
-              <span aria-hidden="true" className="wealth-principle-icon">
-                <Icon size={16} strokeWidth={1.8} />
-              </span>
-              <p>{bite}</p>
-            </article>
-            );
-          })}
-        </section>
-      </section>
-    </div>
+/** One bar at the foot of the page: an invitation for new visitors, the saved money for returning ones. */
+function SnapshotBar({ copy, locale }: SectionProps) {
+  const saved = useSavedMoney();
+  const text = copy.snapshot;
+  return (
+    <Link className={styles.snapshot} data-guide="wealth-snapshot" href="/wealth/snapshot">
+      {saved.hasSaved ? (
+        <>
+          <span>{text.saved}<small>{saved.onDevice ? text.onDevice : text.netWorth}</small></span>
+          {saved.netWorth === null ? null : <strong>{formatTaka(saved.netWorth, locale)}</strong>}
+        </>
+      ) : <span>{text.ask}</span>}
+      <em>{saved.hasSaved ? text.open : text.make}<ArrowRight aria-hidden="true" size={16} /></em>
+    </Link>
   );
 }

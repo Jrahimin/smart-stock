@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   redirects: async () => [
     { source: "/global-markets", destination: "/wealth/global-markets", permanent: true },
     { source: "/global-markets/:asset(gold|silver|usd-bdt)", destination: "/wealth/global-markets?market=:asset", permanent: true },
+    { source: "/wealth/compare/inflation-impact", destination: "/wealth/tools/fdr", permanent: true },
+    { source: "/wealth/compare/:slug(save-vs-spend|fdr-vs-stocks)", destination: "/tools/invest", permanent: true },
+    { source: "/wealth/compare/loan-prepayment-vs-investing", destination: "/wealth/tools/emi", permanent: true },
     {
       source: "/dashboard",
       destination: "/",

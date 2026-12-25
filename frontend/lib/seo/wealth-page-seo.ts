@@ -21,10 +21,6 @@ const WEALTH_TOOL_SEO_TITLES: Partial<Record<WealthToolSlug, string>> = {
 
 const WEALTH_COMPARISON_SEO_TITLES: Record<WealthComparisonSlug, string> = {
   "dps-vs-fdr": "DPS vs FDR Comparison",
-  "fdr-vs-stocks": "FDR vs Stocks Comparison",
-  "save-vs-spend": "Save vs Spend Comparison",
-  "loan-prepayment-vs-investing": "Loan Prepayment vs Investing Comparison",
-  "inflation-impact": "Inflation Impact Comparison",
 };
 
 const WEALTH_HUB_PATH = "/wealth";

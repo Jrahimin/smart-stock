@@ -19,6 +19,9 @@ browser storage only.
 | Tax Planner desktop | `/api/v1/preferences/tax-planner-desktop-guide` | `tax_planner_desktop_guide` |
 | Tax Planner mobile | `/api/v1/preferences/tax-planner-mobile-guide` | `tax_planner_mobile_guide` |
 
+The `/wealth` page no longer reads or writes the two Wealth overview keys: its tour opens
+only from the mascot. The routes stay for rows already saved.
+
 All routes derive the user from authentication; callers never supply a user ID. Desktop
 and mobile preferences remain independent, and the unique database constraint prevents
 duplicate user/key rows. Apply changes with `cd backend && alembic upgrade head`.

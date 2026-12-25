@@ -176,10 +176,13 @@ export function buildGoldStory({ bhori, makingRate, pricePerBhori, priceRise, sh
 /** Someone offers a fixed amount every month. `stopMonth` is when the payments end and the money is not returned. */
 export function buildOfferStory({ amount, monthly, stopMonth }: { amount: number; monthly: number; stopMonth: number }, fdr: FdrTerms) {
   const yearly = ((monthly * 12) / amount) * 100;
-  const timesFdr = fdr.rate > 0 ? yearly / fdr.rate : null;
+  // The offer is money in hand, so it is read against what an FDR leaves after tax.
+  const fdrYearly = fdr.rate * (1 - fdr.taxRate / 100);
+  const timesFdr = fdrYearly > 0 ? yearly / fdrYearly : null;
   const received = Math.round(monthly * stopMonth);
   return {
     yearly,
+    fdrYearly,
     timesFdr,
     /** A plain comparison with a bank rate, not a finding about the person making the offer. */
     care: timesFdr === null || timesFdr > 2 ? ("high" as const) : timesFdr > 1.25 ? ("some" as const) : ("near" as const),

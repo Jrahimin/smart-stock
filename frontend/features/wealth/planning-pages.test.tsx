@@ -225,7 +225,7 @@ describe("heroes with artwork", () => {
       expect(screen.queryByText("Check this offer")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Monthly %" }));
       fireEvent.change(screen.getByLabelText("Profit a month", { selector: "input[type=text]" }), { target: { value: "2" } });
-      expect(page.textContent).toContain("24% a year, 2.7 times an FDR");
+      expect(page.textContent).toContain("24% a year, 3 times an FDR");
       fireEvent.click(screen.getByText("Check this offer"));
       expect((screen.getByLabelText("Money they ask for") as HTMLInputElement).value).toBe("৳10,00,000");
       expect(page.textContent).toContain("Be very careful");

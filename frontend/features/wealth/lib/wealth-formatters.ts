@@ -49,6 +49,11 @@ export function formatTaka(value: string | number | null | undefined, locale: Ap
   return localizeDigits(number.startsWith("-") ? `−৳${number.slice(1)}` : `৳${number}`, locale);
 }
 
+/** A rate such as the dollar's, where the poisha matter. */
+export function formatRate(value: number, locale: AppLocale) {
+  return localizeDigits(`৳${formatBangladeshNumber(value, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`, locale);
+}
+
 export function formatLocalNumber(value: string | number | null | undefined, locale: AppLocale) {
   return localizeDigits(formatBangladeshNumber(value).replace(/^-/, "−"), locale);
 }

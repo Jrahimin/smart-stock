@@ -110,6 +110,22 @@ def test_purchase_limits(key, amount, options, code, allowed) -> None:
         assert problem.allowed == (None if allowed is None else Decimal(allowed))
 
 
+@pytest.mark.parametrize(
+    ("amount", "options", "counted"),
+    [
+        (6_000_000, {}, 4_500_000),
+        (2_000_000, {"held_total": 4_000_000}, 1_000_000),
+        # No room left: there is nothing smaller to answer for, so the warning alone speaks.
+        (2_000_000, {"held_total": 4_996_000}, 2_000_000),
+    ],
+)
+def test_above_a_limit_the_answer_is_for_the_limit(amount, options, counted) -> None:
+    result = _run("family-savings", amount, **options)
+    assert result.principal == Decimal(counted)
+    assert result.limit_problem is not None
+    assert result.payout == _run("family-savings", counted, **options).payout
+
+
 def test_starter_is_ready_to_publish_but_needs_the_slab_warning_read() -> None:
     assert publish_blockers(STARTER_PACK, today=TODAY) == []
     assert [issue.code for issue in publish_warnings(STARTER_PACK, None)] == ["SLAB_METHOD"]

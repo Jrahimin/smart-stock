@@ -78,12 +78,12 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
 
       <span aria-hidden="true" className="wealth-sub-nav-divider" />
 
-      <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" data-guide="wealth-menu" ref={navRef}>
+      <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" ref={navRef}>
         <WealthSubNavLink item={overview} label={menu[overview.key]} pathname={pathname} />
         <WealthSubNavLink item={markets} label={menu.globalMarkets} pathname={pathname} />
         <WealthCalculatorsNavItem copy={menu} pathname={pathname} />
-        <WealthSubNavLink item={taxPlanner} label={menu[taxPlanner.key]} pathname={pathname} guideId="wealth-tax-planner" />
-        <span data-guide="wealth-other-tools" className="wealth-sub-nav-guide-group">
+        <WealthSubNavLink item={taxPlanner} label={menu[taxPlanner.key]} pathname={pathname} />
+        <span className="wealth-sub-nav-guide-group">
           <WealthSubNavLink item={snapshot} label={menu[snapshot.key]} pathname={pathname} />
           <WealthSubNavLink item={calendar} label={menu[calendar.key]} pathname={pathname} />
           <WealthSubNavLink item={compare} label={menu[compare.key]} pathname={pathname} />
@@ -94,7 +94,7 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
         <>
           <span aria-hidden="true" className="wealth-sub-nav-divider wealth-sub-nav-utilities-divider" />
           <div className="wealth-sub-nav-utilities">
-            {pathname === "/wealth" ? <WealthGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button" locale={locale} /> : null}
+            {pathname === "/wealth" ? <WealthGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button wealth-sub-nav-guide-button-wide" locale={locale} /> : null}
             {pathname === "/wealth/tools/tax-planner" ? <TaxPlannerGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button" locale={locale} /> : null}
             <DashboardLocaleSwitcher ariaLabel={language.nav.localeSwitcherAria} locale={locale} variant="compact" />
           </div>
@@ -108,12 +108,10 @@ function WealthSubNavLink({
   item,
   label,
   pathname,
-  guideId,
 }: {
   item: (typeof WEALTH_SUB_NAV_ITEMS)[number];
   label: string;
   pathname: string;
-  guideId?: string;
 }) {
   const isActive = item.match(pathname);
 
@@ -122,7 +120,6 @@ function WealthSubNavLink({
       aria-current={isActive ? "page" : undefined}
       className={`wealth-sub-nav-item ${isActive ? "wealth-sub-nav-item-active" : ""}`}
       href={item.href}
-      data-guide={guideId}
     >
       <span aria-hidden="true" className="wealth-sub-nav-inline-icon">
         {ICONS[item.key]}
@@ -134,7 +131,6 @@ function WealthSubNavLink({
 
 function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: WealthLandingLanguage["nav"] }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [guideForcedOpen, setGuideForcedOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const isActive =
     pathname.startsWith("/tools/invest") ||
@@ -146,13 +142,13 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
       if (!shellRef.current?.contains(event.target as Node)) {
-        setIsOpen((current) => (guideForcedOpen ? current : false));
+        setIsOpen(false);
       }
     }
 
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setIsOpen((current) => (guideForcedOpen ? current : false));
+        setIsOpen(false);
       }
     }
 
@@ -162,31 +158,23 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [guideForcedOpen]);
+  }, []);
 
   useEffect(() => {
-    const handleGuideMenu = (event: Event) => {
-      const open = (event as CustomEvent<{ open?: boolean }>).detail?.open === true;
-      setGuideForcedOpen(open);
-      setIsOpen(open);
-    };
-    window.addEventListener("wealth-overview-guide:calculators", handleGuideMenu);
-    window.addEventListener("tax-planner-guide:open", handleGuideMenu);
-    return () => {
-      window.removeEventListener("tax-planner-guide:open", handleGuideMenu);
-      window.removeEventListener("wealth-overview-guide:calculators", handleGuideMenu);
-    };
+    const close = () => setIsOpen(false);
+    window.addEventListener("tax-planner-guide:open", close);
+    return () => window.removeEventListener("tax-planner-guide:open", close);
   }, []);
 
   return (
-    <div className={`wealth-sub-nav-dropdown ${isOpen ? "wealth-sub-nav-dropdown-open" : ""}`} data-guide="wealth-calculators-menu" ref={shellRef}>
+    <div className={`wealth-sub-nav-dropdown ${isOpen ? "wealth-sub-nav-dropdown-open" : ""}`} ref={shellRef}>
       <button
         aria-current={isActive ? "page" : undefined}
         aria-expanded={isOpen}
         aria-haspopup="menu"
         className={`wealth-sub-nav-item wealth-sub-nav-item-trigger ${isActive ? "wealth-sub-nav-item-active" : ""}`}
-        onClick={() => { if (!guideForcedOpen) setIsOpen((current) => !current); }}
-        onMouseEnter={() => { if (!guideForcedOpen) setIsOpen(true); }}
+        onClick={() => setIsOpen((current) => !current)}
+        onMouseEnter={() => setIsOpen(true)}
         type="button"
       >
         <span aria-hidden="true" className="wealth-sub-nav-inline-icon">
@@ -201,7 +189,7 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
       </button>
 
       {isOpen ? (
-        <div className="wealth-sub-nav-menu-shell" onMouseLeave={() => { if (!guideForcedOpen) setIsOpen(false); }}>
+        <div className="wealth-sub-nav-menu-shell" onMouseLeave={() => setIsOpen(false)}>
           <div className="wealth-sub-nav-menu" role="menu">
             {WEALTH_CALCULATOR_NAV_ITEMS.map((item) => {
               const isItemActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -211,7 +199,7 @@ function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: 
                   className={`wealth-sub-nav-menu-item ${isItemActive ? "wealth-sub-nav-menu-item-active" : ""}`}
                   href={item.href}
                   key={item.href}
-                  onClick={() => { if (!guideForcedOpen) setIsOpen(false); }}
+                  onClick={() => setIsOpen(false)}
                   role="menuitem"
                 >
                   <span className="wealth-sub-nav-menu-label">{item.label}</span>

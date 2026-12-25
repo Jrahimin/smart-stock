@@ -1,6 +1,9 @@
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+import pytest
+
+from app.core.exception_handlers import AppError
 from app.modules.wealth.formulas.financial_formulas import (
     calculate_cagr,
     calculate_emi,
@@ -581,26 +584,7 @@ def test_emi_without_projection_details_has_no_timeline() -> None:
     assert response.timeline == []
 
 
-def test_loan_prepayment_comparison_uses_gain_not_full_principal_value() -> None:
-    service = WealthComparisonService()
-    response = service.evaluate(
-        "loan-prepayment-vs-investing",
-        WealthComparisonEvaluateRequest(
-            left_inputs={"extra_amount": 100000, "loan_rate": 12, "years": 5},
-            right_inputs={"extra_amount": 100000, "years": 5},
-            assumptions=WealthAssumptionsInput(annual_rate=Decimal("12")),
-        ),
-    )
-
-    assert response.left.final_value == Decimal("76234.17")
-    assert response.right.final_value == Decimal("76234.17")
-    assert response.difference_value == Decimal("0.00")
-
-
 def test_validate_slabs_requires_exactly_one_allowance_band() -> None:
-    import pytest
-
-    from app.core.exception_handlers import AppError
     from app.modules.wealth.tax_config.tax_config_validation import SlabInput, validate_slabs
 
     with pytest.raises(AppError, match="Exactly one allowance slab"):
@@ -647,10 +631,10 @@ def test_dps_vs_fdr_comparison_deducts_the_same_tax_as_the_tools() -> None:
     assert round(result.right.final_value) == 890857
 
 
-def test_fdr_vs_stocks_taxes_only_the_fdr_profit() -> None:
-    result = _compare("fdr-vs-stocks", {"principal": 500000, "years": 5}, {"principal": 500000, "years": 5})
-    assert round(result.left.final_value) == 742381
-    assert round(result.right.final_value) == 881171
+def test_removed_comparisons_are_refused() -> None:
+    for slug in ("fdr-vs-stocks", "save-vs-spend", "loan-prepayment-vs-investing", "inflation-impact"):
+        with pytest.raises(AppError, match="Unsupported comparison"):
+            _compare(slug, {}, {})
 
 
 def test_comparison_keeps_an_entered_zero_rate() -> None:

@@ -153,6 +153,7 @@ export function RetirementToolWorkspace({ locale }: { locale: AppLocale }) {
           locale={locale}
           value={isNeed ? story.saving : story.income}
         />
+        <p className={styles.under}>{copy.noTax}</p>
         <SplitFigures
           items={[isNeed
             ? { label: copy.laterSpend, value: story.laterSpending }

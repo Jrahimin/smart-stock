@@ -15,20 +15,17 @@ such as FDR, DPS, and Zakat, and uses Western digits.
 
 ## Wealth Workspace overview
 
-The Wealth journey is version 1 and runs only at `/wealth`. It has independent desktop
-and mobile preference scopes, an overview-nav launcher on desktop, and the header mascot
-launcher on mobile. Existing mascot artwork is reused.
+The Wealth tour runs only at `/wealth` and opens only from the mascot: the header button
+below 1024px, the overview-nav button above it. It never starts by itself, shows no nudge
+and stores no preference. The code is `components/wealth-overview-guide.tsx`; the copy is in
+`dialogs/wealth-dialogs.ts`.
 
-1. **Welcome** — explain current money choices and future outcomes.
-2. **Wealth menu overview** — introduce the navigation as the workspace map.
-3. **Calculators** — force-open the calculator menu; mention FDR, DPS, Sanchayapatra,
-   Zakat, and more without narrating each item.
-4. **Tax Planner** — describe annual estimates and savings/rebate exploration.
-5. **Other tools** — group Snapshot, Time Travel, and DPS vs FDR.
+1. **Slider** — drag it and see how much less a late start pays.
+2. **Questions** — pick DPS, FDR, Sanchayapatra or Tax.
+3. **Snapshot** — where saved money appears.
 
-The calculator menu is explicitly controlled by the guide. It must close on navigation
-away from its step, Back, skip, completion, dismissal, unmount, and route exit. Do not
-simulate a user click.
+The highlighted part stays usable. The cross, Escape or a tap on the dimmed page closes the
+tour at once, with no confirm step.
 
 ## Tax Planner
 
@@ -50,7 +47,7 @@ recommend an investment or simulate an amount.
 ## Testing and troubleshooting
 
 Test both locales, route gating, separate desktop/mobile persistence, launcher replay,
-keyboard and skip behavior, reduced motion, and calculator cleanup. For a fresh local
-run, remove the relevant `smart-stock-guide-wealth-overview-*-v1` or
+keyboard and skip behavior, and reduced motion. For a fresh local
+run, remove the relevant
 `smart-stock-guide-tax-planner-*-v1` local-storage key and its matching session auto-start
 key, or use a fresh browser profile.

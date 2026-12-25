@@ -1,21 +1,8 @@
 import type {
   WealthComparisonCardModel,
   WealthComparisonSlug,
-  WealthIntentHref,
-  WealthScenarioLauncher,
   WealthToolSlug,
 } from "@/features/wealth/types/wealth-types";
-
-export const WEALTH_INTENT_OPTIONS = [
-  { href: "/wealth/tools/tax-planner" },
-  { href: "/wealth/tools/dps" },
-  { href: "/wealth/tools/fdr" },
-  { href: "/wealth/tools/sanchayapatra" },
-  { href: "/tools/invest" },
-  { href: "/wealth/tools/emi" },
-  { href: "/wealth/tools/zakat" },
-  { href: "/wealth/tools/retirement" },
-] as const satisfies ReadonlyArray<{ href: WealthIntentHref }>;
 
 export const WEALTH_CALCULATOR_NAV_ITEMS = [
   { label: "FDR", href: "/wealth/tools/fdr", icon: "🏦" },
@@ -27,78 +14,6 @@ export const WEALTH_CALCULATOR_NAV_ITEMS = [
   { label: "Retirement", href: "/wealth/tools/retirement", icon: "🌅" },
   { label: "CAGR", href: "/wealth/tools/cagr", icon: "📊" },
 ] as const;
-
-export const WEALTH_SCENARIO_LAUNCHERS: WealthScenarioLauncher[] = [
-  {
-    id: "tax-planning",
-    href: "/wealth/tools/tax-planner",
-    cue: "planning",
-    productLabel: "Tax Planner",
-  },
-  {
-    id: "extra-savings",
-    href: "/wealth/tools/fdr",
-    cue: "steady",
-    productLabel: "FDR",
-  },
-  {
-    id: "passive-income",
-    href: "/wealth/tools/sanchayapatra",
-    cue: "income",
-    productLabel: "Sanchayapatra",
-  },
-  {
-    id: "retire-earlier",
-    href: "/wealth/tools/retirement",
-    cue: "habit",
-    productLabel: "DPS",
-  },
-  {
-    id: "loan",
-    href: "/wealth/tools/emi",
-    cue: "loan",
-    productLabel: "Loan",
-  },
-  {
-    id: "zakat",
-    href: "/wealth/tools/zakat",
-    cue: "care",
-    productLabel: "Zakat",
-  },
-  {
-    id: "compare",
-    href: "/wealth/compare/dps-vs-fdr",
-    cue: "choice",
-    productLabel: "DPS vs FDR",
-  },
-  {
-    id: "inflation",
-    href: "/wealth/compare/inflation-impact",
-    cue: "real",
-    productLabel: "Inflation",
-  },
-];
-
-/** The starting points shown on the Wealth Workspace overview. */
-export const WEALTH_OVERVIEW_SCENARIO_LAUNCHERS: WealthScenarioLauncher[] = [
-  {
-    id: "global-markets",
-    href: "/wealth/global-markets",
-    cue: "markets",
-    productLabel: "Global Markets",
-  },
-  WEALTH_SCENARIO_LAUNCHERS[0],
-  WEALTH_SCENARIO_LAUNCHERS[1],
-  WEALTH_SCENARIO_LAUNCHERS[2],
-  {
-    id: "retire-earlier",
-    href: "/wealth/tools/dps",
-    cue: "habit",
-    productLabel: "DPS",
-  },
-  WEALTH_SCENARIO_LAUNCHERS[5],
-  WEALTH_SCENARIO_LAUNCHERS[6],
-];
 
 /** Bangladesh-oriented default rates (user can override in each tool). */
 /** One example rate per product. Keep in step with backend wealth_assumptions_service.py. */
@@ -115,129 +30,8 @@ export const WEALTH_COMPARISON_CARDS: WealthComparisonCardModel[] = [
     slug: "dps-vs-fdr",
     title: "Two paths. Different futures.",
     description: "One path rewards consistency. One path rewards certainty. Visit your future and see where each decision leads.",
-    cue: "Recommended first",
-    accent: "steady",
-  },
-  {
-    slug: "fdr-vs-stocks",
-    title: "Steady deposit or market growth?",
-    description: "Compare predictability with the patience needed for investing.",
-    cue: "Growth path",
-    accent: "growth",
-  },
-  {
-    slug: "save-vs-spend",
-    title: "Enjoy today or keep future options?",
-    description: "See the quiet opportunity cost behind a spending choice.",
-    cue: "Life choice",
-    accent: "choice",
-  },
-  {
-    slug: "loan-prepayment-vs-investing",
-    title: "Clear debt or invest instead?",
-    description: "Compare the comfort of certainty with possible upside.",
-    cue: "Debt decision",
-    accent: "debt",
-  },
-  {
-    slug: "inflation-impact",
-    title: "Headline money or real value?",
-    description: "See how inflation quietly changes what money feels like.",
-    cue: "Reality check",
-    accent: "inflation",
   },
 ];
-
-export const WEALTH_COMPARISON_STORIES: Record<
-  WealthComparisonSlug,
-  {
-    leftIdentity: string;
-    leftStrengths: string[];
-    leftTitle: string;
-    rightIdentity: string;
-    rightStrengths: string[];
-    rightSubtitle: string;
-    rightTitle: string;
-    leftSubtitle: string;
-    fieldLabels: Record<string, string>;
-  }
-> = {
-  "dps-vs-fdr": {
-    leftTitle: "Monthly Saver",
-    rightTitle: "Lump Sum Investor",
-    leftSubtitle: "A habit-led path built month by month.",
-    rightSubtitle: "A steadier path when money is already available.",
-    leftIdentity: "Building wealth gradually through consistency.",
-    rightIdentity: "Growing existing capital with predictable returns.",
-    leftStrengths: ["Flexible contributions", "Habit building", "Accessible for most people"],
-    rightStrengths: ["High certainty", "Predictable outcome", "Immediate capital deployment"],
-    fieldLabels: {
-      monthly_payment: "Monthly DPS saving",
-      annual_rate: "DPS interest rate (%)",
-      principal: "FDR amount to lock",
-      years: "Time horizon",
-    },
-  },
-  "fdr-vs-stocks": {
-    leftTitle: "Stability Seeker",
-    rightTitle: "Market Builder",
-    leftSubtitle: "Prefers predictability and a known rate.",
-    rightSubtitle: "Accepts uncertainty for possible long-term growth.",
-    leftIdentity: "Protecting capital with a calmer, known path.",
-    rightIdentity: "Accepting volatility for long-term growth potential.",
-    leftStrengths: ["Predictable returns", "Lower daily stress", "Clear maturity outcome"],
-    rightStrengths: ["Higher growth potential", "Keeps capital working", "Useful for long horizons"],
-    fieldLabels: {
-      principal: "Starting amount",
-      annual_rate: "Interest / return (%)",
-      years: "Time horizon",
-    },
-  },
-  "save-vs-spend": {
-    leftTitle: "Future Option Keeper",
-    rightTitle: "Today Enjoyer",
-    leftSubtitle: "Keeps money working for later flexibility.",
-    rightSubtitle: "Chooses the benefit of using money now.",
-    leftIdentity: "Trading present comfort for future optionality.",
-    rightIdentity: "Choosing immediate value over future growth.",
-    leftStrengths: ["Future flexibility", "Compounding potential", "Emergency buffer"],
-    rightStrengths: ["Immediate enjoyment", "No ongoing discipline", "Clear present benefit"],
-    fieldLabels: {
-      amount: "Decision amount",
-      years: "Time horizon",
-    },
-  },
-  "loan-prepayment-vs-investing": {
-    leftTitle: "Debt Lightener",
-    rightTitle: "Opportunity Investor",
-    leftSubtitle: "Turns cash into lower interest pressure.",
-    rightSubtitle: "Keeps cash aimed at possible growth.",
-    leftIdentity: "Buying peace of mind by reducing debt pressure.",
-    rightIdentity: "Keeping cash aimed at possible upside instead.",
-    leftStrengths: ["Guaranteed interest saved", "Lower monthly pressure", "Psychological relief"],
-    rightStrengths: ["Potential upside", "Keeps liquidity invested", "Useful when returns exceed loan cost"],
-    fieldLabels: {
-      extra_amount: "Extra amount",
-      loan_rate: "Loan rate (%)",
-      annual_rate: "Expected investment return (%)",
-      years: "Time horizon",
-    },
-  },
-  "inflation-impact": {
-    leftTitle: "Headline Value",
-    rightTitle: "Real-World Value",
-    leftSubtitle: "The number you see on paper.",
-    rightSubtitle: "What that number may feel like after prices rise.",
-    leftIdentity: "The balance your statement shows today.",
-    rightIdentity: "What that money may actually feel like later.",
-    leftStrengths: ["Easy to track", "Motivating headline", "Useful for planning targets"],
-    rightStrengths: ["More honest planning", "Better lifestyle comparison", "Future-aware decisions"],
-    fieldLabels: {
-      amount: "Amount",
-      years: "Time horizon",
-    },
-  },
-};
 
 export const WEALTH_TOOL_DETAILS_DEFAULTS = {
   title: "Better forecasts",
@@ -441,21 +235,5 @@ export const WEALTH_COMPARISON_DEFAULTS: Record<WealthComparisonSlug, { left: Re
   "dps-vs-fdr": {
     left: { monthly_payment: "10000", annual_rate: WEALTH_DEFAULT_RATES.dps, years: "5" },
     right: { principal: "600000", annual_rate: WEALTH_DEFAULT_RATES.fdr, years: "5" },
-  },
-  "fdr-vs-stocks": {
-    left: { principal: "500000", annual_rate: WEALTH_DEFAULT_RATES.fdr, years: "5" },
-    right: { principal: "500000", annual_rate: WEALTH_DEFAULT_RATES.invest, years: "5" },
-  },
-  "save-vs-spend": {
-    left: { amount: "50000", years: "3" },
-    right: { amount: "50000", years: "3" },
-  },
-  "loan-prepayment-vs-investing": {
-    left: { extra_amount: "100000", loan_rate: WEALTH_DEFAULT_RATES.loan, years: "5" },
-    right: { extra_amount: "100000", annual_rate: WEALTH_DEFAULT_RATES.invest, years: "5" },
-  },
-  "inflation-impact": {
-    left: { amount: "1000000", years: "10" },
-    right: { amount: "1000000", years: "10" },
   },
 };

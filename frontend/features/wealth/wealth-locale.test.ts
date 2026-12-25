@@ -2,24 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   getWealthInsightCopy,
-  getWealthLandingLanguage,
   getWealthSeasonalCopy,
 } from "@/features/wealth/wealth-language";
 import { getWealthSnapshotLanguage } from "@/features/wealth/wealth-snapshot-language";
 import { getWealthToolsLanguage } from "@/features/wealth/wealth-tools-language";
-import { getWealthDesktopGuideSteps, getWealthMobileGuideSteps } from "@/features/guide/config/wealth-overview-guide";
 import { getTaxPlannerDesktopGuideSteps, getTaxPlannerMobileGuideSteps } from "@/features/guide/config/tax-planner-guide";
 import type { WealthInsightCard, WealthSeasonalContext } from "@/features/wealth/types/wealth-types";
 
 describe("wealth landing language", () => {
-  it("keeps product terms and localizes landing copy", () => {
-    const language = getWealthLandingLanguage("bn");
-
-    expect(language.hero.intentLabels["/wealth/tools/fdr"]).toContain("FDR");
-    expect(language.scenarios.items.loan.title).toContain("EMI");
-    expect(language.comparison.items["dps-vs-fdr"].description).toContain("পথ");
-  });
-
   it("localizes the active seasonal context key", () => {
     const context: WealthSeasonalContext = {
       season_key: "income_tax_season",
@@ -81,17 +71,6 @@ describe("wealth landing language", () => {
     expect(tools.dps.milestone10Lakh).toContain("10");
     expect(snapshot.hero.title).toBe("Money Snapshot");
     expect(snapshot.upcoming.next30Days).toContain("30");
-    expect(getWealthLandingLanguage("bn").snapshot.growthHint).toContain("picture");
-  });
-
-  it("provides the short localized Wealth mascot journey on both surfaces", () => {
-    const desktop = getWealthDesktopGuideSteps("en");
-    const mobile = getWealthMobileGuideSteps("bn");
-    expect(desktop.map((step) => step.id)).toEqual(["welcome", "menu", "calculators", "tax-planner", "other-tools"]);
-    expect(desktop[2]?.dialog.message).toContain("FDR");
-    expect(desktop[2]?.dialog.message).toContain("Zakat");
-    expect(mobile).toHaveLength(5);
-    expect(mobile[0]?.dialog.message).toContain("সম্পদের কোনো সিদ্ধান্ত");
   });
 
   it("covers active rules, annual estimates, comparison and conditional filing scope in both tours", () => {

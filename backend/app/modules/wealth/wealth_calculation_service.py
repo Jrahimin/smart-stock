@@ -257,7 +257,7 @@ class WealthCalculationService:
             ],
             next_steps=[
                 {"label": "Compare with DPS", "href": "/wealth/compare/dps-vs-fdr"},
-                {"label": "Compare with stocks", "href": "/wealth/compare/fdr-vs-stocks"},
+                {"label": "Check another investment", "href": "/tools/invest"},
                 {"label": "Save scenario", "href": "/wealth/snapshot"},
             ],
             assumptions_used={
@@ -408,7 +408,7 @@ class WealthCalculationService:
                 ),
             ],
             next_steps=[
-                {"label": "Compare with FDR", "href": "/wealth/compare/fdr-vs-stocks"},
+                {"label": "See an FDR", "href": "/wealth/tools/fdr"},
                 {"label": "Save scenario", "href": "/wealth/snapshot"},
             ],
             assumptions_used={
@@ -538,7 +538,7 @@ class WealthCalculationService:
             insights=[insight],
             next_steps=[
                 {"label": "Open Money Snapshot", "href": "/wealth/snapshot"},
-                {"label": "Compare investment paths", "href": "/wealth/compare/fdr-vs-stocks"},
+                {"label": "See an FDR", "href": "/wealth/tools/fdr"},
             ],
             assumptions_used={
                 "initial_investment": str(initial_investment),
@@ -626,12 +626,10 @@ class WealthCalculationService:
                     title="Prepaying can change the picture",
                     body="Extra payments reduce interest over time, but may reduce cash flexibility.",
                     severity=WealthInsightSeverity.NEUTRAL,
-                    action_label="Compare prepayment vs investing",
-                    action_href="/wealth/compare/loan-prepayment-vs-investing",
                 ),
             ],
             next_steps=[
-                {"label": "Compare prepayment vs investing", "href": "/wealth/compare/loan-prepayment-vs-investing"},
+                {"label": "Save monthly in a DPS", "href": "/wealth/tools/dps"},
                 {"label": "Add to Money Snapshot", "href": "/wealth/snapshot"},
             ],
             assumptions_used={"annual_rate": str(annual_rate)},

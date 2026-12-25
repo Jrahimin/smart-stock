@@ -114,6 +114,12 @@ def calculate(
     held_total: Decimal = Decimal(0),
     held_same: Decimal = Decimal(0),
 ) -> CertificateResult:
+    problem = limit_problem(
+        pack, certificate, principal, joint=joint, held_total=held_total, held_same=held_same
+    )
+    # Above a purchase limit, answer for what can actually be bought.
+    if problem and problem.code in ("above_limit", "above_combined_limit") and problem.allowed:
+        principal = problem.allowed
     parts, is_minimum = _parts(pack, principal, held_total)
     years = certificate.tenure_years
 
@@ -170,7 +176,5 @@ def calculate(
         is_minimum=is_minimum,
         by_year=by_year,
         maturity_date=add_years(purchase_date, years),
-        limit_problem=limit_problem(
-            pack, certificate, principal, joint=joint, held_total=held_total, held_same=held_same
-        ),
+        limit_problem=problem,
     )

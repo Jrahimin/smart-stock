@@ -80,7 +80,7 @@ class WealthGuideService:
                 "before deadline pressure kicks in."
             ),
             "featured_tool_slug": "tax-planner",
-            "featured_comparison_slug": "save-vs-spend",
+            "featured_comparison_slug": "dps-vs-fdr",
             "cta_label": "Open Tax Planner",
             "cta_href": "/wealth/tools/tax-planner",
         }
@@ -94,7 +94,7 @@ class WealthGuideService:
         #         "and what matters most to you."
         #     ),
         #     "featured_tool_slug": "zakat",
-        #     "featured_comparison_slug": "save-vs-spend",
+        #     "featured_comparison_slug": "dps-vs-fdr",
         #     "cta_label": "Calculate Zakat",
         #     "cta_href": "/wealth/tools/zakat",
         # }

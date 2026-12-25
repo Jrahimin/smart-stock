@@ -16,6 +16,8 @@ const en = {
   perYear: (rate: string) => `${rate} a year`,
   fdrRate: "FDR rate to compare",
   matchFdr: "To equal an FDR",
+  taxNote: (own: string | null, fdr: string) => (own ? `This one is after ${own} tax, the FDR after ${fdr} tax.` : `This one is before tax, the FDR is after ${fdr} tax.`),
+  fdrAfterTax: "FDR, after tax",
   next: "Want less risk? See FDR",
   error: "Enter amounts in numbers, for example 500000.",
   any: {
@@ -55,7 +57,7 @@ const en = {
     high: (rate: string, times: string) => ["This is ", `${rate} a year, ${times} times an FDR`, ". Check it before you pay."],
     highAction: "Check this offer",
     worse: { title: "If things go worse", now: "Your numbers", weak: "20% lower", note: "Profit and the money back 20% lower, costs the same.", noteTake: "Profit you take out earns nothing more here, so the yearly average is below the rate you typed. The FDR keeps its profit inside.", putIn: "You put in", income: "Profit after costs", sale: "Own money back", profit: "Total profit", yearly: "Yearly average" },
-    shares: { title: "Thinking of shares?", text: "Share prices rise and fall, so one fixed number does not say much. See a good and a bad year beside an FDR.", link: "Compare shares with FDR" },
+    shares: { title: "Thinking of shares?", text: "Share prices rise and fall, so one fixed number does not say much. Look at the company and its price before you buy.", link: "Browse shares" },
   },
   flat: {
     title: "When will rent pay back the flat?",
@@ -164,6 +166,8 @@ const bn: InvestmentLanguage = {
   perYear: (rate) => `বছরে ${rate}`,
   fdrRate: "তুলনার FDR rate",
   matchFdr: "FDR-এর সমান হতে",
+  taxNote: (own, fdr) => (own ? `এটা ${own} ট্যাক্স বাদে, FDR ${fdr} ট্যাক্স বাদে।` : `এটা ট্যাক্স কাটার আগের হিসাব, FDR ${fdr} ট্যাক্স বাদে।`),
+  fdrAfterTax: "FDR, ট্যাক্স বাদে",
   next: "কম risk চান? FDR দেখুন",
   error: "টাকার অঙ্ক সংখ্যায় লিখুন, যেমন ৫০০০০০।",
   any: {
@@ -203,7 +207,7 @@ const bn: InvestmentLanguage = {
     high: (rate, times) => ["এটা ", `বছরে ${rate}, FDR-এর ${times} গুণ`, "। টাকা দেওয়ার আগে যাচাই করুন।"],
     highAction: "Offer যাচাই করুন",
     worse: { title: "হিসাব খারাপ হলে", now: "এখনকার হিসাব", weak: "২০% কম হলে", note: "Profit আর আসল ফেরত ২০% কম, খরচ একই।", noteTake: "তুলে নেওয়া profit থেকে আর profit আসে না, তাই বছরের গড় আপনার লেখা rate-এর চেয়ে কম দেখায়। FDR-এর profit ভেতরেই থাকে।", putIn: "মোট দিচ্ছেন", income: "খরচ বাদে profit", sale: "আসল ফেরত", profit: "মোট profit", yearly: "বছরে গড়ে" },
-    shares: { title: "শেয়ার কিনবেন ভাবছেন?", text: "শেয়ারের দাম ওঠে-নামে, তাই একটা সংখ্যা দিয়ে সবটা বোঝা যায় না। FDR-এর পাশে রেখে ভালো আর খারাপ সময় দুটোই দেখুন।", link: "শেয়ার আর FDR মিলিয়ে দেখুন" },
+    shares: { title: "শেয়ার কিনবেন ভাবছেন?", text: "শেয়ারের দাম ওঠে-নামে, তাই একটা সংখ্যা দিয়ে সবটা বোঝা যায় না। কেনার আগে কোম্পানি আর দামের অবস্থা দেখে নিন।", link: "শেয়ারগুলো দেখুন" },
   },
   flat: {
     title: "ভাড়ায় flat-এর টাকা উঠবে কবে?",

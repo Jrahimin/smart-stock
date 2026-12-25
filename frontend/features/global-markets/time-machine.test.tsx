@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { carryTo, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import { TimeMachine } from "./time-machine";
 
 const points = {
@@ -86,4 +87,22 @@ it("reads the same comparison in plain Bangla", () => {
   const items = screen.getAllByRole("listitem");
   expect(items.map((item) => item.textContent?.replace(/৳.*/, ""))).toEqual(["সোনা", "ডলার", "রুপা"]);
   expect(screen.getByText(/জুয়েলারির দর নয়/)).toBeTruthy();
+});
+
+it("opens on the years and amount a link asked for, once", () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  carryTo("gold", { amount: 200_000, years: 3 });
+  const first = render(<TimeMachine locale="en" />);
+  expect((screen.getByRole("combobox", { name: "Years" }) as HTMLSelectElement).value).toBe("36");
+  expect(screen.getByText(/৳2,00,000 on 4 December 2023/)).toBeTruthy();
+  expect(scrollIntoView).toHaveBeenCalled();
+  expect(peekCarried("gold")).toBeUndefined();
+  first.unmount();
+  // Prices here do not reach five years back, so the usual one-year view is shown instead.
+  carryTo("gold", { amount: 100_000, years: 5 });
+  render(<TimeMachine locale="en" />);
+  expect((screen.getByRole("combobox", { name: "Years" }) as HTMLSelectElement).value).toBe("12");
+  expect(screen.getByText(/on 4 December 2025/)).toBeTruthy();
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 });
