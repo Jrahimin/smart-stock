@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { useAuth } from "@/features/auth/context/auth-context";
-import { WEALTH_DEFAULT_RATES, WEALTH_TOOL_CONFIG } from "@/features/wealth/catalog/wealth-catalog";
+import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import {
   fillSentence,
@@ -21,7 +20,7 @@ import {
   AnswerCard,
   BigAnswer,
   MoreSection,
-  SaveBlock,
+  HaveBlock,
   SavingsPage,
   SettingsLine,
   TipRow,
@@ -30,16 +29,10 @@ import {
 import { HeroFigure, HeroPicture, SplitBar } from "@/features/wealth/components/savings/savings-heroes";
 import heroStyles from "@/features/wealth/components/savings/savings-heroes.module.css";
 import styles from "@/features/wealth/components/savings/savings.module.css";
-import {
-  appendLocalScenarioTitle,
-  readLocalMoneySnapshot,
-  saveLocalMoneySnapshotDraft,
-} from "@/features/wealth/lib/local-money-snapshot";
-import { savedTax, yearStops } from "@/features/wealth/lib/savings-input";
+import { yearStops } from "@/features/wealth/lib/savings-input";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import { buildFdrStory, PAYOUT_MONTHS, type PayoutType } from "@/features/wealth/view-models/savings-view-model";
 import { getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
-import { calculateWealthTool, saveWealthScenario } from "@/lib/api/wealth-api";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
 /** Terms the year slider cannot reach; they live with the other assumptions. */
@@ -50,7 +43,6 @@ const PERIODIC = ["monthly", "quarterly", "yearly"] as const;
 export function FdrToolWorkspace({ locale }: { locale: AppLocale }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = language.fdr;
-  const { isAuthenticated } = useAuth();
   const principalField = useNumberField(String(peekCarried("fdr")?.amount ?? 500_000), { min: 1 });
   const rateField = useNumberField(WEALTH_DEFAULT_RATES.fdr, { max: 30 });
   const taxField = useNumberField("10", { max: 100 });
@@ -59,13 +51,14 @@ export function FdrToolWorkspace({ locale }: { locale: AppLocale }) {
   const [periodic, setPeriodic] = useState<(typeof PERIODIC)[number]>("monthly");
   const [takesPeriodic, setTakesPeriodic] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [account, setAccount] = useState("");
   const rateRef = useRef<HTMLInputElement>(null);
   useEffect(() => clearCarried("fdr"), []);
 
   // A yearly payout means nothing on a three-month deposit, so fall back to one that fits.
   const available = PERIODIC.filter((option) => PAYOUT_MONTHS[option] <= months);
   const frequency = available.includes(periodic) ? periodic : available[available.length - 1];
+  // The starting rate is only an example, so it never becomes part of a real FDR.
+  const ownRate = rateField.value !== Number(WEALTH_DEFAULT_RATES.fdr);
   const payout: PayoutType = takesPeriodic ? frequency : "maturity";
   const story = buildFdrStory({
     principal: principalField.value,
@@ -89,54 +82,6 @@ export function FdrToolWorkspace({ locale }: { locale: AppLocale }) {
       rateRef.current?.focus({ preventScroll: true });
       rateRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
-  }
-
-  const requestInputs = {
-    principal: principalField.value,
-    annual_rate: rateField.value,
-    tenure_value: months % 12 === 0 ? months / 12 : months,
-    tenure_unit: months % 12 === 0 ? "years" : "months",
-    profit_distribution_type: payout,
-    ...savedTax(taxField.value),
-  };
-
-  async function saveScenario() {
-    if (isAuthenticated) {
-      const result = await calculateWealthTool("fdr", requestInputs, { country_code: "BD", inflation_rate: inflationField.value });
-      await saveWealthScenario({
-        scenario_type: "TOOL",
-        slug: "fdr",
-        title: WEALTH_TOOL_CONFIG.fdr.title,
-        input_json: requestInputs,
-        output_json: result,
-      });
-    }
-    appendLocalScenarioTitle(WEALTH_TOOL_CONFIG.fdr.title);
-  }
-
-  function addToSnapshot() {
-    const current = readLocalMoneySnapshot();
-    saveLocalMoneySnapshotDraft({
-      monthly_savings: current.monthly_savings,
-      assets: [
-        ...current.assets,
-        {
-          category: "DEPOSIT",
-          label: "FDR deposit",
-          value: principalField.value,
-          metadata: {
-            interest_rate: String(rateField.value),
-            tenure_years: story.years,
-            profit_distribution: payout,
-            projected_maturity: story.returned,
-            ...savedTax(taxField.value),
-            ...(account.trim() ? { account_identifier: account.trim() } : {}),
-          },
-        },
-      ],
-      liabilities: current.liabilities,
-    });
-    appendLocalScenarioTitle("FDR — lock money");
   }
 
   const tip = takesPeriodic
@@ -244,7 +189,7 @@ export function FdrToolWorkspace({ locale }: { locale: AppLocale }) {
             <Link className={styles.quietButton} href="/wealth/compare/dps-vs-fdr">DPS vs FDR</Link>
           </div>
         </section>
-        <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} />
+        <HaveBlock locale={locale} paper={{ type: "fdr", given: { amount: principalField.value, months, payout_months: payout === "maturity" ? 0 : PAYOUT_MONTHS[payout], tax_rate: taxField.value, ...(ownRate ? { annual_rate: rateField.value } : {}) } }} />
       </MoreSection>
     </SavingsPage>
   );

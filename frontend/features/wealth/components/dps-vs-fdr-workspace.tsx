@@ -155,7 +155,7 @@ export function DpsVsFdrWorkspace({ locale }: { locale: AppLocale }) {
           </table>
         </section>
         <section className={styles.save}>
-          <h2>{language.common.saveTitle}</h2>
+          <h2>{language.common.haveTitle}</h2>
           <div className={styles.linkList}><Link className={styles.quietButton} href="/wealth/snapshot">{copy.snapshot}</Link></div>
         </section>
       </MoreSection>

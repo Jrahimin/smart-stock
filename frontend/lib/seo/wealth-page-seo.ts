@@ -25,7 +25,6 @@ const WEALTH_COMPARISON_SEO_TITLES: Record<WealthComparisonSlug, string> = {
 
 const WEALTH_HUB_PATH = "/wealth";
 const WEALTH_SNAPSHOT_PATH = "/wealth/snapshot";
-const WEALTH_CALENDAR_PATH = "/wealth/calendar";
 
 export function buildWealthCanonical(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -93,19 +92,10 @@ export function buildWealthHubMetadata(): Metadata {
 
 export function buildWealthSnapshotMetadata(): Metadata {
   return buildWealthPageMetadata({
-    title: "Money Snapshot — Track Net Worth & Assets",
+    title: "My Money — DPS, FDR, Sanchayapatra, Loans and Savings in One Place",
     description:
-      "Build a calm picture of assets, liabilities, and net worth. Start locally or sign in to save your Money Snapshot.",
+      "Keep your DPS, FDR, Sanchayapatra, loans, cash and gold together. See what you have today, what you saved, and which dates come next.",
     path: WEALTH_SNAPSHOT_PATH,
-  });
-}
-
-export function buildWealthCalendarMetadata(): Metadata {
-  return buildWealthPageMetadata({
-    title: "Money Calendar — Maturities, Income & Milestones",
-    description:
-      "See upcoming maturities, periodic income, and personal money milestones on a single timeline.",
-    path: WEALTH_CALENDAR_PATH,
   });
 }
 
@@ -185,15 +175,7 @@ export function buildWealthSnapshotBreadcrumbJsonLd() {
   return buildWealthBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Wealth Workspace", path: WEALTH_HUB_PATH },
-    { name: "Money Snapshot", path: WEALTH_SNAPSHOT_PATH },
-  ]);
-}
-
-export function buildWealthCalendarBreadcrumbJsonLd() {
-  return buildWealthBreadcrumbJsonLd([
-    { name: "Home", path: "/" },
-    { name: "Wealth Workspace", path: WEALTH_HUB_PATH },
-    { name: "Money Calendar", path: WEALTH_CALENDAR_PATH },
+    { name: "My Money", path: WEALTH_SNAPSHOT_PATH },
   ]);
 }
 
@@ -201,5 +183,5 @@ export function listWealthSitemapPaths() {
   const toolPaths = (Object.keys(WEALTH_TOOL_CONFIG) as WealthToolSlug[]).map(buildWealthToolPath);
   const comparisonPaths = WEALTH_COMPARISON_CARDS.map((card) => buildWealthComparisonPath(card.slug));
 
-  return [WEALTH_HUB_PATH, WEALTH_SNAPSHOT_PATH, WEALTH_CALENDAR_PATH, ...toolPaths, ...comparisonPaths];
+  return [WEALTH_HUB_PATH, WEALTH_SNAPSHOT_PATH, ...toolPaths, ...comparisonPaths];
 }

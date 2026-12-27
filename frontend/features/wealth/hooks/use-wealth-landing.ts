@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/context/auth-context";
 import { useMarketOverview } from "@/features/global-markets/queries";
 import { useCurrentOverview } from "@/features/global-markets/use-current-overview";
-import { useWealthDashboard } from "@/features/wealth/hooks/use-wealth-dashboard";
-import { readLocalMoneySnapshot } from "@/features/wealth/lib/local-money-snapshot";
-import { hasAccountMoney, hasLocalMoney, readLandingDollar, readLandingGold } from "@/features/wealth/view-models/wealth-landing-view-model";
+import { readGuestFacts } from "@/features/wealth/money/money-facts";
+import { useMoneyView } from "@/features/wealth/money/use-money";
+import { readLandingDollar, readLandingGold } from "@/features/wealth/view-models/wealth-landing-view-model";
 
 export function useLandingPrices() {
   const market = useMarketOverview();
@@ -15,16 +15,12 @@ export function useLandingPrices() {
   return { dollar: readLandingDollar(current), gold: readLandingGold(current), isPending: market.isPending };
 }
 
-/** Whether this visitor has saved anything, on this device or in the account. */
+/** What My Money says today, for an account or for this browser. Null until something is added. */
 export function useSavedMoney() {
-  const { isAuthenticated, isLoading } = useAuth();
-  const { dashboard } = useWealthDashboard();
-  const [hasSaved, setHasSaved] = useState(false);
-
-  useEffect(() => {
-    if (isLoading || (isAuthenticated && !dashboard)) return;
-    setHasSaved(dashboard && isAuthenticated ? hasAccountMoney(dashboard) : hasLocalMoney(readLocalMoneySnapshot()));
-  }, [dashboard, isAuthenticated, isLoading]);
-
-  return { hasSaved, netWorth: isAuthenticated && dashboard ? dashboard.net_worth : null, onDevice: !isAuthenticated };
+  const { user } = useAuth();
+  const [inBrowser, setInBrowser] = useState(false);
+  useEffect(() => setInBrowser(readGuestFacts().holdings.length > 0), []);
+  const { data } = useMoneyView(Boolean(user) || inBrowser);
+  if (!data?.holdings.length) return null;
+  return { have: data.totals.have };
 }

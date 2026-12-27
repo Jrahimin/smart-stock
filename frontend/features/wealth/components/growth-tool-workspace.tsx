@@ -8,7 +8,6 @@ import {
   AnswerCard,
   BigAnswer,
   MoreSection,
-  SaveBlock,
   SavingsPage,
   SettingsLine,
   SplitFigures,
@@ -17,7 +16,6 @@ import {
 } from "@/features/wealth/components/savings/savings-page";
 import { BarRow, GapBar, HeroHead, HeroPicture } from "@/features/wealth/components/savings/savings-heroes";
 import styles from "@/features/wealth/components/savings/savings.module.css";
-import { useSaveScenario } from "@/features/wealth/hooks/use-save-scenario";
 import { yearStops } from "@/features/wealth/lib/savings-input";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import { buildGrowthStory } from "@/features/wealth/view-models/planning-view-model";
@@ -31,7 +29,6 @@ const FDR_TAX = 10;
 export function GrowthToolWorkspace({ locale }: { locale: AppLocale }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = getWealthPlanningLanguage(locale).growth;
-  const save = useSaveScenario("cagr", "Understand past growth");
   const startField = useNumberField("100000", { min: 1 });
   const endField = useNumberField("180000", { min: 1 });
   const fdrField = useNumberField(WEALTH_DEFAULT_RATES.fdr, { max: 30 });
@@ -121,13 +118,6 @@ export function GrowthToolWorkspace({ locale }: { locale: AppLocale }) {
           <h2>{copy.aboutTitle}</h2>
           <p>{copy.about}</p>
         </section>
-        <SaveBlock
-          locale={locale}
-          onSaveScenario={() => save(
-            { beginning_value: start, ending_value: end, years },
-            { headline_value: Number(story.rate.toFixed(2)), headline_label: "CAGR", metrics: [{ label: "Total change", value: story.change }] },
-          )}
-        />
       </MoreSection>
     </SavingsPage>
   );

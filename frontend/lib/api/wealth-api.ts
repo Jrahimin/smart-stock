@@ -1,42 +1,16 @@
-import { backendApiGet, backendApiPatch, backendApiPost } from "@/lib/api/backend-api-client";
+import { backendApiGet, backendApiPost } from "@/lib/api/backend-api-client";
 import type {
   MoneySnapshot,
-  WealthDashboard,
-  WealthSeasonalContext,
-  WealthToolCalculateResponse,
 } from "@/features/wealth/types/wealth-types";
 import type { ZakatInputs, ZakatResult } from "@/features/wealth/types/zakat-types";
 const NO_STORE = { cache: "no-store" } as RequestInit;
-
-export function calculateWealthTool(
-  toolSlug: string,
-  inputs: Record<string, unknown>,
-  assumptions?: Record<string, unknown>,
-) {
-  return backendApiPost<WealthToolCalculateResponse>(`/wealth/tools/${toolSlug}/calculate`, {
-    inputs,
-    assumptions: assumptions ?? { country_code: "BD" },
-  });
-}
 
 export function calculateZakat(inputs: ZakatInputs) {
   return backendApiPost<ZakatResult>("/wealth/tools/zakat/calculate", inputs);
 }
 
-export function getWealthSeasonalContext() {
-  return backendApiGet<WealthSeasonalContext>("/wealth/seasonal-context");
-}
-
 export function getMoneySnapshot() {
   return backendApiGet<MoneySnapshot>("/wealth/snapshot", undefined, NO_STORE);
-}
-
-export function patchMoneySnapshot(payload: Record<string, unknown>) {
-  return backendApiPatch<MoneySnapshot>("/wealth/snapshot", payload);
-}
-
-export function getWealthDashboard() {
-  return backendApiGet<WealthDashboard>("/wealth/dashboard", undefined, NO_STORE);
 }
 
 export function saveWealthScenario(payload: Record<string, unknown>) {

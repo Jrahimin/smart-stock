@@ -177,13 +177,13 @@ function SnapshotBar({ copy, locale }: SectionProps) {
   const text = copy.snapshot;
   return (
     <Link className={styles.snapshot} data-guide="wealth-snapshot" href="/wealth/snapshot">
-      {saved.hasSaved ? (
+      {saved ? (
         <>
-          <span>{text.saved}<small>{saved.onDevice ? text.onDevice : text.netWorth}</small></span>
-          {saved.netWorth === null ? null : <strong>{formatTaka(saved.netWorth, locale)}</strong>}
+          <span>{text.saved}<small>{text.have}</small></span>
+          <strong>{formatTaka(saved.have, locale)}</strong>
         </>
       ) : <span>{text.ask}</span>}
-      <em>{saved.hasSaved ? text.open : text.make}<ArrowRight aria-hidden="true" size={16} /></em>
+      <em>{saved ? text.open : text.make}<ArrowRight aria-hidden="true" size={16} /></em>
     </Link>
   );
 }

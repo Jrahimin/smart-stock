@@ -9,7 +9,7 @@ import { GrowthToolWorkspace } from "@/features/wealth/components/growth-tool-wo
 import { InvestmentPlannerWorkspace } from "@/features/wealth/components/investment-planner-workspace";
 import { LoanToolWorkspace } from "@/features/wealth/components/loan-tool-workspace";
 import { RetirementToolWorkspace } from "@/features/wealth/components/retirement-tool-workspace";
-import { readLocalMoneySnapshot } from "@/features/wealth/lib/local-money-snapshot";
+import { dropPaper, peekPaper } from "@/features/wealth/money/money-carry";
 import { loanBalance } from "@/features/wealth/lib/net-savings-math";
 import {
   addMonthsToDay,
@@ -130,13 +130,18 @@ describe("pages", () => {
     expect(document.body.textContent).not.toBe(before);
   });
 
-  it("adds the loan with its EMI to the snapshot draft", () => {
+  it("takes the loan to My Money without the example rate's EMI", () => {
     show(<LoanToolWorkspace locale="en" />);
     expect(screen.getAllByText("৳22,244").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText("Save to My Snapshot"));
-    expect(readLocalMoneySnapshot().liabilities).toEqual([
-      expect.objectContaining({ category: "LOAN", balance: 1_000_000, monthly_emi: 22_244, remaining_months: 60 }),
-    ]);
+    const link = screen.getByRole("link", { name: "Add to My Money" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    expect(link.getAttribute("href")).toBe("/wealth/snapshot");
+    fireEvent.click(link);
+    expect(peekPaper()).toEqual({ given: {}, type: "loan" });
+    fireEvent.change(screen.getByLabelText("Yearly interest"), { target: { value: "9" } });
+    fireEvent.click(link);
+    expect(peekPaper()?.given?.amount).toBe(20_758);
+    dropPaper();
   });
 
   it("keeps the last answer but marks a box that cannot be read", () => {

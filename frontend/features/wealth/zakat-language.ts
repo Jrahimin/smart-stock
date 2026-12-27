@@ -65,7 +65,7 @@ const english = {
   },
   tip: ["If you have debts due soon, enter them under ", "Add more", ". They are taken off."],
   note: "For business stock, large debts or timing questions, ask a qualified scholar.",
-  addGold: "Add gold to Money Snapshot",
+  addGold: "Add gold to My Money",
 };
 
 const bangla: typeof english = {
@@ -133,7 +133,7 @@ const bangla: typeof english = {
   },
   tip: ["শিগগির শোধ করতে হবে এমন দেনা থাকলে ", "আরও যোগ করুন", " থেকে লিখুন। হিসাব থেকে তা বাদ যাবে।"],
   note: "ব্যবসার পণ্য, বড় দেনা বা সময়ের হিসাব নিয়ে প্রশ্ন থাকলে যোগ্য আলেমের পরামর্শ নিন।",
-  addGold: "Money Snapshot-এ সোনা যোগ করুন",
+  addGold: "My Money-তে সোনা যোগ করুন",
 };
 
 export function getZakatLanguage(locale: AppLocale) {

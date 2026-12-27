@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Calculator, ChevronDown, Clock3, Globe, House, Layers, ReceiptText, WalletCards } from "lucide-react";
+import { ArrowLeftRight, Calculator, ChevronDown, Globe, House, Layers, ReceiptText, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -9,10 +9,10 @@ import { DashboardLocaleSwitcher } from "@/features/market-dashboard/components/
 import { WealthGuideLauncher } from "@/features/guide/components/wealth-guide-launcher";
 import { TaxPlannerGuideLauncher } from "@/features/guide/components/tax-planner-guide-launcher";
 import { WEALTH_CALCULATOR_NAV_ITEMS } from "@/features/wealth/catalog/wealth-catalog";
-import { getWealthLandingLanguage, type WealthLandingLanguage } from "@/features/wealth/wealth-language";
+import { getWealthMenuLanguage, type WealthMenuLanguage } from "@/features/wealth/wealth-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
-type WealthSubNavKey = "overview" | "taxPlanner" | "snapshot" | "timeTravel" | "compare" | "globalMarkets";
+type WealthSubNavKey = "overview" | "taxPlanner" | "snapshot" | "compare" | "globalMarkets";
 
 const WEALTH_SUB_NAV_ITEMS: Array<{
   href: string;
@@ -31,11 +31,6 @@ const WEALTH_SUB_NAV_ITEMS: Array<{
     match: (path: string) => path.startsWith("/wealth/snapshot"),
   },
   {
-    href: "/wealth/calendar",
-    key: "timeTravel",
-    match: (path: string) => path.startsWith("/wealth/calendar"),
-  },
-  {
     href: "/wealth/compare/dps-vs-fdr",
     key: "compare",
     match: (path: string) => path.startsWith("/wealth/compare"),
@@ -48,16 +43,15 @@ const ICONS: Record<WealthSubNavKey, ReactNode> = {
   globalMarkets: <Globe size={15} />,
   taxPlanner: <ReceiptText size={15} />,
   snapshot: <WalletCards size={15} />,
-  timeTravel: <Clock3 size={15} />,
   compare: <ArrowLeftRight size={15} />,
 };
 
 export function WealthSubNav({ locale }: { locale?: AppLocale }) {
   const pathname = usePathname();
-  const language = getWealthLandingLanguage(locale ?? "en");
+  const language = getWealthMenuLanguage(locale ?? "en");
   // Menus stay in English in both languages.
-  const menu = getWealthLandingLanguage("en").nav;
-  const [overview, taxPlanner, snapshot, calendar, compare, markets] = WEALTH_SUB_NAV_ITEMS;
+  const menu = getWealthMenuLanguage("en");
+  const [overview, taxPlanner, snapshot, compare, markets] = WEALTH_SUB_NAV_ITEMS;
   const navRef = useRef<HTMLElement>(null);
 
   // The menu is a single scrolling row on phones, so bring the current page into view.
@@ -78,14 +72,13 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
 
       <span aria-hidden="true" className="wealth-sub-nav-divider" />
 
-      <nav aria-label={language.nav.ariaLabel} className="wealth-sub-nav" ref={navRef}>
+      <nav aria-label={language.ariaLabel} className="wealth-sub-nav" ref={navRef}>
         <WealthSubNavLink item={overview} label={menu[overview.key]} pathname={pathname} />
         <WealthSubNavLink item={markets} label={menu.globalMarkets} pathname={pathname} />
         <WealthCalculatorsNavItem copy={menu} pathname={pathname} />
         <WealthSubNavLink item={taxPlanner} label={menu[taxPlanner.key]} pathname={pathname} />
         <span className="wealth-sub-nav-guide-group">
           <WealthSubNavLink item={snapshot} label={menu[snapshot.key]} pathname={pathname} />
-          <WealthSubNavLink item={calendar} label={menu[calendar.key]} pathname={pathname} />
           <WealthSubNavLink item={compare} label={menu[compare.key]} pathname={pathname} />
         </span>
       </nav>
@@ -96,7 +89,7 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
           <div className="wealth-sub-nav-utilities">
             {pathname === "/wealth" ? <WealthGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button wealth-sub-nav-guide-button-wide" locale={locale} /> : null}
             {pathname === "/wealth/tools/tax-planner" ? <TaxPlannerGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button" locale={locale} /> : null}
-            <DashboardLocaleSwitcher ariaLabel={language.nav.localeSwitcherAria} locale={locale} variant="compact" />
+            <DashboardLocaleSwitcher ariaLabel={language.localeSwitcherAria} locale={locale} variant="compact" />
           </div>
         </>
       ) : null}
@@ -129,7 +122,7 @@ function WealthSubNavLink({
   );
 }
 
-function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: WealthLandingLanguage["nav"] }) {
+function WealthCalculatorsNavItem({ pathname, copy }: { pathname: string; copy: WealthMenuLanguage }) {
   const [isOpen, setIsOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const isActive =

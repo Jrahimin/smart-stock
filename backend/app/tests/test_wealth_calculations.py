@@ -41,6 +41,12 @@ def _calculate_tax_planner(request: TaxPlannerCalculateRequest, *, config=None):
     return service.calculate_with_config(request, resolved_config)
 
 
+def test_a_deposit_under_a_year_earns_plain_interest() -> None:
+    assert calculate_lump_sum_growth(100000, 9, Decimal(3) / 12) == Decimal("102250.00")
+    assert calculate_lump_sum_growth(100000, 9, Decimal(6) / 12) == Decimal("104500.00")
+    assert calculate_lump_sum_growth(100000, 9, 1) == Decimal("109000.00")
+
+
 def test_lump_sum_growth() -> None:
     result = calculate_lump_sum_growth(100000, 10, 2)
     assert result == Decimal("121000.00")

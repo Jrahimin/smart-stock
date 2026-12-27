@@ -1,6 +1,5 @@
 import type { Overview } from "@/features/global-markets/market-data";
 import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
-import type { LocalMoneySnapshotDraft, WealthDashboard } from "@/features/wealth/types/wealth-types";
 import { buildDpsDelayStory } from "@/features/wealth/view-models/savings-view-model";
 
 /** The same starting numbers as the DPS page, so its button opens on the answer shown here. */
@@ -31,15 +30,4 @@ export function readLandingDollar(overview?: Overview) {
   if (!quote || !Number.isFinite(price) || price <= 0) return null;
   const old = quote.freshness === "stale" || quote.freshness === "unavailable";
   return { price, asOf: old ? quote.as_of : null, old };
-}
-
-export function hasLocalMoney(draft: LocalMoneySnapshotDraft) {
-  return Boolean(draft.assets.length || draft.liabilities.length || draft.savedScenarioTitles.length || Number(draft.monthly_savings) > 0);
-}
-
-export function hasAccountMoney(dashboard: WealthDashboard) {
-  return Boolean(
-    Number(dashboard.total_assets) || Number(dashboard.total_liabilities) || Number(dashboard.monthly_savings)
-    || dashboard.goals.length || dashboard.saved_scenarios.length,
-  );
 }

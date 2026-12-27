@@ -53,7 +53,7 @@ def _date_input(inputs: dict[str, Any], key: str, default: date | None = None) -
     return date.fromisoformat(str(value))
 
 
-def _add_months(start_date: date, months: int) -> date:
+def add_months(start_date: date, months: int) -> date:
     month_index = start_date.month - 1 + months
     year = start_date.year + month_index // 12
     month = month_index % 12 + 1
@@ -587,7 +587,7 @@ class WealthCalculationService:
         timeline: list[WealthTimelinePoint] = []
 
         if loan_start_date:
-            payoff_date = _add_months(loan_start_date, tenure_months)
+            payoff_date = add_months(loan_start_date, tenure_months)
             metrics.append(_metric("Payoff date", payoff_date.isoformat()))
             timeline.append(
                 WealthTimelinePoint(

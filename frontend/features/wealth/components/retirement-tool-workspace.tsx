@@ -18,7 +18,6 @@ import {
   AnswerCard,
   BigAnswer,
   MoreSection,
-  SaveBlock,
   SavingsPage,
   SettingsLine,
   SplitFigures,
@@ -27,8 +26,6 @@ import {
 } from "@/features/wealth/components/savings/savings-page";
 import { BarRow, GapBar, HeroHead, HeroPicture } from "@/features/wealth/components/savings/savings-heroes";
 import styles from "@/features/wealth/components/savings/savings.module.css";
-import { useSaveScenario } from "@/features/wealth/hooks/use-save-scenario";
-import { appendLocalScenarioTitle, readLocalMoneySnapshot, saveLocalMoneySnapshotDraft } from "@/features/wealth/lib/local-money-snapshot";
 import { yearStops } from "@/features/wealth/lib/savings-input";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import { buildRetirementStory, type RetirementInputs } from "@/features/wealth/view-models/planning-view-model";
@@ -46,7 +43,6 @@ const SAVING_RANGE = { marks: [1_000, 25_000, 50_000, 75_000, 100_000], max: 100
 export function RetirementToolWorkspace({ locale }: { locale: AppLocale }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = getWealthPlanningLanguage(locale).retirement;
-  const save = useSaveScenario("retirement", "Retirement goal");
   const [mode, setMode] = useState<RetirementInputs["mode"]>("need");
   const spendingField = useNumberField("30000", { min: 1 });
   const monthlyField = useNumberField("15000");
@@ -181,25 +177,6 @@ export function RetirementToolWorkspace({ locale }: { locale: AppLocale }) {
           <h2>{copy.howTitle}</h2>
           <p>{copy.how(language.years(afterField.value))}</p>
         </section>
-        <SaveBlock
-          locale={locale}
-          onSave={() => {
-            saveLocalMoneySnapshotDraft({ ...readLocalMoneySnapshot(), monthly_savings: story.saving });
-            appendLocalScenarioTitle("Retirement goal");
-          }}
-          onSaveScenario={() => save(
-            { ...inputs, monthly: story.saving },
-            {
-              headline_value: isNeed ? story.saving : story.income,
-              headline_label: isNeed ? "Monthly saving needed for retirement" : "Monthly retirement spending in today's prices",
-              metrics: [
-                { label: "Retirement fund", value: story.fund },
-                { label: "Own money", value: story.own },
-                { label: "Growth from returns", value: story.growth },
-              ],
-            },
-          )}
-        />
       </MoreSection>
     </SavingsPage>
   );

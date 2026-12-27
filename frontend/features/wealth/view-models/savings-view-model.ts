@@ -9,7 +9,7 @@ import {
 } from "@/features/wealth/lib/net-savings-math";
 
 export type PayoutType = "maturity" | "monthly" | "quarterly" | "yearly";
-export const PAYOUT_MONTHS: Record<Exclude<PayoutType, "maturity">, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+export const PAYOUT_MONTHS: Record<Exclude<PayoutType, "maturity">, 1 | 3 | 12> = { monthly: 1, quarterly: 3, yearly: 12 };
 
 type DpsInputs = { monthly: number; annualRate: number; years: number; taxRate: number };
 

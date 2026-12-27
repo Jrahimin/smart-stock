@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 
 import { WealthSubNav } from "@/features/wealth/components/wealth-sub-nav";
 import { formatTaka } from "@/features/wealth/lib/wealth-formatters";
+import { carryPaper, type CarriedPaper } from "@/features/wealth/money/money-carry";
 import { getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
@@ -167,39 +168,13 @@ export function MoreSection({ children }: { children: ReactNode }) {
   return <div className={styles.more}>{children}</div>;
 }
 
-export function SaveBlock({ account, locale, onSave, onSaveScenario }: {
-  account?: { onChange: (value: string) => void; value: string };
-  locale: AppLocale;
-  /** Left out when there is nothing to add to the Money Snapshot. */
-  onSave?: () => void;
-  onSaveScenario: () => Promise<void>;
-}) {
+/** For someone who already has this: opens My Money with what was typed here. */
+export function HaveBlock({ locale, paper }: { locale: AppLocale; paper: CarriedPaper }) {
   const copy = getWealthSavingsLanguage(locale).common;
-  const [message, setMessage] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  async function saveScenario() {
-    setSaving(true);
-    try {
-      await onSaveScenario();
-      setMessage(copy.scenarioSaved);
-    } catch {
-      setMessage(copy.saveFailed);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <section className={styles.save}>
-      <h2>{copy.saveTitle}</h2>
-      {account ? <input aria-label={copy.accountNumber} className={styles.accountField} onChange={(event) => account.onChange(event.target.value)} placeholder={copy.accountNumber} type="text" value={account.value} /> : null}
-      <div className={styles.saveActions}>
-        {onSave ? <button className={styles.primaryButton} onClick={() => { onSave(); setMessage(copy.saved); }} type="button">{copy.save}</button> : null}
-        <button className={styles.quietButton} disabled={saving} onClick={() => void saveScenario()} type="button">{copy.saveScenario}</button>
-        <Link className={styles.textLink} href="/wealth/snapshot">{copy.openSnapshot}<ArrowRight aria-hidden="true" size={15} /></Link>
-      </div>
-      {message ? <p role="status">{message}</p> : null}
+      <div><h2>{copy.haveTitle}</h2><p>{copy.haveText}</p></div>
+      <Link className={styles.primaryButton} href="/wealth/snapshot" onClick={() => carryPaper(paper)}>{copy.haveButton}<ArrowRight aria-hidden="true" size={16} /></Link>
     </section>
   );
 }

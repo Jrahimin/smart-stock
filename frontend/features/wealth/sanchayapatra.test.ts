@@ -2,14 +2,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { clearOfficialRate } from "@/features/wealth/components/certificate-rate-hint";
 import { fitRates, slabLabel } from "@/features/wealth/components/sanchayapatra-admin";
-import { estimateAssetExpectedValue, estimatePeriodicProfitValue } from "@/features/wealth/lib/snapshot-dashboard-helpers";
-import { savedCertificateMoney } from "@/features/wealth/lib/saved-certificate";
 import type { CertificateResult, PublicCertificate, RatePack } from "@/features/wealth/types/sanchayapatra-types";
 import {
   certificateAmountRange,
-  certificateMetadata,
   readCertificateResult,
 } from "@/features/wealth/view-models/sanchayapatra-view-model";
 import { formatDay, formatShortDay, getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
@@ -32,9 +28,6 @@ const family: CertificateResult = {
   maturity_date: "2031-12-24",
   limit_problem: null,
 };
-const saved = (metadata: Record<string, unknown>, value = "500000") => ({
-  category: "SANCHAYAPATRA", label: "x", liquidity_tier: "LOCKED", metadata, value,
-});
 
 describe("reading the backend answer", () => {
   it("picks the figures for the chosen year and never past the term", () => {
@@ -53,37 +46,6 @@ describe("reading the backend answer", () => {
     expect(lakhs(range("4500000", null))).toEqual([1, 5, 10, 15, 20, 25, 30, 35, 40, 45]);
     expect(lakhs(range("3000000", "6000000", true))).toEqual([1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     expect(lakhs(range("1000000", null))).toEqual([1, 5, 10]);
-  });
-});
-
-describe("saved purchases", () => {
-  const metadata = certificateMetadata({ ...family, purchase_date: "2026-12-24", revision_id: "r1" });
-
-  it("keeps the rate, tax and dates of the purchase", () => {
-    expect(metadata).toMatchObject({
-      interest_rate: "11.93", source_tax_rate: "10", profit_distribution: "monthly", purchase_date: "2026-12-24", rate_revision_id: "r1",
-    });
-  });
-
-  it("shows income after tax and does not count paid profit again at the end", () => {
-    expect(savedCertificateMoney(saved(metadata))).toMatchObject({ monthly: 4473.75, returned: 500_000 });
-    expect(estimatePeriodicProfitValue(saved(metadata))).toBe(4474);
-    expect(estimateAssetExpectedValue(saved(metadata))).toEqual({ expectedValue: 500_000, growth: 0 });
-  });
-
-  it("adds simple profit at the end for the 5-year certificate", () => {
-    const five = { certificate_type: "five-year-bangladesh", interest_rate: "11.83", profit_distribution: "maturity", source_tax_rate: "10", tenure_years: 5 };
-    expect(savedCertificateMoney(saved(five))).toMatchObject({ monthly: 0, payout: 0 });
-    expect(estimateAssetExpectedValue(saved(five))?.expectedValue).toBeCloseTo(766_175, 6);
-  });
-
-  it("invents nothing when no rate was saved, and keeps an old saved rate", () => {
-    expect(savedCertificateMoney(saved({ certificate_type: "family-savings" }))).toBeNull();
-    expect(estimateAssetExpectedValue(saved({ certificate_type: "family-savings", purchase_date: "2026-01-01" }))).toBeNull();
-    const old = { certificate_type: "family-savings", interest_rate: "10.54", source_tax_preset: "10" };
-    expect(savedCertificateMoney(saved(old))?.monthly).toBeCloseTo(3952.5, 6);
-    expect(clearOfficialRate(old)).toBe(old);
-    expect(clearOfficialRate(metadata)).not.toHaveProperty("interest_rate");
   });
 });
 
@@ -117,7 +79,7 @@ describe("wording", () => {
   });
 
   it("holds no certificate rates in the frontend", () => {
-    for (const file of ["catalog/sanchayapatra-catalog.ts", "catalog/wealth-catalog.ts", "components/sanchayapatra-tool-workspace.tsx", "money-calendar-view.tsx", "wealth-savings-language.ts"]) {
+    for (const file of ["catalog/sanchayapatra-catalog.ts", "catalog/wealth-catalog.ts", "components/sanchayapatra-tool-workspace.tsx", "money/money-language.ts", "wealth-savings-language.ts"]) {
       expect(readFileSync(`features/wealth/${file}`, "utf8")).not.toMatch(/10\.54|10\.59|10\.44|10\.48|11\.52|11\.93|11\.98|11\.8[23]/);
     }
   });

@@ -36,8 +36,8 @@ export default function RegisterPage() {
   return (
     <AuthFormShell
       eyebrow="Account Setup"
-      title="Create your Smart Stock account"
-      description="Register with email and password. You must verify your email before signing in."
+      title="Create your StockWealth BD account"
+      description="One account for your watchlist, portfolio and My Money. You must verify your email before signing in."
       footer={
         <>
           Already registered? <Link href="/login">Sign in</Link>

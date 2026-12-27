@@ -34,7 +34,7 @@ export function VerifyEmailPageClient() {
     <AuthFormShell
       eyebrow="Email Verification"
       title="Verify your account"
-      description="Smart Stock is checking your verification link."
+      description="StockWealth BD is checking your verification link."
       footer={<Link href="/login">Go to login</Link>}
     >
       {status === "checking" ? <p>Verifying your email...</p> : null}

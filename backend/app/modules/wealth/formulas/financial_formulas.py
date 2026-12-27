@@ -1,5 +1,6 @@
 """Globally standard financial formulas. Country-specific behavior belongs in assumptions, not here."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
@@ -30,7 +31,11 @@ def calculate_lump_sum_growth(
     periodic_rate = rate / Decimal(compounding_periods_per_year)
     if periodic_rate == 0:
         return pv
-    growth_factor = (Decimal("1") + periodic_rate) ** periods
+    if periods < 1:
+        # Shorter than one compounding period, so plain interest for the time it runs, as on a 3-month FDR.
+        growth_factor = Decimal("1") + periodic_rate * periods
+    else:
+        growth_factor = (Decimal("1") + periodic_rate) ** periods
     return (pv * growth_factor).quantize(Decimal("0.01"))
 
 
@@ -260,3 +265,46 @@ def calculate_investment_rebate(
         result.remaining_eligible_investment,
         result.rebate,
     )
+
+
+def calculate_loan_rate(
+    balance: Decimal | float | int, monthly_payment: Decimal | float | int, months: int
+) -> Decimal:
+    """The yearly rate at which `months` equal payments clear `balance`. Zero when they only cover it."""
+    owed, payment = _to_decimal(balance), _to_decimal(monthly_payment)
+    if owed <= 0 or payment * months <= owed:
+        return Decimal("0")
+    return _find_rate(lambda rate: calculate_emi(owed, rate, months) > payment)
+
+
+def calculate_saving_rate(
+    payment: Decimal | float | int, final_amount: Decimal | float | int, months: int
+) -> Decimal:
+    """The yearly rate at which `months` equal savings grow to `final_amount`. Zero without growth."""
+    final = _to_decimal(final_amount)
+    if final <= _to_decimal(payment) * months:
+        return Decimal("0")
+    years = Decimal(months) / 12
+    return _find_rate(lambda rate: calculate_future_value_annuity(payment, rate, years) > final)
+
+
+def calculate_lump_sum_rate(
+    principal: Decimal | float | int, final_amount: Decimal | float | int, months: int
+) -> Decimal:
+    """The yearly rate at which one deposit grows to `final_amount`. Zero without growth."""
+    final = _to_decimal(final_amount)
+    if final <= _to_decimal(principal):
+        return Decimal("0")
+    years = Decimal(months) / 12
+    return _find_rate(lambda rate: calculate_lump_sum_growth(principal, rate, years) > final)
+
+
+def _find_rate(is_too_high: Callable[[Decimal], bool]) -> Decimal:
+    low, high = Decimal("0"), Decimal("200")
+    for _ in range(40):
+        middle = (low + high) / 2
+        if is_too_high(middle):
+            high = middle
+        else:
+            low = middle
+    return ((low + high) / 2).quantize(Decimal("0.000001"))

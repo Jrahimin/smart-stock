@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { useAuth } from "@/features/auth/context/auth-context";
 import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import {
@@ -20,7 +19,7 @@ import {
   AnswerCard,
   BigAnswer,
   MoreSection,
-  SaveBlock,
+  HaveBlock,
   SavingsPage,
   SettingsLine,
   SplitFigures,
@@ -30,17 +29,10 @@ import {
 import { BarRow, GapBar, HeroHead, HeroPicture } from "@/features/wealth/components/savings/savings-heroes";
 import styles from "@/features/wealth/components/savings/savings.module.css";
 import { requiredMonthlyForTarget, todaysPrice } from "@/features/wealth/lib/net-savings-math";
-import {
-  appendLocalScenarioTitle,
-  readLocalMoneySnapshot,
-  saveLocalMoneySnapshotDraft,
-} from "@/features/wealth/lib/local-money-snapshot";
-import { savedTax, yearStops } from "@/features/wealth/lib/savings-input";
+import { yearStops } from "@/features/wealth/lib/savings-input";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import { buildDpsDelayStory, buildDpsTotals, monthsToReach } from "@/features/wealth/view-models/savings-view-model";
 import { getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
-import { formatWealthCurrency } from "@/features/wealth/view-models/wealth-view-model";
-import { saveWealthScenario } from "@/lib/api/wealth-api";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
 const MAX_YEARS = 20;
@@ -53,7 +45,6 @@ type Mode = "build" | "goal";
 export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = language.dps;
-  const { isAuthenticated } = useAuth();
   const [mode, setMode] = useState<Mode>("build");
   const monthlyField = useNumberField(String(peekCarried("dps")?.amount ?? 10_000), { min: 1 });
   const targetField = useNumberField("10000000", { min: 1 });
@@ -63,12 +54,13 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
   const [years, setYears] = useState(() => peekCarried("dps")?.years ?? 10);
   const [delayYears, setDelayYears] = useState(() => peekCarried("dps")?.delay ?? DEFAULT_DELAY);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [account, setAccount] = useState("");
   useEffect(() => clearCarried("dps"), []);
 
   const isGoal = mode === "goal";
   const annualRate = rateField.value;
   const taxRate = taxField.value;
+  // The starting rate is only an example, so it never becomes part of a real DPS.
+  const ownRate = annualRate !== Number(WEALTH_DEFAULT_RATES.dps);
   const monthly = isGoal
     ? requiredMonthlyForTarget(targetField.value, annualRate, years, taxRate) ?? 0
     : monthlyField.value;
@@ -89,75 +81,6 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
     targetField.set(String(story.today));
     setYears(years - story.delay);
     setMode("goal");
-  }
-
-  async function saveScenario() {
-    if (isAuthenticated) {
-      await saveWealthScenario({
-        scenario_type: "TOOL",
-        slug: "dps",
-        title: "DPS wealth simulator",
-        input_json: {
-          mode,
-          monthly_payment: monthly,
-          target_amount: targetField.value,
-          annual_rate: annualRate,
-          years,
-          inflation_rate: inflationField.value,
-          ...savedTax(taxRate),
-        },
-        output_json: buildSavedOutput(),
-      });
-    }
-    appendLocalScenarioTitle("DPS wealth simulator");
-  }
-
-  function buildSavedOutput() {
-    const monthlyText = formatWealthCurrency(monthly);
-    const totalText = formatWealthCurrency(totals.total);
-    return {
-      headline_value: totals.total,
-      headline_label: isGoal ? "Required monthly discipline" : "Projected DPS future value",
-      summary: isGoal
-        ? `To aim for ${totalText} in ${years} years, you may need about ${monthlyText} per month.`
-        : `Saving ${monthlyText} every month could become ${totalText} in ${years} years, from ${formatWealthCurrency(totals.deposited)} of your own deposits.`,
-      metrics: [
-        { label: "Monthly saving", value: Math.round(monthly) },
-        { label: "Total deposited", value: totals.deposited },
-        { label: "Growth from returns", value: totals.growth },
-        { label: "Today's purchasing power", value: Math.round(todaysPrice(totals.total, inflationField.value, years)) },
-      ],
-      assumptions_used: {
-        annual_rate: annualRate,
-        inflation_rate: inflationField.value,
-        years,
-        start_delay_years: story.delay,
-      },
-    };
-  }
-
-  function addToSnapshot() {
-    const current = readLocalMoneySnapshot();
-    saveLocalMoneySnapshotDraft({
-      monthly_savings: Math.round(monthly),
-      assets: [
-        ...current.assets,
-        {
-          category: "DEPOSIT",
-          label: "DPS",
-          value: totals.total,
-          metadata: {
-            deposit_type: "dps",
-            interest_rate: String(annualRate),
-            projected_maturity: totals.total,
-            ...savedTax(taxRate),
-            ...(account.trim() ? { account_identifier: account.trim() } : {}),
-          },
-        },
-      ],
-      liabilities: current.liabilities,
-    });
-    appendLocalScenarioTitle("DPS monthly habit");
   }
 
   // The story caps the delay at the years, so a half-typed "1" of "15" does not lose the chosen delay.
@@ -316,7 +239,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
             {copy.todaysPrice(percentText(inflationField.value, locale))}: <b className={styles.keep}>{money(todaysPrice(totals.total, inflationField.value, years))}</b>
           </p>
         </section>
-        <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} />
+        <HaveBlock locale={locale} paper={{ type: "dps", given: { amount: Math.round(monthly), months: years * 12, tax_rate: taxRate, ...(ownRate ? { annual_rate: annualRate } : {}) } }} />
       </MoreSection>
     </SavingsPage>
   );

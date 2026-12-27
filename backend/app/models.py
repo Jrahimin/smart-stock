@@ -1108,6 +1108,95 @@ class MoneySnapshotHistory(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     snapshot = relationship("MoneySnapshot", back_populates="history")
 
 
+class MoneyHolding(TimestampMixin, Base):
+    """One paper in My Money: the facts its owner gave. Values are worked out, never stored."""
+
+    __tablename__ = "money_holdings"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('dps','fdr','sanchayapatra','loan','cash','gold','stock','property','other')",
+            name="type",
+        ),
+        CheckConstraint("amount >= 0 AND balance >= 0", name="amounts"),
+        CheckConstraint("months BETWEEN 1 AND 480", name="months"),
+        Index("ix_money_holdings_user_id", "user_id"),
+    )
+
+    # Made by the browser, so sending the same paper twice cannot create it twice.
+    id: Mapped[UUID] = mapped_column(PostgresUUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(40), server_default="")
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    balance: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    start_on: Mapped[date | None] = mapped_column(Date)
+    start_approx: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    months: Mapped[int | None] = mapped_column(Integer)
+    annual_rate: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
+    promised_total: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    tax_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("10"))
+    payout_months: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    certificate_type: Mapped[str | None] = mapped_column(String(32))
+    gold_ana: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    gold_purity: Mapped[str] = mapped_column(String(4), server_default="22k")
+    from_portfolio: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    institution: Mapped[str] = mapped_column(String(60), server_default="")
+    account_no: Mapped[str] = mapped_column(String(40), server_default="")
+    note: Mapped[str] = mapped_column(String(200), server_default="")
+    size: Mapped[str] = mapped_column(String(40), server_default="")
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    auto_renew: Mapped[bool | None] = mapped_column(Boolean)
+    noted_on: Mapped[date | None] = mapped_column(Date)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    added_on: Mapped[date] = mapped_column(Date)
+    past_unchecked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    renewed_from_id: Mapped[UUID | None] = mapped_column(PostgresUUID(as_uuid=True))
+    # Rises with every change, so a second device cannot overwrite unseen work.
+    version: Mapped[int] = mapped_column(Integer)
+
+
+class MoneyEvent(Base):
+    """The owner's answer about one date of a paper. A date without a row has no answer yet."""
+
+    __tablename__ = "money_events"
+    __table_args__ = (
+        CheckConstraint("status IN ('ok','no','later')", name="status"),
+        CheckConstraint("amount >= 0", name="amount"),
+    )
+
+    holding_id: Mapped[UUID] = mapped_column(
+        ForeignKey("money_holdings.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(24), primary_key=True)
+    status: Mapped[str] = mapped_column(String(8))
+    happened_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(16, 2))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MoneySettings(Base):
+    __tablename__ = "money_settings"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    emails: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # The owner's own named dates: [{"on": "2027-06-01", "name": "..."}]
+    places: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
+
+
+class MoneyEmailLog(Base):
+    """One row per message, so running the job again cannot send it again."""
+
+    __tablename__ = "money_email_log"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class WealthGoal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "wealth_goals"
     __table_args__ = (

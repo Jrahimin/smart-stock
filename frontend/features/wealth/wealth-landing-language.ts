@@ -37,12 +37,11 @@ const english = {
   },
   more: "More tools",
   snapshot: {
-    ask: "How much do you have in total?",
-    make: "Make a Snapshot",
-    saved: "Your saved money",
-    netWorth: "Savings minus loans",
-    onDevice: "Saved on this device",
-    open: "Open Snapshot",
+    ask: "When does your DPS or FDR pay, and how much?",
+    make: "Start My Money",
+    saved: "My Money",
+    have: "What you have today",
+    open: "Open My Money",
   },
 };
 
@@ -85,12 +84,11 @@ const bangla: WealthLandingCopy = {
   },
   more: "আরও হিসাব",
   snapshot: {
-    ask: "আপনার মোট কত টাকা আছে?",
-    make: "Snapshot বানান",
-    saved: "আপনার জমানো হিসাব",
-    netWorth: "জমা থেকে loan বাদে",
-    onDevice: "এই device-এ save করা",
-    open: "Snapshot খুলুন",
+    ask: "DPS, FDR-এর টাকা কবে, কত পাবেন?",
+    make: "My Money শুরু করুন",
+    saved: "My Money",
+    have: "আজ আপনার যা আছে",
+    open: "My Money খুলুন",
   },
 };
 

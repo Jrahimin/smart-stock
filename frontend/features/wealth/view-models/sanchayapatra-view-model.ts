@@ -1,6 +1,5 @@
 import type { AmountRange } from "@/features/wealth/components/savings/savings-inputs";
 import type { CertificateResult, PublicCertificate } from "@/features/wealth/types/sanchayapatra-types";
-import { savedTax } from "@/features/wealth/lib/savings-input";
 
 const STEP = 50_000;
 const LAKH = 100_000;
@@ -43,23 +42,5 @@ export function readCertificateResult(result: CertificateResult, keep: number) {
     /** Profit received along the way plus what comes back. */
     total,
     gain: total - principal,
-  };
-}
-
-const PAYOUT_STYLE = { 1: "monthly", 3: "quarterly", 12: "yearly" } as const;
-
-/** What is kept with a saved purchase. The rate is the one that applied on its purchase date and is never replaced later. */
-export function certificateMetadata(result: CertificateResult & { purchase_date: string; revision_id: string }) {
-  const taxRate = Number(result.tax_rate);
-  return {
-    certificate_type: result.certificate_type,
-    interest_rate: String(Number(result.annual_rate)),
-    ...savedTax(taxRate),
-    source_tax_rate: String(taxRate),
-    profit_distribution: result.payout_months ? PAYOUT_STYLE[result.payout_months] : "maturity",
-    tenure_years: result.tenure_years,
-    purchase_date: result.purchase_date,
-    maturity_date: result.maturity_date,
-    rate_revision_id: result.revision_id,
   };
 }

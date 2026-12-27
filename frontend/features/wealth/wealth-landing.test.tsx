@@ -4,19 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { OPEN_WEALTH_GUIDE_EVENT } from "@/features/guide/components/wealth-guide-launcher";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
-import { saveLocalMoneySnapshotDraft } from "@/features/wealth/lib/local-money-snapshot";
+import { newHolding, writeGuestFacts } from "@/features/wealth/money/money-facts";
 import { buildLandingDelay } from "@/features/wealth/view-models/wealth-landing-view-model";
 import { WealthWorkspaceView } from "@/features/wealth/wealth-workspace-view";
 
 vi.mock("next/font/local", () => ({ default: () => ({ className: "font" }) }));
 vi.mock("@/features/wealth/components/wealth-sub-nav", () => ({ WealthSubNav: () => null }));
 const state = vi.hoisted(() => ({
-  auth: { isAuthenticated: false, isLoading: false },
-  dashboard: undefined as unknown,
+  auth: { isLoading: false, user: null as unknown },
+  money: undefined as unknown,
   market: { data: undefined as unknown, isPending: false },
 }));
 vi.mock("@/features/auth/context/auth-context", () => ({ useAuth: () => state.auth }));
-vi.mock("@/features/wealth/hooks/use-wealth-dashboard", () => ({ useWealthDashboard: () => ({ dashboard: state.dashboard }) }));
+vi.mock("@/features/wealth/money/use-money", () => ({ useMoneyView: (enabled: boolean) => ({ data: enabled ? state.money : undefined }) }));
 vi.mock("@/features/global-markets/queries", () => ({ useMarketOverview: () => state.market }));
 
 function gold(freshness: string, price: string | null = "202078.80") {
@@ -26,8 +26,8 @@ function gold(freshness: string, price: string | null = "202078.80") {
 beforeEach(() => {
   window.localStorage.clear();
   clearCarried("dps");
-  state.auth = { isAuthenticated: false, isLoading: false };
-  state.dashboard = undefined;
+  state.auth = { isLoading: false, user: null };
+  state.money = undefined;
   state.market = { data: gold("fresh"), isPending: false };
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -96,19 +96,20 @@ it("shows the dollar rate with its poisha", () => {
   expect(screen.getByText("৳১২৪.৯৫")).toBeTruthy();
 });
 
-it("turns the bar at the foot into the saved money for people who have some", () => {
+it("turns the bar at the foot into My Money for people who have some", () => {
   const first = render(<WealthWorkspaceView locale="bn" />);
-  expect(screen.getByText("Snapshot বানান")).toBeTruthy();
+  expect(screen.getByText("My Money শুরু করুন")).toBeTruthy();
   first.unmount();
-  saveLocalMoneySnapshotDraft({ assets: [{ category: "CASH", label: "Cash", value: 5000 }], liabilities: [] });
-  const second = render(<WealthWorkspaceView locale="bn" />);
-  expect(before(screen.getByRole("heading", { level: 1 }), screen.getByText("আপনার জমানো হিসাব"))).toBe(true);
-  expect(screen.queryByText("Snapshot বানান")).toBeNull();
-  second.unmount();
-  state.auth = { isAuthenticated: true, isLoading: false };
-  state.dashboard = { assets: [], goals: [], net_worth: "1500000", saved_scenarios: [], total_assets: "1500000", total_liabilities: "0" };
+  state.money = { holdings: [{}], totals: { have: 1_700_000 } };
+  writeGuestFacts({ events: [], holdings: [newHolding("cash", "2026-12-26", { amount: 5000 })], places: [] });
+  const guest = render(<WealthWorkspaceView locale="bn" />);
+  expect(screen.getByText("৳১৭,০০,০০০")).toBeTruthy();
+  expect(screen.queryByText("My Money শুরু করুন")).toBeNull();
+  guest.unmount();
+  window.localStorage.clear();
+  state.auth = { isLoading: false, user: { id: "1" } };
   render(<WealthWorkspaceView locale="bn" />);
-  expect(screen.getByText("৳১৫,০০,০০০")).toBeTruthy();
+  expect(screen.getByText("আজ আপনার যা আছে")).toBeTruthy();
 });
 
 it("keeps the tour shut until asked, runs three steps and closes in one tap", () => {

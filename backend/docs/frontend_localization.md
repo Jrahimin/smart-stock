@@ -60,7 +60,7 @@ Casual Bangla, mixed trading terms (BUY, RSI, Volume, FDR, etc.), Western digits
 
 ### Routes not localized yet (2026-07)
 
-`/wealth` and sub-routes (`/wealth/snapshot`, `/wealth/calendar`, `/wealth/tools/*`, `/wealth/compare/*`) — strings live in `frontend/features/wealth/` (start with `wealth-workspace-view.tsx`, `catalog/wealth-catalog.ts`). DPS, FDR, Sanchayapatra, DPS vs FDR and Invest use plain Bangla with ৳ and Bangla digits (`wealth-savings-language.ts`, `investment-planner-language.ts`); say ট্যাক্স, not কর. Keep everyday finance words in English where people say them that way (rate, profit, account number, Money Snapshot). Menus and submenus (sidebar, mobile drawer, Wealth sub-nav) stay in English in both languages.
+`/wealth` and sub-routes (`/wealth/snapshot`, `/wealth/tools/*`, `/wealth/compare/*`) — strings live in `frontend/features/wealth/` (start with `wealth-workspace-view.tsx`, `catalog/wealth-catalog.ts`). DPS, FDR, Sanchayapatra, DPS vs FDR and Invest use plain Bangla with ৳ and Bangla digits (`wealth-savings-language.ts`, `investment-planner-language.ts`); say ট্যাক্স, not কর. Keep everyday finance words in English where people say them that way (rate, profit, account number). My Money keeps its words in `money/money-language.ts`. Menus and submenus (sidebar, mobile drawer, Wealth sub-nav) stay in English in both languages.
 
 ---
 
@@ -448,7 +448,7 @@ Not implemented yet — use Scanner as the wiring template and Wealth catalog fo
 
 1. Add `frontend/features/wealth/wealth-language.ts` (hero, sub-nav, tool labels — move copy out of `catalog/wealth-catalog.ts` or localize by stable id).
 2. Add `frontend/features/wealth/wealth-page-shell.tsx`; wire all `frontend/app/wealth/**/page.tsx` routes.
-3. Pass `locale` through `WealthWorkspaceView`, `money-snapshot-dashboard-view.tsx`, tool workspaces under `components/`.
+3. Pass `locale` through `WealthWorkspaceView`, tool workspaces under `components/`.
 4. Add `wealth-locale.test.ts`.
 5. Backend seasonal/insight payloads can stay English until semantic keys exist.
 

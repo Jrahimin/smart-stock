@@ -1,6 +1,6 @@
 # Wealth Workspace
 
-The Wealth Workspace is an educational money-decision surface inside Smart Stock. It helps users explore scenarios, compare paths, and gradually build a lightweight **Money Snapshot**—not a ledger, tax system, or full wealth-management account.
+The Wealth Workspace is an educational money-decision surface inside Smart Stock. It helps users explore scenarios, compare paths, and keep their real savings and loans in [My Money](my_money.md)—not a ledger, tax system, or full wealth-management account.
 
 ## Philosophy
 
@@ -16,22 +16,19 @@ The Wealth Workspace is an educational money-decision surface inside Smart Stock
 Landing (/wealth)
   → See the cost of waiting (DPS example), then Global Markets, Tax Planner or a calculator
   → Tool or comparison page (live calculation)
-  → Insights + next steps (compare, save scenario, open snapshot)
-  → Money Snapshot (/wealth/snapshot) — add assets, liabilities, monthly savings
-  → Dashboard summary (logged-in) — net worth, clarity, passive-income estimate
+  → Next steps (another tool, or keep the DPS, FDR, Sanchayapatra, loan or gold in My Money)
+  → My Money (/wealth/snapshot): picture, line of days and book
 ```
 
 ### Anonymous users
 
 - Can use all public tools and comparisons immediately.
-- Can save scenarios locally (device storage) and build a **local** Money Snapshot (assets, liabilities, monthly savings).
-- Sign in to sync snapshot and scenarios to the backend.
+- Can use My Money in full. The facts stay in the browser, and the backend works out the figures without storing them.
+- After signing in, the page offers to move those papers into the account.
 
 ### Logged-in users
 
-- Same public tools, plus protected snapshot/dashboard APIs.
-- Money Snapshot persists per user; dashboard refreshes from saved data.
-- Saved scenarios stored in `wealth_scenarios` for return visits.
+- Same public tools, with My Money saved in the account.
 
 ## Available options
 
@@ -91,7 +88,9 @@ These use the same card, slider and `net-savings-math.ts` as the savings pages; 
 
 Four older comparisons were removed on 25 December 2026. Their pages redirect permanently (`frontend/next.config.ts`): `inflation-impact` to FDR, `save-vs-spend` and `fdr-vs-stocks` to Invest, `loan-prepayment-vs-investing` to Loan / EMI. The API refuses their slugs. Scenarios people saved from them are untouched.
 
-### Money Snapshot & dashboard (protected)
+### Old Money Snapshot & dashboard (protected)
+
+My Money replaced these in the page. `GET /snapshot` is still read once, to offer old entries to My Money. The rest is unused by the site and kept with its tables until the old data has been moved or dropped.
 
 | Route | Purpose |
 |-------|---------|
@@ -116,21 +115,6 @@ Four older comparisons were removed on 25 December 2026. Their pages redirect pe
 | Route | Purpose |
 |-------|---------|
 | `GET /api/v1/wealth/seasonal-context` | Lightweight seasonal card (e.g. Ramadan Zakat) |
-
-## User journey to the wealth dashboard
-
-1. **Arrive** at `/wealth` — see how much less a DPS pays when it starts 3 years late, move the slider, then open DPS or pick another question.
-2. **Explore** — enter amount, **interest rate**, and horizon; results update live.
-3. **Understand** — read insights (liquidity, inflation, trade-offs).
-4. **Continue** — compare another path, save scenario, or open Money Snapshot.
-5. **Build picture** — at `/wealth/snapshot`, add cash, FDR, Sanchayapatra, stocks, gold, property, and loans; save.
-6. **Sign in** (optional) — sync snapshot to backend.
-7. **Dashboard** — `/wealth/snapshot` shows net worth, clarity, passive-income estimate, and saved scenarios.
-
-**Clarity score** (0–100) reflects how much useful context is saved (asset values, liabilities, rates, maturity dates, goals, scenarios)—not how wealthy someone is.
-Optional projection context is stored in asset/liability `metadata` so users can start with only values and add details later.
-Optional identifiers such as FDR account number, DPS account number, Sanchayapatra certificate number, or loan account number are stored as context only. They are never required for the first lightweight entry.
-`/wealth/calendar` provides a lightweight money calendar for maturity dates, profit payouts, EMIs, and payoff milestones derived from snapshot context.
 
 ## Sanchayapatra rates
 
@@ -221,12 +205,12 @@ Relationships: `User` → one `MoneySnapshot` → many assets/liabilities/histor
 
 ## Frontend routes
 
-- `/wealth` — landing. The number comes from `buildDpsDelayStory` with the DPS page's own starting values (`view-models/wealth-landing-view-model.ts`), and the button carries the chosen delay to DPS. Below it are two large cards (Global Markets and Tax Planner), six calculator cards, three text links and one Snapshot bar, which shows the saved money once something is saved on the device or in the account. The Global Markets card shows the saved BAJUS 22K price and the USD/BDT rate, and names the date of either when it is not current. Its question (৳1 lakh of gold 5 years ago) carries that amount and period to the "what if" tool on Global Markets, which uses international prices, not the jewellery rate; if prices do not reach back that far, the tool shows one year. On taller wide screens the artwork and type grow. Copy is in `wealth-landing-language.ts`.
+- `/wealth` — landing. The number comes from `buildDpsDelayStory` with the DPS page's own starting values (`view-models/wealth-landing-view-model.ts`), and the button carries the chosen delay to DPS. Below it are two large cards (Global Markets and Tax Planner), six calculator cards, three text links and one My Money bar, which shows what the person has today once something is saved on the device or in the account. The Global Markets card shows the saved BAJUS 22K price and the USD/BDT rate, and names the date of either when it is not current. Its question (৳1 lakh of gold 5 years ago) carries that amount and period to the "what if" tool on Global Markets, which uses international prices, not the jewellery rate; if prices do not reach back that far, the tool shows one year. On taller wide screens the artwork and type grow. Copy is in `wealth-landing-language.ts`.
 - `/wealth/tools/[toolSlug]` — scenario tool
 - `/tools/invest` — Invest: five cards (anything, flat, land, gold, offer); the legacy `/wealth/tools/compound-growth` route redirects here
 - `/wealth/compare/[comparisonSlug]` — comparison
-- `/wealth/snapshot` — add/edit assets, liabilities, monthly savings
-- `/wealth/global-markets` — Bangladesh gold valuation, official notices when enabled, international price history and comparisons. A visitor can open a calculated amount as an editable Gold Asset or Zakat draft. The value passes within the current tab and is saved only by the existing Wealth action. [Market operations](global_markets.md)
+- `/wealth/snapshot` — [My Money](my_money.md); `/wealth/calendar` (Time Travel) redirects here
+- `/wealth/global-markets` — Bangladesh gold valuation, official notices when enabled, international price history and comparisons. A visitor can open a calculated amount in My Money (the weight and purity, not the price) or in Zakat. It passes within the current tab and is saved only after the visitor confirms it. [Market operations](global_markets.md)
 
 ## Migration
 

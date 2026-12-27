@@ -31,9 +31,10 @@ export function requiredMonthlyForTarget(target: number, annualRate: number, yea
   return perUnit > 0 ? target / perUnit : null;
 }
 
-/** Lump sum, compounded yearly, tax on profit only. */
+/** Lump sum, compounded yearly, or plain interest when shorter than a year. Tax on profit only. */
 export function netFdrValue(principal: number, annualRate: number, years: number, taxRate: number) {
-  return netOfSourceTax(principal * (1 + annualRate / 100) ** Math.max(years, 0), principal, taxRate);
+  const rate = annualRate / 100;
+  return netOfSourceTax(principal * (years < 1 ? 1 + rate * Math.max(years, 0) : (1 + rate) ** years), principal, taxRate);
 }
 
 /** Simple profit paid out every `payoutMonths`, after tax. */

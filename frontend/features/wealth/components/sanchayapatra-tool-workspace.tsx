@@ -4,7 +4,6 @@ import { ExternalLink, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { useAuth } from "@/features/auth/context/auth-context";
 import { WEALTH_TOOL_CONFIG } from "@/features/wealth/catalog/wealth-catalog";
 import {
   AmountSlider,
@@ -21,7 +20,7 @@ import {
   BigAnswer,
   HeroImage,
   MoreSection,
-  SaveBlock,
+  HaveBlock,
   SavingsPage,
   SettingsLine,
   SplitFigures,
@@ -30,11 +29,6 @@ import {
 } from "@/features/wealth/components/savings/savings-page";
 import styles from "@/features/wealth/components/savings/savings.module.css";
 import { useCertificateCalculation, useCertificateRates } from "@/features/wealth/hooks/use-certificate";
-import {
-  appendLocalScenarioTitle,
-  readLocalMoneySnapshot,
-  saveLocalMoneySnapshotDraft,
-} from "@/features/wealth/lib/local-money-snapshot";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import type {
   CalculateCertificateRequest,
@@ -46,11 +40,9 @@ import type {
 } from "@/features/wealth/types/sanchayapatra-types";
 import {
   certificateAmountRange,
-  certificateMetadata,
   readCertificateResult,
 } from "@/features/wealth/view-models/sanchayapatra-view-model";
 import { formatDay, formatShortDay, getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
-import { saveWealthScenario } from "@/lib/api/wealth-api";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
 const CARD_ART: Record<CertificateKey, HeroArt> = {
@@ -114,7 +106,6 @@ function openingAnswer(rates: CertificateRates, example: CertificateResult): Cer
 function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: CertificateRates }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = language.sanchayapatra;
-  const { isAuthenticated } = useAuth();
   const [picked, setPicked] = useState<CertificateKey>("family-savings");
   const amount = useNumberField(String(Number(rates.example_principal)), { min: 1 });
   const heldTotal = useNumberField("0");
@@ -123,7 +114,6 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
   const [wantsJoint, setWantsJoint] = useState(false);
   const [keep, setKeep] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [account, setAccount] = useState("");
 
   const certificate = rates.certificates.find((item) => item.key === picked) ?? rates.certificates[0];
   const joint = wantsJoint && certificate.joint_limit !== null;
@@ -179,38 +169,6 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
     setKeep(null);
     // "Of these, how much of this kind" was about the other certificate.
     heldSame.set("0");
-  }
-
-  function addToSnapshot() {
-    if (!saved) return;
-    const current = readLocalMoneySnapshot();
-    saveLocalMoneySnapshotDraft({
-      monthly_savings: current.monthly_savings,
-      assets: [
-        ...current.assets,
-        {
-          category: "SANCHAYAPATRA",
-          label: copy.savedLabel(name),
-          value: Number(saved.principal),
-          metadata: { ...certificateMetadata(saved), ...(account.trim() ? { account_identifier: account.trim() } : {}) },
-        },
-      ],
-      liabilities: current.liabilities,
-    });
-    appendLocalScenarioTitle(WEALTH_TOOL_CONFIG.sanchayapatra.title);
-  }
-
-  async function saveScenario() {
-    if (isAuthenticated && saved) {
-      await saveWealthScenario({
-        scenario_type: "TOOL",
-        slug: "sanchayapatra",
-        title: WEALTH_TOOL_CONFIG.sanchayapatra.title,
-        input_json: { ...request, purchase_date: saved.purchase_date },
-        output_json: saved,
-      });
-    }
-    appendLocalScenarioTitle(WEALTH_TOOL_CONFIG.sanchayapatra.title);
   }
 
   return (
@@ -411,7 +369,7 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
             </section>
           </>
         ) : null}
-        {saved && (!error || counted) ? <SaveBlock account={{ onChange: setAccount, value: account }} locale={locale} onSave={addToSnapshot} onSaveScenario={saveScenario} /> : null}
+        {fresh && (!error || counted) ? <HaveBlock locale={locale} paper={{ type: "sanchayapatra", given: { amount: Number(fresh.principal), certificate_type: certificate.key, start_on: purchaseDate || null } }} /> : null}
       </MoreSection>
     </SavingsPage>
   );

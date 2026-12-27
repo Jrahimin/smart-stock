@@ -28,6 +28,7 @@ from app.modules.stock_details.stock_details_router import router as stock_detai
 from app.modules.stocks.stocks_router import router as stocks_router
 from app.modules.user_preferences.user_preferences_router import router as user_preferences_router
 from app.modules.watchlists.watchlists_router import router as watchlists_router
+from app.modules.wealth.money.money_router import router as money_router
 from app.modules.wealth.sanchayapatra.router import admin_router as sanchayapatra_admin
 from app.modules.wealth.sanchayapatra.router import public_router as sanchayapatra_public
 from app.modules.wealth.tax_config.tax_config_admin_router import router as tax_config_admin_router
@@ -53,6 +54,7 @@ router.include_router(watchlists_router)
 router.include_router(portfolios_router)
 router.include_router(user_preferences_router)
 router.include_router(wealth_router)
+router.include_router(money_router)
 router.include_router(global_markets_router)
 router.include_router(tax_planner_v2_public)
 router.include_router(sanchayapatra_public)

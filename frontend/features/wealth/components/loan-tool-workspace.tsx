@@ -16,7 +16,7 @@ import {
   AnswerCard,
   BigAnswer,
   MoreSection,
-  SaveBlock,
+  HaveBlock,
   SavingsPage,
   TipRow,
   TipText,
@@ -25,8 +25,6 @@ import { carryTo } from "@/features/wealth/components/savings/savings-carry";
 import { HeroFigure, HeroHead, HeroPicture, SplitBar } from "@/features/wealth/components/savings/savings-heroes";
 import heroStyles from "@/features/wealth/components/savings/savings-heroes.module.css";
 import styles from "@/features/wealth/components/savings/savings.module.css";
-import { useSaveScenario } from "@/features/wealth/hooks/use-save-scenario";
-import { appendLocalScenarioTitle, readLocalMoneySnapshot, saveLocalMoneySnapshotDraft } from "@/features/wealth/lib/local-money-snapshot";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import { addMonthsToDay, buildLoanProgress, buildLoanStory } from "@/features/wealth/view-models/planning-view-model";
 import { getWealthPlanningLanguage } from "@/features/wealth/wealth-planning-language";
@@ -41,13 +39,11 @@ const LOAN_RANGE = { marks: [100_000, 1_000_000, 2_500_000, 5_000_000], max: 5_0
 export function LoanToolWorkspace({ locale }: { locale: AppLocale }) {
   const language = getWealthSavingsLanguage(locale);
   const copy = getWealthPlanningLanguage(locale).loan;
-  const save = useSaveScenario("emi", "Loan / EMI");
   const principalField = useNumberField("1000000", { min: 1 });
   const rateField = useNumberField(WEALTH_DEFAULT_RATES.loan, { max: 30 });
   const repaidField = useNumberField("0");
   const [months, setMonths] = useState(60);
   const [startDate, setStartDate] = useState("");
-  const [account, setAccount] = useState("");
 
   const principal = principalField.value;
   const annualRate = rateField.value;
@@ -56,30 +52,6 @@ export function LoanToolWorkspace({ locale }: { locale: AppLocale }) {
   const money = (value: number) => formatTaka(value, locale);
   const period = language.years(months / 12);
   const error = principalField.invalid ? language.common.amountError : rateField.invalid ? language.common.rateError : null;
-
-  function addToSnapshot() {
-    const current = readLocalMoneySnapshot();
-    saveLocalMoneySnapshotDraft({
-      monthly_savings: current.monthly_savings,
-      assets: current.assets,
-      liabilities: [
-        ...current.liabilities,
-        {
-          category: "LOAN",
-          label: "Loan",
-          balance: principal,
-          interest_rate: annualRate || undefined,
-          monthly_emi: story.emi,
-          remaining_months: months,
-          metadata: {
-            ...(startDate ? { start_date: startDate } : {}),
-            ...(account.trim() ? { account_identifier: account.trim() } : {}),
-          },
-        },
-      ],
-    });
-    appendLocalScenarioTitle("Loan / EMI");
-  }
 
   return (
     <SavingsPage locale={locale}>
@@ -176,19 +148,7 @@ export function LoanToolWorkspace({ locale }: { locale: AppLocale }) {
           </table>
           <p>{copy.fees}</p>
         </section>
-        <SaveBlock
-          account={{ onChange: setAccount, value: account }}
-          locale={locale}
-          onSave={addToSnapshot}
-          onSaveScenario={() => save(
-            { principal, annual_rate: annualRate, tenure_months: months, loan_start_date: startDate || null, amount_repaid: repaidField.value },
-            {
-              headline_value: story.emi,
-              headline_label: "Monthly EMI",
-              metrics: [{ label: "Total payment", value: story.total }, { label: "Total interest", value: story.interest }],
-            },
-          )}
-        />
+        <HaveBlock locale={locale} paper={{ type: "loan", given: annualRate === Number(WEALTH_DEFAULT_RATES.loan) ? {} : { amount: Math.round(story.emi) } }} />
       </MoreSection>
     </SavingsPage>
   );

@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     market_snapshot_scheduler_enabled: bool = True
     stock_details_sync_scheduler_enabled: bool = False
     portfolio_summary_email_scheduler_enabled: bool = True
+    # New outgoing mail, so it stays off until the server turns it on.
+    money_email_scheduler_enabled: bool = False
     system_job_queue_poll_seconds: int = Field(default=10, ge=1, le=300)
     market_open_time: str = "10:00"
     market_session_open_overrides: dict[str, str] = Field(default_factory=dict)

@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { WealthWorkspaceNavIcon } from "@/components/layout/wealth-workspace-nav-icon";
-import { useWealthWorkspaceInsightIndicator } from "@/features/wealth/hooks/use-wealth-workspace-insight-indicator";
 
 type WealthWorkspaceNavPillProps = {
   collapsed: boolean;
@@ -13,9 +12,6 @@ type WealthWorkspaceNavPillProps = {
 };
 
 export function WealthWorkspaceNavPill({ collapsed, isActive, onNavigate }: WealthWorkspaceNavPillProps) {
-  const hasInsight = useWealthWorkspaceInsightIndicator();
-  const showInsightDot = isActive && hasInsight;
-
   return (
     <div className="terminal-nav-wealth-module">
       <Link
@@ -41,7 +37,6 @@ export function WealthWorkspaceNavPill({ collapsed, isActive, onNavigate }: Weal
             <ChevronRight aria-hidden="true" className="wealth-workspace-nav-tile-chevron" size={13} strokeWidth={2.25} />
           </span>
         </span>
-        {showInsightDot ? <span aria-label="New wealth insight" className="wealth-workspace-nav-insight-dot" /> : null}
       </Link>
     </div>
   );

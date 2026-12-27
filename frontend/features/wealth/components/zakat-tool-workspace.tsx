@@ -11,6 +11,7 @@ import { WealthInfoModal } from "@/features/wealth/components/wealth-info-modal"
 import { AnswerCard, MoreSection, SavingsPage, SettingsLine, useCountUp } from "@/features/wealth/components/savings/savings-page";
 import savings from "@/features/wealth/components/savings/savings.module.css";
 import { useZakat } from "@/features/wealth/hooks/use-zakat";
+import { carryPaper } from "@/features/wealth/money/money-carry";
 import { takeGoldDraft } from "@/features/wealth/lib/gold-valuation-draft";
 import { appendLocalScenarioTitle } from "@/features/wealth/lib/local-money-snapshot";
 import { parseSavingsNumber } from "@/features/wealth/lib/savings-input";
@@ -58,7 +59,7 @@ export function ZakatToolWorkspace({ locale }: { locale: AppLocale }) {
   useEffect(() => {
     if (!restored.current) {
       restored.current = true;
-      const draft = takeGoldDraft("zakat");
+      const draft = takeGoldDraft();
       setEntries({ ...(kept?.entries ?? EMPTY), ...(draft ? { gold: draft.amount } : {}) });
       setBasis(kept?.basis ?? "silver");
       setPrices(kept?.prices ?? NO_PRICES);
@@ -255,7 +256,7 @@ export function ZakatToolWorkspace({ locale }: { locale: AppLocale }) {
         <p>{copy.note}</p>
         <div className={styles.actions}>
           <button className={styles.action} onClick={() => setGuideOpen(true)} type="button">{guide.learnMore}</button>
-          <Link className={styles.action} href="/wealth/snapshot?asset=gold#snapshot-add">{copy.addGold}</Link>
+          <Link className={styles.action} href="/wealth/snapshot" onClick={() => carryPaper({ type: "gold" })}>{copy.addGold}</Link>
           {own && result.status !== "price_needed" ? (
             <button className={styles.action} onClick={() => void saveScenario()} type="button">{common.saveScenario}</button>
           ) : null}

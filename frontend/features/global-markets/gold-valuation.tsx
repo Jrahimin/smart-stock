@@ -4,6 +4,8 @@ import type { HistoricalScenario } from "./gold-dynamics";
 import { MarketArt } from "./market-art";
 import { globalMarketsLanguage } from "./global-markets-language";
 
+import { carryPaper } from "@/features/wealth/money/money-carry";
+import { isGoldPurity } from "@/features/wealth/money/money-facts";
 import { offerGoldDraft } from "@/features/wealth/lib/gold-valuation-draft";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
 import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
@@ -141,11 +143,8 @@ export function GoldValuation({
     }
     return null;
   })();
-  const transfer = (target: "snapshot" | "zakat") =>
-    offerGoldDraft(
-      target,
-      value && Number.isFinite(value) ? { amount: value.toFixed(2), grams, note } : null,
-    );
+  const takeToZakat = () =>
+    offerGoldDraft(value && Number.isFinite(value) ? { amount: value.toFixed(2), grams, note } : null);
   return (
     <section id="gold-valuation" className="gm-calculator gm-panel gm-feature">
       <header>
@@ -314,12 +313,12 @@ export function GoldValuation({
           </div>
           <div className="gm-links">
             <Link
-              onNavigate={() => transfer("snapshot")}
-              href="/wealth/snapshot?asset=gold#snapshot-add"
+              onNavigate={() => carryPaper({ type: "gold", given: { gold_ana: grams > 0 ? Math.round((grams / bhori) * 1600) / 100 : null, ...(isGoldPurity(purity) ? { gold_purity: purity } : {}) } })}
+              href="/wealth/snapshot"
             >
-              {bn ? "সম্পদে যোগ করুন" : "Add to assets"} <ArrowUpRight size={13} />
+              {bn ? "My Money-তে রাখুন" : "Add to My Money"} <ArrowUpRight size={13} />
             </Link>
-            <Link onNavigate={() => transfer("zakat")} href="/wealth/tools/zakat">
+            <Link onNavigate={takeToZakat} href="/wealth/tools/zakat">
               {bn ? "যাকাত হিসাব করুন" : "Calculate Zakat"} <ArrowUpRight size={13} />
             </Link>
           </div>

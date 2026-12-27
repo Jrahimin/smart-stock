@@ -11,6 +11,7 @@ from app.jobs.market_data_scheduler import (
     market_snapshot_scheduler,
     stock_details_sync_scheduler,
 )
+from app.jobs.money_email_scheduler import start_money_email_scheduler, stop_money_email_scheduler
 from app.jobs.portfolio_summary_scheduler import (
     start_portfolio_summary_scheduler,
     stop_portfolio_summary_scheduler,
@@ -53,9 +54,14 @@ async def start_application_schedulers() -> None:
     else:
         logger.info("Portfolio summary email scheduler disabled by configuration")
 
+    if settings.money_email_scheduler_enabled:
+        start_money_email_scheduler()
+        logger.info("My Money email scheduler started")
+
 
 async def stop_application_schedulers() -> None:
     stop_global_markets_scheduler()
+    stop_money_email_scheduler()
     logger.info("Stopping portfolio summary email scheduler")
     stop_portfolio_summary_scheduler()
 

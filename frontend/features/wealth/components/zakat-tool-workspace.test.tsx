@@ -41,7 +41,7 @@ async function open(saved: "fresh" | "stale" | "missing" = "fresh", gold?: strin
   calculateZakat.mockImplementation(async (inputs: ZakatInputs) => answer(inputs, saved));
   // A fresh module each time, because the page keeps entries in memory between visits.
   vi.resetModules();
-  if (gold) (await import("@/features/wealth/lib/gold-valuation-draft")).offerGoldDraft("zakat", { amount: gold, grams: 1, note: "২২ ক্যারেট" });
+  if (gold) (await import("@/features/wealth/lib/gold-valuation-draft")).offerGoldDraft({ amount: gold, grams: 1, note: "২২ ক্যারেট" });
   const { ZakatToolWorkspace } = await import("./zakat-tool-workspace");
   const page = () => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

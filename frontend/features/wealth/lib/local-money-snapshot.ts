@@ -24,7 +24,7 @@ export function readLocalMoneySnapshot(): LocalMoneySnapshotDraft {
   }
 }
 
-export function writeLocalMoneySnapshot(draft: LocalMoneySnapshotDraft) {
+function writeLocalMoneySnapshot(draft: LocalMoneySnapshotDraft) {
   if (typeof window === "undefined") {
     return;
   }
@@ -37,16 +37,4 @@ export function appendLocalScenarioTitle(title: string) {
     draft.savedScenarioTitles = [title, ...draft.savedScenarioTitles].slice(0, 12);
     writeLocalMoneySnapshot(draft);
   }
-}
-
-export function saveLocalMoneySnapshotDraft(
-  draft: Pick<LocalMoneySnapshotDraft, "monthly_savings" | "assets" | "liabilities">,
-) {
-  const current = readLocalMoneySnapshot();
-  writeLocalMoneySnapshot({
-    ...current,
-    monthly_savings: draft.monthly_savings,
-    assets: draft.assets,
-    liabilities: draft.liabilities,
-  });
 }

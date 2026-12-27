@@ -9,6 +9,7 @@ import { AuthFormShell } from "@/features/auth/components/auth-form-shell";
 import { FacebookSignInButton } from "@/features/auth/components/facebook-sign-in-button";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 import { useAuth } from "@/features/auth/context/auth-context";
+import { readGuestFacts } from "@/features/wealth/money/money-facts";
 
 function getSafeRedirect(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//")) {
@@ -30,7 +31,10 @@ export function LoginPageClient() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const redirectTo = getSafeRedirect(searchParams.get("redirect"));
+  // A new account comes here from its email, without a return address: papers waiting in this browser say where to go.
+  function goOn() {
+    router.push(getSafeRedirect(searchParams.get("redirect") ?? (readGuestFacts().holdings.length ? "/wealth/snapshot" : null)));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +42,7 @@ export function LoginPageClient() {
     setIsSubmitting(true);
     try {
       await login(email, password);
-      router.push(redirectTo);
+      goOn();
     } catch {
       setError("Login failed. Check your email, password, and email verification status.");
     } finally {
@@ -50,7 +54,7 @@ export function LoginPageClient() {
     setError(null);
     try {
       await loginWithGoogleToken(idToken);
-      router.push(redirectTo);
+      goOn();
     } catch {
       setError("Google sign-in failed. Please try again.");
     }
@@ -59,8 +63,8 @@ export function LoginPageClient() {
   return (
     <AuthFormShell
       eyebrow="Account Access"
-      title="Sign in to Smart Stock"
-      description="Use password login or Google to access user-specific features like watchlists."
+      title="Sign in to StockWealth BD"
+      description="Your watchlist, portfolio and My Money, in one account."
       footer={
         <>
           New here? <Link href="/register">Create an account</Link>

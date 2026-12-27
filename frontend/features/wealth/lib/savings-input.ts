@@ -10,13 +10,6 @@ export function parseSavingsNumber(raw: string, { min = 0, max = MAX_SAVINGS_AMO
   return Number.isFinite(value) && value >= min && value <= max ? value : null;
 }
 
-/** Keeps the saved format unchanged: a preset for 10 and 15, otherwise a custom rate. */
-export function savedTax(taxRate: number) {
-  return taxRate === 10 || taxRate === 15
-    ? { source_tax_preset: String(taxRate) }
-    : { source_tax_preset: "custom", source_tax_rate: String(taxRate) };
-}
-
 const YEAR_STOPS = [1, 3, 5, 7, 10, 15, 20, 25, 30];
 
 /** Round years to print under a slider, always with both ends, leaving out any that would crowd a neighbour. */

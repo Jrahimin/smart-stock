@@ -73,6 +73,8 @@ describe("FDR", () => {
 
   it("supports terms shorter than a year", () => {
     expect(buildFdrStory({ ...base, months: 6, payout: "monthly" }).profit).toBe(20_250);
+    // Under a year there is nothing to compound, so taking the profit at the end gives the same.
+    expect(buildFdrStory({ ...base, months: 6, payout: "maturity" }).profit).toBe(20_250);
   });
 });
 
@@ -119,7 +121,7 @@ describe("shared inputs and rates", () => {
 });
 
 /** Words people say in English, kept that way in the Bangla copy. */
-const FAMILIAR_ENGLISH = /\b(Account number|Money Snapshot|Profit|profit|rate|Rate|Save|save|Target|target|Slider|bar|Grey|estimate|prediction|risk|investment|check|Check|Card|notice|website|load|limit|Joint|joint|Loss|loss|Registration|advance|invest|Invest|Flat|flat|registration|Offer|offer|gold|coin|design)\b/g;
+const FAMILIAR_ENGLISH = /\b(My Money|Profit|profit|rate|Rate|Save|save|Target|target|Slider|bar|Grey|estimate|prediction|risk|investment|check|Check|Card|notice|website|load|limit|Joint|joint|Loss|loss|Registration|advance|invest|Invest|Flat|flat|registration|Offer|offer|gold|coin|design)\b/g;
 
 describe("Bangla pages", () => {
   /** Every string on the pages, with functions called using plain Bangla values. */
