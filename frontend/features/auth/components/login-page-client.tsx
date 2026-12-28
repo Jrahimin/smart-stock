@@ -2,39 +2,22 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { AuthFormShell } from "@/features/auth/components/auth-form-shell";
 import { FacebookSignInButton } from "@/features/auth/components/facebook-sign-in-button";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 import { useAuth } from "@/features/auth/context/auth-context";
-import { readGuestFacts } from "@/features/wealth/money/money-facts";
-
-function getSafeRedirect(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/";
-  }
-  if (value === "/dashboard") {
-    return "/";
-  }
-  return value;
-}
+import { useGoOnAfterSignIn } from "@/features/auth/hooks/use-go-on-after-sign-in";
 
 export function LoginPageClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const goOn = useGoOnAfterSignIn();
   const { login, loginWithGoogleToken, loginWithFacebookToken } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // A new account comes here from its email, without a return address: papers waiting in this browser say where to go.
-  function goOn() {
-    router.push(getSafeRedirect(searchParams.get("redirect") ?? (readGuestFacts().holdings.length ? "/wealth/snapshot" : null)));
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -298,6 +298,7 @@ Restart both servers after editing.
 ### 4. Use Google login in the UI
 
 - **Login page** (`/login`): "Sign in with Google" button (shown when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set).
+- **Register page** (`/register`): "Sign up with Google" above the email form, under the same condition. A new Google user gets a verified account at once.
 - **Sidebar**: Login / Logout when using the main app shell.
 
 Flow:

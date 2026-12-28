@@ -36,5 +36,5 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
     return content;
   }
 
-  return <GoogleOAuthProvider clientId={frontendConfig.googleClientId}>{content}</GoogleOAuthProvider>;
+  return <GoogleOAuthProvider clientId={frontendConfig.googleClientId} locale="en">{content}</GoogleOAuthProvider>;
 }

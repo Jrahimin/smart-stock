@@ -7,9 +7,10 @@ import { frontendConfig } from "@/lib/frontend-config";
 type GoogleSignInButtonProps = {
   onToken: (idToken: string) => Promise<void>;
   onError: (message: string) => void;
+  text?: "signin_with" | "signup_with";
 };
 
-export function GoogleSignInButton({ onToken, onError }: Readonly<GoogleSignInButtonProps>) {
+export function GoogleSignInButton({ onToken, onError, text = "signin_with" }: Readonly<GoogleSignInButtonProps>) {
   if (!frontendConfig.googleClientId) {
     return null;
   }
@@ -26,9 +27,8 @@ export function GoogleSignInButton({ onToken, onError }: Readonly<GoogleSignInBu
         }}
         onError={() => onError("Google sign-in failed. Please try again.")}
         size="large"
-        text="signin_with"
+        text={text}
         theme="outline"
-        width="100%"
       />
     </div>
   );
