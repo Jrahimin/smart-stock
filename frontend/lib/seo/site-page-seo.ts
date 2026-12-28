@@ -15,6 +15,7 @@ const MARKET_SITEMAP_ENTRIES: SitemapEntryConfig[] = [
   { path: "/market-pulse", changeFrequency: "hourly", priority: 0.8 },
   { path: "/scanner", changeFrequency: "daily", priority: 0.75 },
   { path: "/signals", changeFrequency: "daily", priority: 0.75 },
+  { path: "/privacy", changeFrequency: "monthly", priority: 0.3 },
 ];
 
 export function buildSiteCanonical(path: string) {
