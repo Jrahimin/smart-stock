@@ -4,6 +4,7 @@ import { ExternalLink, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ShareOnWhatsApp } from "@/components/share/share-on-whatsapp";
 import { WEALTH_TOOL_CONFIG } from "@/features/wealth/catalog/wealth-catalog";
 import {
   AmountSlider,
@@ -148,6 +149,9 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
   const noRoom = overLimit && !fresh?.limit_problem?.allowed;
   const view = shown && !noRoom ? readCertificateResult(shown, keep ?? shown.tenure_years) : null;
   const keptYears = view ? language.years(view.kept) : "";
+  const answerLabel = !view || !shown ? ""
+    : view.payout !== null ? copy.answer(copy.when[payout], view.taxed, shown.is_minimum)
+      : view.full ? copy.answerEnd(keptYears, view.taxed, shown.is_minimum) : copy.answerEarly(keptYears);
   const invalid = amount.invalid || heldTotal.invalid || heldSame.invalid;
   const problem = invalid ? null : fresh?.limit_problem ?? null;
   const counted = overLimit && !noRoom;
@@ -290,13 +294,7 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
         ) : null}
         {view && shown ? (
           <>
-            <BigAnswer
-              label={view.payout !== null
-                ? copy.answer(copy.when[payout], view.taxed, shown.is_minimum)
-                : view.full ? copy.answerEnd(keptYears, view.taxed, shown.is_minimum) : copy.answerEarly(keptYears)}
-              locale={locale}
-              value={view.payout ?? view.now.returned}
-            />
+            <BigAnswer label={answerLabel} locale={locale} value={view.payout ?? view.now.returned} />
             <SplitFigures
               items={[
                 view.paidOut
@@ -307,6 +305,11 @@ function CertificateCalculator({ locale, rates }: { locale: AppLocale; rates: Ce
                   : { label: copy.maturity, value: formatShortDay(shown.maturity_date, locale) },
               ]}
               locale={locale}
+            />
+            <ShareOnWhatsApp
+              disabled={(error !== null && !counted) || fresh === null}
+              locale={locale}
+              message={copy.share(money(view.principal), copy.inName(name), answerLabel, money(view.payout ?? view.now.returned), copy.settings(percentText(view.rate, locale), view.taxed, shown.rate_state))}
             />
           </>
         ) : null}

@@ -49,14 +49,19 @@ export function reportPageToMeta(pathname: string) {
   if (reportsToMeta(pathname)) startPixel(frontendConfig.metaPixelId)("track", "PageView");
 }
 
+export const reportCalculatorUse = (name: string, pathname: string) => report("calculator_used", "CalculatorUsed", name, pathname);
+
+/** The visitor pressed a share button. Whether the message was sent is not known. */
+export const reportResultShare = (name: string, pathname: string) => report("result_shared", "ResultShared", name, pathname);
+
 /** Sends the calculator's name and nothing else. Never add what the visitor typed or the result. */
-export function reportCalculatorUse(name: string, pathname: string) {
+function report(googleEvent: string, metaEvent: string, name: string, pathname: string) {
   if (frontendConfig.gaMeasurementId) {
     const page = window as TrackedWindow;
     page.dataLayer ??= [];
     // Google reads the arguments object itself, not an array.
     const gtag = function () { page.dataLayer!.push(arguments); } as (...args: unknown[]) => void;
-    gtag("event", "calculator_used", { calculator: name });
+    gtag("event", googleEvent, { calculator: name });
   }
-  if (reportsToMeta(pathname)) startPixel(frontendConfig.metaPixelId)("trackCustom", "CalculatorUsed", { calculator: name });
+  if (reportsToMeta(pathname)) startPixel(frontendConfig.metaPixelId)("trackCustom", metaEvent, { calculator: name });
 }

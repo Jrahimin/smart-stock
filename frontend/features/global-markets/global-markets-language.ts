@@ -37,6 +37,11 @@ export const globalMarketsLanguage = {
     enterARatePerGram: "Enter a rate per gram",
     yourRateBDTPerGram: "Your rate (BDT per gram)",
     estimatedValue: "Estimated value",
+    shareGold: {
+      metal: (weight: string, purity: string, value: string, source: string) => `${weight} of ${purity} gold is worth about ${value}.\n${source}.`,
+      purchase: (weight: string, purity: string, value: string, source: string) => `Buying ${weight} of ${purity} gold may cost about ${value}.\n${source}.`,
+      resale: (weight: string, purity: string, value: string, source: string) => `Selling ${weight} of ${purity} gold may bring about ${value}.\n${source}.`,
+    },
     g: "g",
     localRateIncludesVAT: "The local rate includes VAT. ",
     localRateExcludesVAT: "The local rate excludes VAT. ",
@@ -141,6 +146,11 @@ export const globalMarketsLanguage = {
     enterARatePerGram: "প্রতি গ্রামের দর লিখুন",
     yourRateBDTPerGram: "আপনার দর (টাকা/গ্রাম)",
     estimatedValue: "আনুমানিক মূল্য",
+    shareGold: {
+      metal: (weight: string, purity: string, value: string, source: string) => `${weight} ${purity} গোল্ডের দাম প্রায় ${value}।\n${source}।`,
+      purchase: (weight: string, purity: string, value: string, source: string) => `${weight} ${purity} গোল্ড কিনতে প্রায় ${value} লাগতে পারে।\n${source}।`,
+      resale: (weight: string, purity: string, value: string, source: string) => `${weight} ${purity} গোল্ড বিক্রি করলে প্রায় ${value} পেতে পারেন।\n${source}।`,
+    },
     g: "গ্রাম",
     localRateIncludesVAT: "দেশীয় দরে ভ্যাট ধরা আছে। ",
     localRateExcludesVAT: "দেশীয় দরে ভ্যাট যোগ করা নেই। ",

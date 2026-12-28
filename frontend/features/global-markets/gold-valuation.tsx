@@ -4,11 +4,13 @@ import type { HistoricalScenario } from "./gold-dynamics";
 import { MarketArt } from "./market-art";
 import { globalMarketsLanguage } from "./global-markets-language";
 
+import { ShareOnWhatsApp } from "@/components/share/share-on-whatsapp";
 import { carryPaper } from "@/features/wealth/money/money-carry";
 import { isGoldPurity } from "@/features/wealth/money/money-facts";
 import { offerGoldDraft } from "@/features/wealth/lib/gold-valuation-draft";
 import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input";
 import { localizeDigits } from "@/features/wealth/lib/wealth-formatters";
+import { formatDay } from "@/features/wealth/wealth-savings-language";
 import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 
 import Link from "next/link";
@@ -143,6 +145,15 @@ export function GoldValuation({
     }
     return null;
   })();
+  const shareMessage = copy.shareGold[selling ? "resale" : buying ? "purchase" : "metal"](
+    `${numeral(locale, weight, 4)} ${unit === "gram" ? copy.gram : unit === "ana" ? (bn ? "আনা" : "ana") : bn ? copy.bhoriUnit : "bhori"}`,
+    purityLabel(locale, purity),
+    money(locale, result == null ? null : Math.round(result)),
+    [
+      basisLabel,
+      sourceDate && formatDay(new Date(sourceDate).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }), locale),
+    ].filter(Boolean).join(", "),
+  );
   const takeToZakat = () =>
     offerGoldDraft(value && Number.isFinite(value) ? { amount: value.toFixed(2), grams, note } : null);
   return (
@@ -311,6 +322,7 @@ export function GoldValuation({
               <small>{note}</small>
             </details>
           </div>
+          <ShareOnWhatsApp className="gm-share" disabled={result == null || invalidInput !== null} locale={locale} message={shareMessage} />
           <div className="gm-links">
             <Link
               onNavigate={() => carryPaper({ type: "gold", given: { gold_ana: grams > 0 ? Math.round((grams / bhori) * 1600) / 100 : null, ...(isGoldPurity(purity) ? { gold_purity: purity } : {}) } })}
