@@ -10,8 +10,8 @@ import { order4SurfaceFixture } from "@/test-fixtures/order4-surface-fixtures";
 import type { BackendMarketPulseSummaryDto } from "@/lib/api/market-pulse-api";
 
 const requests = vi.hoisted(() => ({ summary: vi.fn(), freshness: vi.fn() }));
-vi.mock("@/features/auth/context/auth-context", () => ({ useAuth: () => ({ user: { display_name: "Alex" }, isAuthenticated: true }) }));
-vi.mock("@/features/market-pulse/lib/market-pulse-storage", () => ({ readMarketPulseSnapshot: () => ({ lastSyncedAt: null, scoreVersion: null, decisionTaxonomyVersion: null, focusStockIds: [], scores: {}, recommendations: {}, alertIds: [] }), writeMarketPulseSnapshot: vi.fn() }));
+const visit = vi.hoisted(() => ({ last_synced_at: "2026-11-09T09:00:00Z", decision_session_date: "2026-11-09", score_version: null, decision_taxonomy_version: null, focus_stock_ids: [], scores: {}, recommendations: {}, alert_ids: [] }));
+vi.mock("@/features/market-pulse/lib/market-pulse-storage", () => ({ readMarketPulseSnapshot: () => ({ lastSyncedAt: visit.last_synced_at, decisionSessionDate: visit.decision_session_date, scoreVersion: null, decisionTaxonomyVersion: null, focusStockIds: [], scores: {}, recommendations: {}, alertIds: [] }), writeMarketPulseSnapshot: vi.fn() }));
 vi.mock("@/lib/api/market-pulse-api", () => ({ getMarketPulseSummary: (...args: unknown[]) => requests.summary(...args), getMarketPulseBriefing: async () => null }));
 vi.mock("@/lib/api/market-data-api", () => ({ getMarketFreshness: () => requests.freshness() }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); });
@@ -26,15 +26,15 @@ it.each(["anonymous", "personalized"] as const)("refreshes the selected %s owner
   const current = pulse as unknown as BackendMarketPulseSummaryDto;
   const incompatible = { ...current, decision_generation_id: "different-publication", market_sync_id: "different-publication" };
   const anonymousKey = PULSE_ANONYMOUS_SUMMARY_QUERY_KEY;
-  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", displayName: "Alex", previousSnapshot: null });
+  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", previousSnapshot: visit });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(["market-freshness", "DSE"], entryFreshness());
   client.setQueryData(anonymousKey, selected === "anonymous" ? current : incompatible);
   client.setQueryData(personalizedKey, selected === "personalized" ? current : incompatible);
   let finishOwner!: (value: BackendMarketPulseSummaryDto) => void;
   const pending = new Promise<BackendMarketPulseSummaryDto>((resolve) => { finishOwner = resolve; });
-  requests.summary.mockImplementation((params: { displayName?: string | null }) => {
-    const requested = params.displayName ? "personalized" : "anonymous";
+  requests.summary.mockImplementation((params: { previousSnapshot?: unknown }) => {
+    const requested = params.previousSnapshot ? "personalized" : "anonymous";
     return requested === selected ? pending : Promise.resolve(incompatible);
   });
   requests.freshness.mockResolvedValue(entryFreshness());
@@ -43,7 +43,7 @@ it.each(["anonymous", "personalized"] as const)("refreshes the selected %s owner
   expect(hook.result.current.model?.focusStocks[0].entryApplicability?.status).toBe("APPLICABLE");
   await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(5); });
   expect(requests.summary).toHaveBeenCalledTimes(1);
-  expect(Boolean(requests.summary.mock.calls[0][0].displayName)).toBe(selected === "personalized");
+  expect(Boolean(requests.summary.mock.calls[0][0].previousSnapshot)).toBe(selected === "personalized");
   expect(hook.result.current.model?.focusStocks[0].entryApplicability).toBeNull();
   await act(async () => {
     client.setQueryData(selected === "anonymous" ? personalizedKey : anonymousKey, { ...incompatible });
@@ -66,7 +66,7 @@ it.each(["incompatible", "failed"] as const)("keeps a resumed claim fenced when 
   const personalized = { ...current, hero: { ...current.hero, greeting: "Hello, Alex" } };
   const incompatible = { ...current, decision_generation_id: "different-publication", market_sync_id: "different-publication" };
   const anonymousKey = PULSE_ANONYMOUS_SUMMARY_QUERY_KEY;
-  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", displayName: "Alex", previousSnapshot: null });
+  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", previousSnapshot: visit });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(["market-freshness", "DSE"], entryFreshness());
   client.setQueryData(anonymousKey, current); client.setQueryData(personalizedKey, personalized);
@@ -75,7 +75,7 @@ it.each(["incompatible", "failed"] as const)("keeps a resumed claim fenced when 
   let finishAnonymous!: (value: BackendMarketPulseSummaryDto) => void;
   const pendingPersonal = new Promise<BackendMarketPulseSummaryDto>((resolve, reject) => { finishPersonal = resolve; failPersonal = reject; });
   const pendingAnonymous = new Promise<BackendMarketPulseSummaryDto>((resolve) => { finishAnonymous = resolve; });
-  requests.summary.mockImplementation((params: { displayName?: string | null }) => params.displayName ? pendingPersonal : pendingAnonymous);
+  requests.summary.mockImplementation((params: { previousSnapshot?: unknown }) => params.previousSnapshot ? pendingPersonal : pendingAnonymous);
   requests.freshness.mockResolvedValue(entryFreshness());
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const hook = renderHook(() => useMarketPulse({ locale: "en" }), { wrapper });
@@ -85,10 +85,11 @@ it.each(["incompatible", "failed"] as const)("keeps a resumed claim fenced when 
   expect(requests.summary).toHaveBeenCalledTimes(1);
   await act(async () => {
     if (outcome === "incompatible") finishPersonal(incompatible); else failPersonal(new Error("Offline refresh"));
-    await vi.advanceTimersByTimeAsync(15);
+    // A failed read is retried once, quickly, before the page falls back.
+    await vi.advanceTimersByTimeAsync(outcome === "failed" ? 1_600 : 15);
   });
   expect(hook.result.current.model?.hero.greeting).toBe("Hello");
-  expect(requests.summary.mock.calls.filter(([params]) => !params.displayName)).toHaveLength(1);
+  expect(requests.summary.mock.calls.filter(([params]) => !params.previousSnapshot)).toHaveLength(1);
   expect(hook.result.current.model?.focusStocks[0].entryApplicability).toBeNull();
   expect(hook.result.current.model?.monitorCandidates[0].entryApplicability).toBeNull();
   await act(async () => { client.setQueryData(personalizedKey, { ...incompatible }); await vi.advanceTimersByTimeAsync(5); });
@@ -108,7 +109,7 @@ it("revalidates a newly selected personalized owner when anonymous was being ref
   const current = pulse as unknown as BackendMarketPulseSummaryDto;
   const incompatible = { ...current, decision_generation_id: "different-publication", market_sync_id: "different-publication" };
   const personalized = { ...current, hero: { ...current.hero, greeting: "Hello, Alex" } };
-  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", displayName: "Alex", previousSnapshot: null });
+  const personalizedKey = buildPulseSummaryQueryKey({ exchange: "DSE", previousSnapshot: visit });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(["market-freshness", "DSE"], entryFreshness());
   client.setQueryData(PULSE_ANONYMOUS_SUMMARY_QUERY_KEY, current); client.setQueryData(personalizedKey, incompatible);
@@ -117,8 +118,8 @@ it("revalidates a newly selected personalized owner when anonymous was being ref
   const anonymousPending = new Promise<BackendMarketPulseSummaryDto>((resolve) => { finishAnonymous = resolve; });
   const personalPending = new Promise<BackendMarketPulseSummaryDto>((resolve) => { finishPersonal = resolve; });
   let personalReads = 0;
-  requests.summary.mockImplementation((params: { displayName?: string | null }) => {
-    if (!params.displayName) return anonymousPending;
+  requests.summary.mockImplementation((params: { previousSnapshot?: unknown }) => {
+    if (!params.previousSnapshot) return anonymousPending;
     personalReads += 1; return personalReads === 1 ? Promise.resolve(personalized) : personalPending;
   });
   requests.freshness.mockResolvedValue(entryFreshness());

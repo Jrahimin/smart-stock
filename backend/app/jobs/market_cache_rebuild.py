@@ -19,9 +19,11 @@ from app.modules.market_dashboard.market_dashboard_service import MarketDashboar
 from app.modules.market_data.market_data_repository import MarketDataRepository
 from app.modules.market_data.market_data_service import MarketDataService
 from app.modules.market_data.published_generation import PublishedMarketGeneration
+from app.modules.market_pulse.market_pulse_service import MarketPulseService
 from app.modules.market_pulse.market_pulse_snapshot_repository import MarketPulseSnapshotRepository
 from app.modules.market_pulse.market_pulse_snapshot_service import MarketPulseSnapshotService
 from app.modules.market_universe.market_universe_service import MarketUniverseService
+from app.modules.stock_details.decision.entry_contract import ENTRY_CONTRACT_V2, entry_contract
 from app.modules.stocks.stocks_repository import StocksRepository
 from app.modules.trading_intelligence.decision_snapshot_repository import (
     DecisionSnapshotRepository,
@@ -96,6 +98,30 @@ async def _capture_pulse_after_universe(generation: PublishedMarketGeneration, *
                         exchange.value, result.status, result.eligible_candidate_count)
     except Exception:
         logger.exception("Pulse session capture failed after universe rebuild for %s", exchange.value)
+
+
+async def warm_pulse_cache(exchange: ExchangeCode, *, settings: Settings, redis: OptionalRedisClient, replace: bool) -> None:
+    """Prepare the anonymous Pulse answers for the contract the site requests."""
+    if not redis.is_available:
+        return
+    contract = entry_contract.set(ENTRY_CONTRACT_V2)
+    try:
+        async with AsyncSessionLocal() as session:
+            pulse = MarketPulseService(
+                market_data_service=MarketDataService(MarketDataRepository(session), _system_user()),
+                universe_service=_build_universe_service(session, settings, redis),
+                redis=redis,
+                settings=settings,
+                snapshot_repository=MarketPulseSnapshotRepository(session),
+            )
+            result = await pulse.warm_shared_cache(exchange=exchange, replace=replace)
+        logger.log(logging.INFO if result == "built" else logging.DEBUG,
+                   "Pulse cache warm for %s: %s", exchange.value, result)
+    except Exception:
+        # Readers can still build the answer on demand.
+        logger.exception("Pulse cache warm failed for %s", exchange.value)
+    finally:
+        entry_contract.reset(contract)
 
 
 async def _cache_dashboard_section(
@@ -353,6 +379,11 @@ async def rebuild_market_read_cache(
                 logger.exception("Rebuild movers failed for %s", exchange.value)
                 result.steps.append(RebuildStepResult(step="movers", success=False, error=str(exc)))
 
+            # A new price snapshot changes Pulse but not the universe, so do not
+            # make readers wait for the slower universe step first.
+            async with async_perf_stage(perf, "rebuild.pulse"):
+                await warm_pulse_cache(exchange, settings=resolved_settings, redis=resolved_redis, replace=True)
+
             if include_universe:
                 try:
                     async with async_perf_stage(perf, "rebuild.universe"):
@@ -369,6 +400,9 @@ async def rebuild_market_read_cache(
                 except Exception as exc:
                     logger.exception("Rebuild universe failed for %s", exchange.value)
                     result.steps.append(RebuildStepResult(step="universe", success=False, error=str(exc)))
+                # Fills a publication that only now exists; otherwise a cheap no-op.
+                async with async_perf_stage(perf, "rebuild.pulse-after-universe"):
+                    await warm_pulse_cache(exchange, settings=resolved_settings, redis=resolved_redis, replace=False)
             try:
                 _ensure_rebuild_lease(lease)
             except RuntimeError as exc:
@@ -415,6 +449,7 @@ async def rebuild_universe_read_cache(
             observer = getattr(universe_service, "observe_scheduled_entries", None)
             if observer is not None:
                 await observer(exchange=exchange)
+            await warm_pulse_cache(exchange, settings=resolved_settings, redis=resolved_redis, replace=False)
             _ensure_rebuild_lease(lease)
             return RebuildStepResult(step=step, success=True)
     except Exception as exc:

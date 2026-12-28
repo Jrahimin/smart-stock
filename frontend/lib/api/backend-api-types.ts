@@ -1180,6 +1180,7 @@ export type BackendMarketPulseDto = {
 
 export type BackendMarketPulsePreviousSnapshotDto = {
   last_synced_at: string | null;
+  decision_session_date?: string | null;
   score_version?: string | null;
   decision_taxonomy_version?: string | null;
   focus_stock_ids: string[];

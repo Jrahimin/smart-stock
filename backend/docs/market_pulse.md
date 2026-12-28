@@ -151,7 +151,9 @@ No AI is required for V1.
 - Route: `/market-pulse`
 - Feature module: `frontend/features/market-pulse/`
 - API client: `frontend/lib/api/market-pulse-api.ts`
-- Local storage retains the previous snapshot for change detection between visits
+- Local storage retains the previous snapshot for change detection between visits.
+  Visits are compared by `decision_session_date`, not by price time: in market
+  hours the page shows today's prices with the previous session's decision
 
 ### Selective SSR
 
@@ -165,7 +167,7 @@ The `/market-pulse` route server-prefetches before hydration:
 | Timeout | `PULSE_CORE_LOADER_TIMEOUT_MS`, falling back to `DASHBOARD_CORE_LOADER_TIMEOUT_MS` |
 | TanStack seed | `PULSE_ANONYMOUS_SUMMARY_QUERY_KEY` + `PULSE_ANONYMOUS_BRIEFING_QUERY_KEY` + freshness via `HydrationBoundary` |
 | Generation guard | Hydrate summary only when `summary.last_synced_at === freshness.last_synced_at`; hydrate briefing only when reconciled summary is present |
-| Client-only | Personalized briefing (`display_name`), `display_name` greeting, `previous_snapshot` since-last-visit personalization |
+| Client-only | `previous_snapshot` since-last-visit comparison, sent only when the remembered decision is older than the current one |
 | Shared Redis | Anonymous requests only (fully versioned `pulse:summary` key including strategy, thresholds, input schema, and Pulse score version); personalized requests bypass shared cache reads and writes |
 | Snapshot writes | Protected — write only when resolved summary generation matches freshness; personalized failures preserve `localStorage` |
 

@@ -306,6 +306,8 @@ class MarketBriefingRead(BaseModel):
 
 class MarketPulsePreviousSnapshot(BaseModel):
     last_synced_at: datetime | None = None
+    # Session of the decision the reader saw. Older browsers do not send it.
+    decision_session_date: date | None = None
     score_version: str | None = None
     decision_taxonomy_version: str | None = None
     focus_stock_ids: list[UUID] = Field(default_factory=list)

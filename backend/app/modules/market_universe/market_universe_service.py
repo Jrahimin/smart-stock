@@ -111,6 +111,14 @@ class CanonicalUniverseSnapshot:
         return next((row for row in self.rows if row.stock.symbol.upper() == normalized), None)
 
 
+@dataclass(frozen=True, slots=True)
+class ServingIdentity:
+    """The published decision and quote generations a reader would be served now."""
+
+    decision: PublishedMarketGeneration
+    quote: PublishedMarketGeneration
+
+
 @dataclass(slots=True)
 class _ValidatedRedisRead:
     """Retain one validated payload for the duration of a Portfolio workspace read."""
@@ -468,6 +476,28 @@ class MarketUniverseService:
             context.sync_id,
             context.data_state,
         )
+
+    async def resolve_serving_identity(self, *, exchange: ExchangeCode) -> ServingIdentity | None:
+        """Identify the current publication without loading the universe.
+
+        None while the required decision generation is unpublished or withdrawn,
+        so a response built from a fallback publication is never reused.
+        """
+
+        if self.decision_snapshot_repository is None:
+            return None
+        required = await self.resolve_generation_context(exchange=exchange)
+        if required is None:
+            return None
+        publication = await self.decision_snapshot_repository.latest_publication(
+            exchange=exchange, generation_id=required.sync_id, metadata_only=True
+        )
+        if publication is None or publication.generation_id != required.sync_id or publication.invalidated_at:
+            return None
+        quote = await self.resolve_quote_context(exchange=exchange)
+        if quote is None:
+            return None
+        return ServingIdentity(decision=required, quote=quote)
 
     async def is_input_generation_current(
         self,

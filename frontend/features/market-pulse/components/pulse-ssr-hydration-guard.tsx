@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 import type { MarketPulseCorePayload } from "@/lib/api/pulse-server";
 import { useMarketDataFreshness } from "@/hooks/market/use-market-data-freshness";
 import { shouldInvalidatePulseSsrSeed } from "@/features/market-pulse/lib/market-pulse-query-state";
-import { syncMarketClientCachesOnBackendUpdate } from "@/lib/market/market-cache-coordinator";
+import { setMarketFreshnessGeneration, syncMarketClientCachesOnBackendUpdate } from "@/lib/market/market-cache-coordinator";
+import { freshnessGenerationToken } from "@/lib/market/market-generation";
 
 type PulseSsrHydrationGuardProps = {
   initialCore: MarketPulseCorePayload;
@@ -32,8 +33,10 @@ export function PulseSsrHydrationGuard({ initialCore }: PulseSsrHydrationGuardPr
     }
 
     hasInvalidatedRef.current = true;
+    // Same generation as the app coordinator reports, so both share one sync.
+    setMarketFreshnessGeneration(freshnessGenerationToken(freshness));
     void syncMarketClientCachesOnBackendUpdate(queryClient);
-  }, [freshness?.market_sync_id, freshness?.last_synced_at, initialCore, queryClient]);
+  }, [freshness, initialCore, queryClient]);
 
   return null;
 }

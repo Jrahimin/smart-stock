@@ -48,6 +48,7 @@ export const GENERATION_AWARE_MARKET_QUERY_ROOTS = [
 
 let marketCacheQueryClient: QueryClient | null = null;
 let marketSyncInFlight: Promise<void> | null = null;
+let marketSyncGeneration: string | null | undefined;
 
 export function registerMarketCacheQueryClient(queryClient: QueryClient) {
   marketCacheQueryClient = queryClient;
@@ -137,20 +138,29 @@ export async function reconcileGenerationAwareMarketQueries(
   );
 }
 
-/** Clears market IndexedDB entries, then invalidates TanStack market query roots. */
+/**
+ * Clears market IndexedDB entries, then invalidates TanStack market query roots.
+ * Callers reporting the same generation share one sync. A newer generation starts
+ * its own, because the running one may already have read the older publication.
+ */
 export async function syncMarketClientCachesOnBackendUpdate(queryClient: QueryClient): Promise<void> {
-  if (marketSyncInFlight) {
+  const generation = getMarketFreshnessGeneration();
+  if (marketSyncInFlight && marketSyncGeneration === generation) {
     return marketSyncInFlight;
   }
 
-  marketSyncInFlight = (async () => {
+  const sync = (async () => {
     await clearMarketBackendApiCache();
     await invalidateMarketTanStackQueries(queryClient);
   })().finally(() => {
-    marketSyncInFlight = null;
+    if (marketSyncInFlight === sync) {
+      marketSyncInFlight = null;
+    }
   });
+  marketSyncInFlight = sync;
+  marketSyncGeneration = generation;
 
-  return marketSyncInFlight;
+  return sync;
 }
 
 /** Clears all IndexedDB API cache and invalidates active market TanStack queries. */

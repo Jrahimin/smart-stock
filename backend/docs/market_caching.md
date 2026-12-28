@@ -11,7 +11,7 @@ Related module docs: [market_universe.md](market_universe.md), [market_dashboard
 1. **PostgreSQL is the source of truth.** Caches are performance layers only.
 2. **Generation-driven freshness on the backend.** Every complete publication gets an immutable `market_sync_id`; the canonical universe is stored under that id. TTL is cleanup, not current identity.
 3. **Published-generation freshness in the browser.** `MarketCacheSyncCoordinator` polls `/market/freshness` and, when `market_sync_id` changes (with `last_synced_at` as a rolling-deploy fallback), clears **market-related IndexedDB entries** then invalidates TanStack market queries. Between syncs, generation-aware validation rejects mismatched market entries per URL.
-4. **Locked background rebuild, explicit universe miss.** After sync, `spawn_rebuild_market_read_cache()` warms overview → sectors → movers → universe. A universe miss starts a coalesced rebuild and returns 503; it never computes the exchange-wide universe inline or serves an older generation as current.
+4. **Locked background rebuild, explicit universe miss.** After sync, `spawn_rebuild_market_read_cache()` warms overview → sectors → movers → finished Pulse → universe. A universe miss starts a coalesced rebuild and returns 503; it never computes the exchange-wide universe inline or serves an older generation as current.
 5. **Redis is optional for specialized reads, required for canonical universe serving.** If Redis is unavailable, normal trader-facing HTTP requests degrade explicitly instead of starting uncontrolled full-universe calculations.
 6. **Browser fetches the API directly.** Next.js does not proxy or server-cache market JSON for client-side hooks; all client caching happens in the browser.
 
@@ -95,6 +95,8 @@ universe:scored:{exchange}:{market_sync_id}:{strategy_version}:{threshold_versio
 dashboard:{section}:{exchange}:{decision_taxonomy_version}
 pulse:{response|summary}:{exchange}:{date}:{market_sync_id}:{versions...}
                                                        ← presentation
+pulse:finished-{response|summary}:{...same...}:{quote_sync_id}:{quote_state}:{market_status}:{dhaka_date}
+                                                       ← complete anonymous answer
 stock-workspace:{section}:{ex}:{sym}:live-{trade_date}:generation-{market_sync_id}:decision-{decision_date}:{versions...}
                                                       ← per-symbol page aggregate
 ```
@@ -120,7 +122,7 @@ stock-workspace:{section}:{ex}:{sym}:live-{trade_date}:generation-{market_sync_i
 | Pattern | Sections |
 |---------|----------|
 | `dashboard:*:{exchange}` | `overview`, `movers`, `sectors`, `market-alerts`, `stocks-in-focus`, `heatmap`, `market-sentiment` |
-| `pulse:*:{exchange}` | `response`, `summary` |
+| `pulse:*:{exchange}` | `response`, `summary`, `finished-response`, `finished-summary` |
 | `universe:*:{exchange}` | `scored` |
 
 ### Request flow (compute-on-miss)
@@ -152,9 +154,42 @@ Cache rejection logs use the `universe_cache_rejected` event and include the Red
 | 1 | `dashboard:overview` | ~2s (pulse-critical) |
 | 2 | `dashboard:sectors` | ~1s (leaders widget) |
 | 3 | `dashboard:movers` | ~1s (SSR movers panels) |
-| 4 | `universe:scored` | ~15s (trader surfaces only) |
+| 4 | `pulse:finished-*` (replace) | ~6s; readers then answer in under 1s |
+| 5 | `universe:scored` | ~15s (trader surfaces only) |
+| 6 | `pulse:finished-*` (only if missing) | no-op unless step 5 published a new generation |
 
 Spawned fire-and-forget after `sync_market_snapshot` commit via `spawn_rebuild_market_read_cache()` in `app/jobs/market_cache_spawn.py`. A Redis owner-token lock per exchange (`market:rebuild-lock:{exchange}`, TTL 180s) prevents overlapping workers. Local requests coalesce into at most one follow-up. The universe step resolves one generation context, fences publication before and after the Redis write, and loops to the newest generation when obsolete work is discarded.
+
+### Finished Pulse answer
+
+`pulse:response` / `pulse:summary` hold computed content only. Serving from them
+still loads and validates the scored universe and reassesses every current entry,
+which took several seconds and pushed the page past its 5s SSR limit. The
+`pulse:finished-*` keys hold the answer exactly as it was served.
+
+- **Who:** anonymous requests only (no `display_name`, no `previous_snapshot`).
+- **Read:** resolve the decision generation, its publication record and the quote
+  generation (`MarketUniverseService.resolve_serving_identity`), then one Redis
+  GET. No universe load.
+- **Not used** while the required decision generation is unpublished (the daily
+  "updating" window) or withdrawn. Those requests take the full path.
+- **Written** only when the answer is `CURRENT` and carries the same decision
+  generation, quote generation and market status as its key.
+- **TTL:** two snapshot intervals (or the closed-market TTL), cut short at the
+  earliest future entry deadline (`recheck_at`, `watch_valid_until`); 300s for a
+  degraded empty state.
+  An answer is not stored if such a deadline passed while it was being built.
+- **One build at a time:** on a miss, one request takes a short Redis lock
+  (`pulse:finished-build:*`), builds once and stores both sections. Others wait
+  for it, follow a newer snapshot if one was published meanwhile, and build their
+  own answer after 10s so a stuck build cannot block readers.
+- **Warmed** by both rebuild paths under `price-basis-v2`, the contract the site
+  requests. A warm failure is logged and does not fail the rebuild.
+- **Checked every 5 minutes** by `app/jobs/pulse_cache_scheduler.py` in the
+  scheduler process (minutes 3, 8, 13, ... so it stays clear of the snapshots). It
+  builds only when an answer is missing: after midnight, a market status change,
+  expiry, or a cleared cache.
+- Matches `pulse:*:{exchange}:*`, so existing Pulse invalidation removes it.
 
 ### When caches are refreshed
 
@@ -230,6 +265,21 @@ The `/market-pulse` route server-prefetches a **narrow core slice** before hydra
 
 **Do not** add `export const revalidate` on market pulse routes for market data.
 
+#### What the Pulse page shows while data changes
+
+| Situation | Page |
+|-----------|------|
+| New price snapshot, same decision | Keeps the last answer until the new one arrives. The entry boundary hides entry timing, because it was judged on the older price |
+| New decision, or a withdrawn one | Never keeps the old answer; shows the loading state |
+| Refresh fails, same decision | Keeps the last answer with a notice |
+| Freshness not known yet | Loading state, not "unavailable" |
+| Summary and freshness disagree | `useMarketPulse` asks once more for whichever was read earlier |
+| Dropped connection or 5xx | One retry after 1.5s (`shouldRetryPulse`); a 503 keeps the 20s warm-up retry |
+
+The page sends one shared request per section. It adds a personal request only when
+the browser remembers an older decision to compare (`previous_snapshot`). It no
+longer sends `display_name`, which only changed a greeting the page does not show.
+
 ### API client helpers
 
 Defined in `frontend/lib/api/backend-api-client.ts`:
@@ -282,7 +332,7 @@ Central service: `frontend/lib/market/market-cache-coordinator.ts`
 |----------|------|
 | `handleStaleMarketIndexedDbEntry(url, queryClient?)` | Delete one IndexedDB URL + invalidate related TanStack root(s) |
 | `reconcileGenerationAwareMarketQueries(queryClient, lastSyncedAt)` | Invalidate generation-stamped TanStack queries that disagree with freshness |
-| `syncMarketClientCachesOnBackendUpdate(queryClient)` | Clear **market** IndexedDB entries, then invalidate TanStack market query roots (auto-sync + SSR identity guard) |
+| `syncMarketClientCachesOnBackendUpdate(queryClient)` | Clear **market** IndexedDB entries, then invalidate TanStack market query roots (auto-sync + SSR identity guard). Callers reporting the same generation share one run; a newer generation starts its own |
 | `invalidateMarketClientCaches(queryClient)` | Clear **all** IndexedDB + invalidate TanStack market query roots (manual refresh) |
 | `refreshMarketClientCaches(queryClient)` | Above + invalidate `market-freshness` (manual refresh path) |
 
@@ -403,7 +453,7 @@ backend-scheduler:
   2. In one transaction, upsert daily_prices, enrich DSEX, and validate coverage
   3. Commit and publish one market_data_generations row only when the snapshot is complete
   4. spawn_rebuild_market_read_cache(DSE)   [fire-and-forget; scheduler returns immediately]
-     → rebuild overview (~2s) → sectors (~1s) → movers (~1s) → universe:scored (~15s)
+     → rebuild overview (~2s) → sectors (~1s) → movers (~1s) → finished Pulse (~6s) → universe:scored (~15s)
      → publishes generation-specific keys; older generation keys expire
 
 PostgreSQL contains the complete published snapshot and its new `market_sync_id`.

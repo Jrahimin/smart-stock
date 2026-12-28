@@ -688,6 +688,7 @@ export function buildMarketPulseSnapshotFromDto(dto: BackendMarketPulseDto) {
 
   return {
     lastSyncedAt: null,
+    decisionSessionDate: dto.coverage?.decision_session_date ?? null,
     scoreVersion:
       dto.coverage?.score_version ??
       trackedStocks[0]?.score_breakdown.score_version ??
