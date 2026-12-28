@@ -5,6 +5,7 @@ import {
   WEALTH_TOOL_CONFIG,
 } from "@/features/wealth/catalog/wealth-catalog";
 import type { WealthComparisonSlug, WealthToolSlug } from "@/features/wealth/types/wealth-types";
+import { shareImages, type ShareImage } from "@/lib/seo/share-image";
 import { siteConfig } from "@/lib/seo/site-config";
 
 const WEALTH_TOOL_SEO_TITLES: Partial<Record<WealthToolSlug, string>> = {
@@ -21,6 +22,18 @@ const WEALTH_TOOL_SEO_TITLES: Partial<Record<WealthToolSlug, string>> = {
 
 const WEALTH_COMPARISON_SEO_TITLES: Record<WealthComparisonSlug, string> = {
   "dps-vs-fdr": "DPS vs FDR Comparison",
+};
+
+const WEALTH_TOOL_SHARE_IMAGES: Record<WealthToolSlug, ShareImage> = {
+  "tax-planner": "tax",
+  fdr: "fdr",
+  dps: "dps",
+  sanchayapatra: "sanchayapatra",
+  "compound-growth": "invest",
+  emi: "loan",
+  cagr: "cagr",
+  zakat: "zakat",
+  retirement: "retirement",
 };
 
 const WEALTH_HUB_PATH = "/wealth";
@@ -50,10 +63,12 @@ export function buildWealthPageMetadata({
   title,
   description,
   path,
+  image,
 }: {
   title: string;
   description: string;
   path: string;
+  image: ShareImage;
 }): Metadata {
   const absoluteTitle = buildAbsoluteTitle(title);
   const canonical = buildWealthCanonical(path);
@@ -72,6 +87,7 @@ export function buildWealthPageMetadata({
       type: "website",
       url: canonical,
       siteName: siteConfig.name,
+      images: shareImages(image, absoluteTitle),
     },
     twitter: {
       card: "summary_large_image",
@@ -87,6 +103,7 @@ export function buildWealthHubMetadata(): Metadata {
     description:
       "Explore money decisions before you make them. FDR, DPS, Sanchayapatra, tax planning, comparisons, and personal wealth tools for Bangladesh.",
     path: WEALTH_HUB_PATH,
+    image: "wealth",
   });
 }
 
@@ -96,6 +113,7 @@ export function buildWealthSnapshotMetadata(): Metadata {
     description:
       "Keep your DPS, FDR, Sanchayapatra, loans, cash and gold together. See what you have today, what you saved, and which dates come next.",
     path: WEALTH_SNAPSHOT_PATH,
+    image: "my-money",
   });
 }
 
@@ -108,6 +126,7 @@ export function buildWealthToolMetadata(toolSlug: WealthToolSlug): Metadata {
     title,
     description: config.prompt,
     path,
+    image: WEALTH_TOOL_SHARE_IMAGES[toolSlug],
   });
 }
 
@@ -120,6 +139,7 @@ export function buildWealthComparisonMetadata(comparisonSlug: WealthComparisonSl
     title,
     description: card?.description ?? "Compare two money paths side by side in Wealth Workspace.",
     path,
+    image: comparisonSlug,
   });
 }
 

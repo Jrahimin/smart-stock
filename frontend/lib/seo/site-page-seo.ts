@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { shareImages, type ShareImage } from "@/lib/seo/share-image";
 import { siteConfig } from "@/lib/seo/site-config";
 
 type SitemapEntryConfig = {
@@ -29,10 +30,12 @@ export function buildSitePageMetadata({
   title,
   description = siteConfig.defaultDescription,
   path,
+  image = "stocks",
 }: {
   title: string;
   description?: string;
   path: string;
+  image?: ShareImage;
 }): Metadata {
   const absoluteTitle = buildAbsoluteTitle(title);
   const canonical = buildSiteCanonical(path);
@@ -51,6 +54,7 @@ export function buildSitePageMetadata({
       type: "website",
       url: canonical,
       siteName: siteConfig.name,
+      images: shareImages(image, absoluteTitle),
     },
     twitter: {
       card: "summary_large_image",
@@ -65,6 +69,7 @@ export function buildHomeMetadata(): Metadata {
     title: "Stock & Wealth Intelligence Dashboard",
     description: siteConfig.defaultDescription,
     path: "/",
+    image: "home",
   });
 }
 
