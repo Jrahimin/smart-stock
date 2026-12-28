@@ -55,6 +55,7 @@ Edit `.env` and set at minimum:
 - `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` — bootstrap admin
 - `NEXT_PUBLIC_API_BASE_URL` — `https://api.stockwealthbd.com/api/v1`
 - `NEXT_PUBLIC_SITE_URL` — `https://stockwealthbd.com` (canonical URLs, sitemap, JSON-LD; frontend build-time)
+- `NEXT_PUBLIC_META_PIXEL_ID` — optional Meta (Facebook) Pixel number; empty means no Pixel (frontend build-time)
 - OAuth / SMTP values if used
 - `SYSTEM_JOB_QUEUE_POLL_SECONDS` — normally `10`
 - `STOCK_DETAILS_SYNC_SCHEDULER_ENABLED` — set explicitly for the rollout

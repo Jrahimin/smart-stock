@@ -6,6 +6,7 @@ import { MARKETS_PATH, type Overview } from "@/features/global-markets/market-da
 import { GlobalMarketsWorkspace } from "@/features/global-markets/workspace";
 import { fetchServerMarketApiNoStore } from "@/lib/api/server-market-api";
 import { LOCALE_COOKIE_NAME, parseAppLocale } from "@/lib/locale/app-locale";
+import { shareImages } from "@/lib/seo/share-image";
 import { siteConfig } from "@/lib/seo/site-config";
 
 const canonical = siteConfig.url + MARKETS_PATH;
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, type: "website" },
+    openGraph: { title, description, url: canonical, type: "website", siteName: siteConfig.name, images: shareImages("gold", title) },
   };
 }
 export default async function GlobalMarketsPage({

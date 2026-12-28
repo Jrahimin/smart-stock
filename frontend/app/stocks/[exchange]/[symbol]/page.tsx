@@ -18,6 +18,7 @@ import {
   buildStockDetailTitle,
   buildStockOrganizationJsonLd,
 } from "@/lib/seo/stock-page-seo";
+import { shareImages } from "@/lib/seo/share-image";
 import { siteConfig } from "@/lib/seo/site-config";
 
 // Must be a literal — Next.js cannot statically analyze imported segment config.
@@ -75,6 +76,7 @@ export async function generateMetadata({ params }: StockDetailPageProps): Promis
       type: "website",
       url: canonical,
       siteName: siteConfig.name,
+      images: shareImages("stocks", title),
     },
     twitter: {
       card: "summary_large_image",
