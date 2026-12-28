@@ -159,15 +159,36 @@ def test_amount_only_planning_categories_apply_caps_and_explicit_assumptions(pac
         assert any(note.message_id == "planning_category_eligible_amount" for note in result.assumptions)
 
 
-def test_planning_categories_do_not_establish_verified_filing_claims():
+def test_planning_categories_give_the_same_filing_balance_as_a_typed_total():
     payload = _payload()
-    payload["investments"] = {"mode": "planning_category_totals", "entries": [{"category": "dps", "amount": "40000"}]}
     payload["filing"] = _filing("2026-10-01")
-    result = _run(payload).base
-    assert result.annual_liability == Decimal("16000")
-    assert result.settlement_status == "needs_review"
-    assert result.estimated_payable is None
-    assert any(note.message_id == "planning_investments_need_filing_verification" for note in result.missing_facts)
+    payload["investments"] = {"mode": "planning_category_totals", "entries": [{"category": "dps", "amount": "40000"}]}
+    by_category = _run(payload).base
+    payload["investments"] = {"mode": "confirmed_eligible_total", "amount": "40000", "confirmed_for_year": True}
+    typed_total = _run(payload).base
+    assert by_category.annual_liability == Decimal("16000")
+    assert by_category.settlement_status == typed_total.settlement_status == "complete"
+    assert by_category.estimated_payable == typed_total.estimated_payable
+    assert any(note.message_id == "planning_category_eligible_amount" for note in by_category.assumptions)
+
+
+def test_full_rent_gets_the_upkeep_deduction_and_taxable_rent_does_not():
+    payload = _payload()
+    rent = {
+        "id": "rent",
+        "kind": "ordinary_rent",
+        "basis": "gross",
+        "amount": "420000",
+        "ordinary_treatment_confirmed": "yes",
+    }
+    payload["income"].append(rent)
+    full = _run(payload).base
+    payload["income"][-1] = {**rent, "basis": "precomputed_taxable", "amount": "315000"}
+    taxable = _run(payload).base
+    line = next(item for item in full.income if item.id == "rent")
+    assert (line.deductible_amount, line.taxable_amount) == (Decimal("105000"), Decimal("315000"))
+    assert full.annual_liability == taxable.annual_liability
+    assert any(note.message_id == "rent_upkeep_deduction" for note in full.assumptions)
 
 
 def test_planning_categories_reject_duplicates_and_incompatible_scenario():

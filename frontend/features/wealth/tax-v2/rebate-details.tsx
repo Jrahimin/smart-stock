@@ -43,10 +43,3 @@ export function RebateDetails({ base, rules, locale, align = "end", visualHint }
     {visualHint && <p>{visualHint}</p>}
   </TaxInfoTooltip>;
 }
-
-export function RebateLimiterBadge({ base, locale }: { base: TaxBreakdown; locale: AppLocale }) {
-  const t = translator(locale);
-  return <span className="wealth-tax-play-context-badge wealth-tax-play-context-badge--limiter">
-    {t("Limited by ", "সীমা নির্ধারণ করছে ")}{rebateLimitLabels(base, locale).join(" · ")}
-  </span>;
-}

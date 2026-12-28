@@ -222,7 +222,7 @@ function Walkthrough({ locale, detailed, example, unavailable, onEstimate, retry
     const page = document.querySelector(".wealth-tax-planner-workspace");
 
     const findTargets = () => Array.from(page?.querySelectorAll<HTMLElement>(
-      unavailable ? ".wealth-tax-story-pay, .wealth-tax-story-save" : stop === 0 ? detailed ? ".tax-quick-sample" : ".wealth-tax-quick"
+      unavailable ? ".wealth-tax-results-region" : stop === 0 ? detailed ? ".tax-quick-sample" : ".wealth-tax-quick"
         : stop >= 2 ? "#tax-journey > header, #tax-journey [role=region]" : usingSlider ? "[data-tax-tour-slider], [data-tax-tour-example] + [role=status]" : "[data-tax-tour-slider], [data-tax-tour-example]:not(:empty)") ?? []);
     let targets = findTargets();
     if (!targets.length && page) targets.push(page.querySelector<HTMLElement>("#tax-planner-play-explore") ?? page as HTMLElement);
@@ -338,7 +338,6 @@ function Walkthrough({ locale, detailed, example, unavailable, onEstimate, retry
     {previewSlot && createPortal(<section className="tax-quick-sample">
       <strong>{t("Quick estimate · Example", "দ্রুত হিসাব · উদাহরণ")}</strong>
       <dl>{[[t("Yearly salary", "বার্ষিক বেতন"), "900000"], [t("Other income", "অন্যান্য আয়"), "0"], [t("Eligible investment", "রেয়াতযোগ্য বিনিয়োগ"), "0"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{bdt(value, locale)}</dd></div>)}</dl>
-      <span className="tax-sample-calculate">{t("Calculate estimate", "আনুমানিক হিসাব করুন")} →</span>
     </section>, previewSlot)}
     {createPortal(<>
       <div className="tour-accent tax-walk-ring" hidden={!arrived || requested !== stop} ref={ring} aria-hidden="true" />

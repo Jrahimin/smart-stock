@@ -19,7 +19,8 @@ export type Coverage = Record<
 type IncomeBase = { id: string; amount: Money; earned_on?: string | null };
 export type Income = IncomeBase & (
   | { kind: "private_employment"; basis: "gross" | "precomputed_taxable"; excluded_group_insurance_benefit: Money; benefits_valuation_complete: Answer }
-  | { kind: "government_employment" | "ordinary_rent" | "ordinary_other"; basis: "precomputed_taxable"; ordinary_treatment_confirmed: Answer }
+  | { kind: "government_employment" | "ordinary_other"; basis: "precomputed_taxable"; ordinary_treatment_confirmed: Answer }
+  | { kind: "ordinary_rent"; basis: "gross" | "precomputed_taxable"; ordinary_treatment_confirmed: Answer }
   | { kind: "ordinary_business"; basis: "precomputed_taxable"; gross_receipts: Money | null; business_type: "ordinary" | "special_sector" | "unknown"; ordinary_treatment_confirmed: Answer }
   | { kind: "bank_interest" | "fdr_profit" | "dps_profit" | "savings_certificate_profit" | "domestic_dividend"; basis: "gross"; eligible_treatment_confirmed: Answer; expenses?: FinancialExpense[] }
   | { kind: "listed_gain"; basis: "gross"; instrument: "listed_share" | "eligible_listed_fund" | "other" | "unknown"; realized: Answer; qualifying_disposal_confirmed: Answer; sponsor_director_or_placement_holder: Answer; fund_excess_special_rate_confirmed: Answer }

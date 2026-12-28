@@ -3,7 +3,11 @@ import type { Issue } from "./facts";
 import { translator } from "./fields";
 import { coverageNames } from "./labels";
 
-export function fieldIssueText(issue: Issue, locale: AppLocale) {
+/** Names an entry and its field, such as "Tax payment 1 · Amount". */
+export function fieldName(path: string, locale: AppLocale) {
+  return fieldIssueText({ path }, locale, true);
+}
+export function fieldIssueText(issue: Issue, locale: AppLocale, nameOnly = false) {
   const t = translator(locale), path = issue.path;
   const index = path.match(/\.(\d+)(?:\.|$)/)?.[1];
   const number = index === undefined ? "" : " " + (Number(index) + 1).toLocaleString(locale === "bn" ? "bn-BD" : "en-US");
@@ -23,6 +27,8 @@ export function fieldIssueText(issue: Issue, locale: AppLocale) {
     certified_eligible_amount: ["Certified eligible amount", "সনদে উল্লেখিত যোগ্য অঙ্ক"], employee_annual: ["Annual employee contribution", "কর্মীর বার্ষিক জমা"], employer_annual: ["Annual employer contribution", "নিয়োগকর্তার বার্ষিক জমা"],
     contributed_on: ["Contribution date", "জমার তারিখ"], filing_date: ["Filing date", "দাখিলের তারিখ"], paid_on: ["Payment date", "পরিশোধের তারিখ"],
     confirmed_for_year: ["Year eligibility confirmation", "করবর্ষের যোগ্যতা নিশ্চিতকরণ"], income_id: ["Linked income source", "সংশ্লিষ্ট আয়ের উৎস"],
+    qualification: ["Expense qualifies?", "ব্যয় যোগ্য কি না"], qualified_bank_transfer: ["Bank transfer?", "ব্যাংক ট্রান্সফার কি না"],
   };
-  return subject + (field && fields[field] ? " · " + t(...fields[field]) : "") + ": " + instruction;
+  const name = subject + (field && fields[field] ? " · " + t(...fields[field]) : "");
+  return nameOnly ? name : name + ": " + instruction;
 }

@@ -7,15 +7,19 @@ import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 
 export type Text = (en: string, bn: string) => string;
 export const translator = (locale: AppLocale): Text => (en, bn) => locale === "bn" ? bn : en;
-export function bdt(value: string, locale: AppLocale) {
+function money(value: string, locale: AppLocale, sign: string, english: string) {
   const [whole, fraction] = value.split(".");
-  const format = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en-BD");
+  const format = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : english);
   try {
     const tail = fraction && /[1-9]/.test(fraction)
       ? "." + [...fraction].map((digit) => format.format(Number(digit))).join("") : "";
-    return (locale === "bn" ? "৳" : "BDT ") + format.format(BigInt(whole)) + tail;
+    return sign + format.format(BigInt(whole)) + tail;
   } catch { return value; }
 }
+/** The planner's amounts: ৳ with lakh grouping in both languages. */
+export const bdt = (value: string, locale: AppLocale) => money(value, locale, "৳", "en-IN");
+/** The admin editor keeps the plain "BDT 400,000" form. */
+export const adminBdt = (value: string, locale: AppLocale) => money(value, locale, locale === "bn" ? "৳" : "BDT ", "en-BD");
 export function dateLabel(value: string, locale: AppLocale) {
   const date = new Date(value.slice(0, 10) + "T00:00:00Z");
   if (!Number.isFinite(date.getTime())) return value;
@@ -35,15 +39,15 @@ export function Input({ label, ariaLabel, path, help, disabled, invalid, value, 
   const compact = useContext(CompactFieldHelp);
   const info = tooltip ?? (compact ? help : undefined);
   const inlineHelp = compact && info ? undefined : help;
-  const input = <input id={id + "-input"} type={type} value={moneyLocale && !editing && /^\d+(\.\d+)?$/.test(value) ? bdt(value, moneyLocale).replace(/^(BDT |৳)/, "") : value} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} disabled={disabled} inputMode={money ? "decimal" : undefined}
+  const input = <input id={id + "-input"} type={type} value={moneyLocale && !editing && /^\d+(\.\d+)?$/.test(value) ? bdt(value, moneyLocale).replace("৳", "") : value} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} disabled={disabled} inputMode={money ? "decimal" : undefined}
       min={min} max={max} maxLength={maxLength ?? (money ? 22 : undefined)} placeholder={placeholder}
       aria-invalid={invalid || undefined} aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : id + "-label"} aria-describedby={inlineHelp ? id : undefined} onChange={(event) => onChange(money ? normalizeMoneyInput(event.target.value) : event.target.value)} />;
   if (info) return <div className={css.field} data-path={path}>
     <div className="wealth-field-label-row"><label id={id + "-label"} htmlFor={id + "-input"}>{label}</label><TaxInfoTooltip ariaLabel={tooltipLabel ?? "More about " + label}>{info}</TaxInfoTooltip></div>
-    {moneyLocale ? <div className={css.moneyEntry}><span aria-hidden="true">{moneyLocale === "bn" ? "৳" : "BDT"}</span>{input}</div> : input}{inlineHelp && <small id={id} className={css.muted}>{inlineHelp}</small>}
+    {moneyLocale ? <div className={css.moneyEntry}><span aria-hidden="true">৳</span>{input}</div> : input}{inlineHelp && <small id={id} className={css.muted}>{inlineHelp}</small>}
   </div>;
   return <label className={css.field} data-path={path}><span id={id + "-label"}>{label}</span>
-    {moneyLocale ? <div className={css.moneyEntry}><span aria-hidden="true">{moneyLocale === "bn" ? "৳" : "BDT"}</span>{input}</div> : input}
+    {moneyLocale ? <div className={css.moneyEntry}><span aria-hidden="true">৳</span>{input}</div> : input}
     {help && <small id={id} className={css.muted}>{help}</small>}
   </label>;
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ComponentProps } from "react";
-import { Input as FieldInput, Select as FieldSelect, Check as FieldCheck, bdt, dateLabel } from "./fields";
+import { Input as FieldInput, Select as FieldSelect, Check as FieldCheck, adminBdt, dateLabel } from "./fields";
 export const ReadOnlyRules = createContext(false);
 export const RuleFieldErrors = createContext<Record<string,string>>({});
 export function useRuleFieldError(path?:string) {
@@ -11,7 +11,7 @@ export function Input(props: ComponentProps<typeof FieldInput>) {
  const error=useRuleFieldError(props.path);
  if (!read) return <div className={error ? "tax-admin-field-error" : undefined}><FieldInput {...props} invalid={!!error} help={[props.help,error].filter(Boolean).join(" · ") || undefined} /></div>;
  const percent = props.label.includes("%");
- const value = !props.value ? props.placeholder || "Not specified" : props.money ? percent ? props.value + "%" : bdt(props.value,"en") : props.type === "date" ? dateLabel(props.value,"en") : props.value;
+ const value = !props.value ? props.placeholder || "Not specified" : props.money ? percent ? props.value + "%" : adminBdt(props.value,"en") : props.type === "date" ? dateLabel(props.value,"en") : props.value;
  return <div data-path={props.path} className="tax-admin-value"><span>{props.label}</span><strong>{value}</strong>{props.help && <small>{props.help}</small>}</div>;
 }
 export function Select<T extends string>(props: ComponentProps<typeof FieldSelect<T>>) {

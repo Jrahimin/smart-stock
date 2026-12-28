@@ -116,8 +116,15 @@ class PrivateEmployment(IncomeBase):
 
 
 class PrecomputedIncome(IncomeBase):
-    kind: Literal["government_employment", "ordinary_rent", "ordinary_other"]
+    kind: Literal["government_employment", "ordinary_other"]
     basis: Literal["precomputed_taxable"]
+    ordinary_treatment_confirmed: Answer
+
+
+class RentalIncome(IncomeBase):
+    kind: Literal["ordinary_rent"]
+    # Gross is the full rent of a home. Commercial rent is entered as already taxable.
+    basis: Literal["gross", "precomputed_taxable"]
     ordinary_treatment_confirmed: Answer
 
 
@@ -183,6 +190,7 @@ class UnsupportedIncome(IncomeBase):
 IncomeEntry = Annotated[
     PrivateEmployment
     | PrecomputedIncome
+    | RentalIncome
     | BusinessIncome
     | FinancialIncome
     | ListedGain

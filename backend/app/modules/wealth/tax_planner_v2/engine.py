@@ -168,11 +168,6 @@ def _investments(
             normalizer.planning_amount(item, f"investments.entries.{index}")
             for index, item in enumerate(request.investments.entries)
         )
-        if request.filing is not None and any(item.amount for item in request.investments.entries):
-            notes.missing(
-                "planning_investments_need_filing_verification", "rebate.general",
-                "investments", settlement=True,
-            )
     else:
         normalized.extend(
             normalizer.normalize(item, f"investments.entries.{index}")
