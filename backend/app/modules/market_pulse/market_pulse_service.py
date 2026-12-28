@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from fractions import Fraction
+from time import monotonic
 from typing import Annotated
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends
@@ -32,6 +35,7 @@ from app.core.enums import (
     ExchangeCode,
     MarketAlertType,
     MarketDataState,
+    MarketSessionStatus,
     PulseFocusLabel,
     TrendDirection,
 )
@@ -48,8 +52,14 @@ from app.modules.market_pulse.market_pulse_briefing import (
     measured_price_change,
 )
 from app.modules.market_pulse.market_pulse_cache import (
+    PULSE_BUILD_LOCK_TTL_SECONDS,
+    PULSE_BUILD_POLL_SECONDS,
+    PULSE_BUILD_WAIT_SECONDS,
+    PULSE_CACHE_KEY_NAMES,
     pulse_cache_key,
     pulse_cache_ttl_seconds,
+    pulse_finished_cache_key,
+    pulse_finished_cache_ttl_seconds,
 )
 from app.modules.market_pulse.market_pulse_history import (
     PULSE_HISTORY_MIN_ELIGIBLE_CANDIDATES,
@@ -91,6 +101,7 @@ from app.modules.market_universe.market_universe_compute import technical_snapsh
 from app.modules.market_universe.market_universe_service import (
     CanonicalUniverseSnapshot,
     MarketUniverseService,
+    ServingIdentity,
     UniverseCacheUnavailableError,
     get_market_universe_service,
 )
@@ -100,6 +111,21 @@ from app.modules.stock_details.stock_details_schemas import TraderDecisionSummar
 
 DHAKA = ZoneInfo("Asia/Dhaka")
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _FinishedScope:
+    """One publication, market status and Dhaka day that a finished answer belongs to."""
+
+    exchange: ExchangeCode
+    identity: ServingIdentity
+    market_status: MarketSessionStatus
+    day: date
+
+    def key(self, section: str) -> str:
+        return pulse_finished_cache_key(
+            section, self.exchange, self.identity, market_status=self.market_status, day=self.day
+        )
 
 
 @dataclass(frozen=True)
@@ -125,6 +151,19 @@ def _comparable_previous_snapshot(
     ):
         return None
     return previous
+
+
+def _seen_decision_date(previous: MarketPulsePreviousSnapshot | None) -> date | None:
+    """The decision session the reader last saw.
+
+    During market hours the page shows today's prices with the previous session's
+    decision, so the price time alone would make every daytime visit look current.
+    """
+    if previous is None:
+        return None
+    if previous.decision_session_date is not None:
+        return previous.decision_session_date
+    return previous.last_synced_at.date() if previous.last_synced_at else None
 
 
 def _label_tone(label: PulseFocusLabel) -> str:
@@ -598,12 +637,141 @@ class MarketPulseService:
 
         return pulse
 
+    async def _finished_scope(self, exchange: ExchangeCode) -> _FinishedScope | None:
+        """Where the complete anonymous answer for the current publication lives."""
+
+        if not getattr(self.redis, "is_available", True):
+            return None
+        identity = await self.universe_service.resolve_serving_identity(exchange=exchange)
+        if identity is None:
+            return None
+        now = datetime.now(DHAKA)
+        return _FinishedScope(exchange, identity, resolve_market_status(now, self.settings), now.date())
+
+    async def _load_finished(self, scope: _FinishedScope, section: str, schema):
+        key = scope.key(section)
+        cached = await self._cache_get(key)
+        if cached is None:
+            return None
+        try:
+            return schema.model_validate(cached)
+        except ValidationError:
+            await self._delete_cache_key(key)
+            return None
+
+    async def _store_finished(self, scope: _FinishedScope, section: str, payload, *, started_at: datetime) -> None:
+        # Store only an answer built from exactly the publication named by the key.
+        if not (
+            payload.decision_status == "CURRENT"
+            and payload.market_sync_id == scope.identity.decision.sync_id
+            and payload.quote_generation_id == scope.identity.quote.sync_id
+            and payload.coverage is not None
+            and payload.coverage.market_status == scope.market_status.value
+        ):
+            return
+        items = [*payload.focus_stocks, *payload.monitor_candidates]
+        deadlines = [item.entry_applicability.recheck_at for item in items if item.entry_applicability]
+        deadlines += [item.top_setup.watch_valid_until for item in items if item.top_setup]
+        ttl_seconds = pulse_finished_cache_ttl_seconds(
+            self.settings,
+            empty_state=payload.empty_state,
+            deadlines=[deadline for deadline in deadlines if deadline is not None],
+            started_at=started_at,
+            now=datetime.now(DHAKA),
+        )
+        if ttl_seconds > 0:
+            await self.redis.set_json(scope.key(section), payload.model_dump(mode="json"), ttl_seconds=ttl_seconds)
+
+    async def _build_and_store_finished(self, scope: _FinishedScope) -> MarketPulseRead:
+        """One full build fills both anonymous answers."""
+
+        started_at = datetime.now(DHAKA)
+        pulse = await self._build_market_pulse(exchange=scope.exchange, previous=None, display_name=None)
+        await self._store_finished(scope, "response", pulse, started_at=started_at)
+        await self._store_finished(scope, "summary", self._summary_from_pulse(pulse), started_at=started_at)
+        return pulse
+
+    async def _claim_build(self, scope: _FinishedScope, token: str) -> bool:
+        return await self.redis.set_if_not_exists(
+            scope.key("build"), token, ttl_seconds=PULSE_BUILD_LOCK_TTL_SECONDS
+        )
+
+    async def _release_build(self, scope: _FinishedScope, token: str) -> None:
+        await self.redis.delete_if_value(scope.key("build"), token)
+
+    async def _shared_answer(self, exchange: ExchangeCode, section: str, schema):
+        """The finished anonymous answer, built by one request while the others wait.
+
+        None when no current publication can be cached; the caller builds its own.
+        """
+
+        token, owner, waited = uuid4().hex, False, False
+        give_up_at = monotonic() + PULSE_BUILD_WAIT_SECONDS
+        scope = await self._finished_scope(exchange)
+        try:
+            while scope is not None:
+                finished = await self._load_finished(scope, section, schema)
+                if finished is not None:
+                    return finished
+                if owner or self.redis.coordination_failed or monotonic() >= give_up_at:
+                    pulse = await self._build_and_store_finished(scope)
+                    return pulse if section == "response" else self._summary_from_pulse(pulse)
+                owner = await self._claim_build(scope, token)
+                if not owner:
+                    waited = True
+                    await asyncio.sleep(PULSE_BUILD_POLL_SECONDS)
+                elif waited:
+                    # The other build left nothing here, usually because a new
+                    # snapshot was published meanwhile. Follow the publication.
+                    await self._release_build(scope, token)
+                    owner = waited = False
+                    scope = await self._finished_scope(exchange)
+            return None
+        finally:
+            if owner:
+                await self._release_build(scope, token)
+
+    async def warm_shared_cache(self, *, exchange: ExchangeCode, replace: bool) -> str:
+        """Prepare the anonymous answers ahead of readers: "built", "present" or "skipped"."""
+
+        scope = await self._finished_scope(exchange)
+        if scope is None:
+            return "skipped"
+        if replace:
+            token = uuid4().hex
+            owner = await self._claim_build(scope, token)
+            try:
+                await self._build_and_store_finished(scope)
+            finally:
+                if owner:
+                    await self._release_build(scope, token)
+            return "built"
+        schemas = {"response": MarketPulseRead, "summary": MarketPulseSummaryRead}
+        for section in PULSE_CACHE_KEY_NAMES:
+            if await self._cache_get(scope.key(section)) is None:
+                await self._shared_answer(exchange, section, schemas[section])
+                return "built"
+        return "present"
+
     async def get_market_pulse(
         self,
         *,
         exchange: ExchangeCode,
         previous: MarketPulsePreviousSnapshot | None,
         display_name: str | None = None,
+    ) -> MarketPulseRead:
+        if uses_shared_pulse_cache(previous, display_name):
+            shared = await self._shared_answer(exchange, "response", MarketPulseRead)
+            if shared is not None:
+                return shared
+        return await self._build_market_pulse(exchange=exchange, previous=previous, display_name=display_name)
+
+    async def _build_market_pulse(
+        self,
+        *,
+        exchange: ExchangeCode,
+        previous: MarketPulsePreviousSnapshot | None,
+        display_name: str | None,
     ) -> MarketPulseRead:
         for _ in range(2):
             snapshot = await self.universe_service.get_canonical_universe(exchange=exchange)
@@ -649,6 +817,41 @@ class MarketPulseService:
         previous: MarketPulsePreviousSnapshot | None,
         display_name: str | None = None,
     ) -> MarketPulseSummaryRead:
+        if uses_shared_pulse_cache(previous, display_name):
+            shared = await self._shared_answer(exchange, "summary", MarketPulseSummaryRead)
+            if shared is not None:
+                return shared
+        return await self._build_market_pulse_summary(
+            exchange=exchange, previous=previous, display_name=display_name
+        )
+
+    @staticmethod
+    def _summary_from_pulse(pulse: MarketPulseRead) -> MarketPulseSummaryRead:
+        return MarketPulseSummaryRead(
+            hero=pulse.hero,
+            since_last_visit=pulse.since_last_visit,
+            focus_stocks=pulse.focus_stocks,
+            monitor_candidates=pulse.monitor_candidates,
+            alerts=pulse.alerts,
+            empty_state=pulse.empty_state,
+            empty_message=pulse.empty_message,
+            data_quality_note=pulse.data_quality_note,
+            coverage=pulse.coverage,
+            last_synced_at=pulse.last_synced_at,
+            market_sync_id=pulse.market_sync_id,
+            decision_generation_id=pulse.decision_generation_id,
+            decision_status=pulse.decision_status,
+            quote_generation_id=pulse.quote_generation_id,
+            data_state=pulse.data_state,
+        )
+
+    async def _build_market_pulse_summary(
+        self,
+        *,
+        exchange: ExchangeCode,
+        previous: MarketPulsePreviousSnapshot | None,
+        display_name: str | None,
+    ) -> MarketPulseSummaryRead:
         for _ in range(2):
             snapshot = await self.universe_service.get_canonical_universe(exchange=exchange)
             generation = snapshot.generation
@@ -677,23 +880,7 @@ class MarketPulseService:
             if not await self.universe_service.is_generation_current(generation, exchange=exchange,
                     expected_status=(snapshot.updating, snapshot.withdrawn)):
                 continue
-            summary = MarketPulseSummaryRead(
-                hero=stamped_pulse.hero,
-                since_last_visit=stamped_pulse.since_last_visit,
-                focus_stocks=stamped_pulse.focus_stocks,
-                monitor_candidates=stamped_pulse.monitor_candidates,
-                alerts=stamped_pulse.alerts,
-                empty_state=stamped_pulse.empty_state,
-                empty_message=stamped_pulse.empty_message,
-                data_quality_note=stamped_pulse.data_quality_note,
-                coverage=stamped_pulse.coverage,
-                last_synced_at=stamped_pulse.last_synced_at,
-                market_sync_id=stamped_pulse.market_sync_id,
-                decision_generation_id=stamped_pulse.decision_generation_id,
-                decision_status=stamped_pulse.decision_status,
-                quote_generation_id=stamped_pulse.quote_generation_id,
-                data_state=stamped_pulse.data_state,
-            )
+            summary = self._summary_from_pulse(stamped_pulse)
             if uses_shared_pulse_cache(previous, display_name):
                 await self._cache_set(
                     cache_key,
@@ -923,11 +1110,8 @@ class MarketPulseService:
         # compatibility, but are not comparable enough to drive deltas or labels.
         previous = _comparable_previous_snapshot(previous)
         # Source corrections are not a new session or a new-session signal.
-        if (
-            previous is not None
-            and previous.last_synced_at is not None
-            and previous.last_synced_at.date() >= decision_date
-        ):
+        seen_decision_date = _seen_decision_date(previous)
+        if seen_decision_date is not None and seen_decision_date >= decision_date:
             previous = None
 
         scored_rows: list[PulsePresentationRow] = []

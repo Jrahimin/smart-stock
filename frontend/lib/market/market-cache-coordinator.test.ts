@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import * as backendApi from "@/lib/api/backend-api-client";
 import {
+  MARKET_TANSTACK_QUERY_ROOTS,
+  setMarketFreshnessGeneration,
   syncMarketClientCachesOnBackendUpdate,
   invalidateMarketClientCaches,
 } from "@/lib/market/market-cache-coordinator";
@@ -67,5 +69,35 @@ describe("market cache coordinator sync path", () => {
 
     expect(clearMarketSpy).toHaveBeenCalledTimes(1);
     expect(clearAllSpy).not.toHaveBeenCalled();
+  });
+
+  it("syncs again when another snapshot is published while a sync is running", async () => {
+    vi.spyOn(backendApi, "clearMarketBackendApiCache").mockResolvedValue();
+    let finishFirst!: () => void;
+    const firstRefetch = new Promise<void>((resolve) => { finishFirst = resolve; });
+    const invalidateSpy = vi.fn().mockReturnValueOnce(firstRefetch).mockResolvedValue(undefined);
+    const queryClient = { invalidateQueries: invalidateSpy } as unknown as import("@tanstack/react-query").QueryClient;
+
+    const first = syncMarketClientCachesOnBackendUpdate(queryClient);
+    await vi.waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(MARKET_TANSTACK_QUERY_ROOTS.length));
+    setMarketFreshnessGeneration("quote-2|decision-1|CURRENT");
+    const second = syncMarketClientCachesOnBackendUpdate(queryClient);
+    finishFirst();
+    await Promise.all([first, second]);
+
+    expect(invalidateSpy).toHaveBeenCalledTimes(MARKET_TANSTACK_QUERY_ROOTS.length * 2);
+  });
+
+  it("runs one sync when two callers report the same snapshot", async () => {
+    vi.spyOn(backendApi, "clearMarketBackendApiCache").mockResolvedValue();
+    const invalidateSpy = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { invalidateQueries: invalidateSpy } as unknown as import("@tanstack/react-query").QueryClient;
+
+    await Promise.all([
+      syncMarketClientCachesOnBackendUpdate(queryClient),
+      syncMarketClientCachesOnBackendUpdate(queryClient),
+    ]);
+
+    expect(invalidateSpy).toHaveBeenCalledTimes(MARKET_TANSTACK_QUERY_ROOTS.length);
   });
 });

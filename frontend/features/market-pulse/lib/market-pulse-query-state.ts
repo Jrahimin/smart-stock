@@ -17,6 +17,7 @@ type BriefingQueryState = {
   isLoading: boolean;
   isSuccess: boolean;
   isError: boolean;
+  isFetching?: boolean;
 };
 
 function resolveSeededAnonymousSummary(initialCore: MarketPulseCorePayload | null) {
@@ -71,42 +72,57 @@ export function resolveMarketPulseSummary(
   };
 }
 
+/**
+ * The last answer may stay on screen while its replacement loads only when it
+ * belongs to the decision that is still published. The entry boundary hides its
+ * entry timing, because that was judged on an older price.
+ */
+export function holdSameDecisionSummary(
+  personalizedSummary: BackendMarketPulseSummaryDto | null,
+  anonymousSummary: BackendMarketPulseSummaryDto | null,
+  freshnessGeneration: string | null | undefined,
+) {
+  const [, decisionId, decisionStatus] = (freshnessGeneration ?? "").split("|");
+  const sameDecision = (summary: BackendMarketPulseSummaryDto | null) =>
+    Boolean(decisionId) && decisionStatus !== "UNAVAILABLE" &&
+    summary?.decision_generation_id === decisionId && summary.decision_status !== "UNAVAILABLE";
+
+  if (sameDecision(personalizedSummary)) {
+    return { heldSummary: personalizedSummary, heldOwner: "personalized" as const };
+  }
+  return sameDecision(anonymousSummary)
+    ? { heldSummary: anonymousSummary, heldOwner: "anonymous" as const }
+    : { heldSummary: null, heldOwner: null };
+}
+
 export function resolveMarketPulseBriefing(
   initialCore: MarketPulseCorePayload | null,
   anonymousBriefingQuery: BriefingQueryState,
-  personalizedBriefingQuery: BriefingQueryState,
   freshnessGeneration?: string | null,
   decisionGenerationId?: string | null,
+  summaryIsHeld = false,
 ) {
   const seededAnonymousBriefing = resolveSeededAnonymousBriefing(initialCore);
   const anonymousBriefing = anonymousBriefingQuery.data ?? seededAnonymousBriefing ?? null;
-  const personalizedBriefing = personalizedBriefingQuery.data ?? null;
-
-  const matchesPublication = (briefing: BackendMarketBriefingDto | null) =>
-    briefing && responseMatchesMarketFreshness(briefing, freshnessGeneration) &&
-    (decisionGenerationId === undefined || briefing.decision_generation_id === decisionGenerationId);
-  const resolvedBriefing = personalizedBriefingQuery.isSuccess && matchesPublication(personalizedBriefing)
-    ? personalizedBriefing
-    : matchesPublication(anonymousBriefing) ? anonymousBriefing : null;
+  const matchesPublication = anonymousBriefing &&
+    (summaryIsHeld || responseMatchesMarketFreshness(anonymousBriefing, freshnessGeneration)) &&
+    (decisionGenerationId === undefined || anonymousBriefing.decision_generation_id === decisionGenerationId);
 
   return {
     anonymousBriefing,
-    personalizedBriefing,
-    resolvedBriefing,
+    resolvedBriefing: matchesPublication ? anonymousBriefing : null,
   };
 }
 
 export function resolveMarketPulseBriefingFlags(
   resolvedBriefing: BackendMarketBriefingDto | null,
-  anonymousBriefingQuery: Pick<BriefingQueryState, "isLoading" | "isError"> & { isSuccess?: boolean },
-  personalizedBriefingQuery: Pick<BriefingQueryState, "isError" | "data">,
-  anonymousBriefing: BackendMarketBriefingDto | null,
+  anonymousBriefingQuery: Pick<BriefingQueryState, "isLoading" | "isError" | "isFetching"> & { isSuccess?: boolean },
 ) {
+  const isWaiting = anonymousBriefingQuery.isLoading || anonymousBriefingQuery.isFetching === true;
   return {
-    isBriefingLoading: !resolvedBriefing && anonymousBriefingQuery.isLoading,
-    isBriefingError: !resolvedBriefing && (anonymousBriefingQuery.isError || anonymousBriefingQuery.isSuccess === true),
-    showBriefingPersonalizationWarning:
-      Boolean(anonymousBriefing) && personalizedBriefingQuery.isError,
+    isBriefingLoading: !resolvedBriefing && isWaiting,
+    isBriefingError: !resolvedBriefing && !isWaiting &&
+      (anonymousBriefingQuery.isError || anonymousBriefingQuery.isSuccess === true),
   };
 }
 
@@ -116,16 +132,20 @@ export function resolveMarketPulsePresentationFlags(
   anonymousSummaryQuery: Pick<SummaryQueryState, "isLoading" | "isSuccess" | "isError" | "isFetching">,
   personalizedSummaryQuery: Pick<SummaryQueryState, "isError" | "isFetching" | "data">,
   freshnessLastSyncedAt: string | null | undefined,
+  freshnessPending = false,
 ) {
   const anonymousSettled = anonymousSummaryQuery.isSuccess || anonymousSummaryQuery.isError;
   const anonymousSummaryStale =
     Boolean(anonymousSummary) &&
     Boolean(freshnessLastSyncedAt) &&
     !summaryMatchesFreshness(anonymousSummary, { last_synced_at: freshnessLastSyncedAt });
-  const awaitingAnonymousSummary = isSectionLoading(anonymousSummaryQuery.isLoading, anonymousSummary);
+  // `anonymousSummary` is null, not undefined, before the first answer arrives.
+  const awaitingAnonymousSummary = anonymousSummaryQuery.isLoading && !anonymousSummary;
+  // An answer cannot be judged before freshness says what is published.
   const showFullPageLoader =
-    !resolvedSummary && !anonymousSummaryQuery.isError && (awaitingAnonymousSummary || anonymousSummaryStale);
-  const showUnavailable = anonymousSettled && !resolvedSummary && (anonymousSummaryQuery.isError || !anonymousSummaryStale);
+    !resolvedSummary && (freshnessPending ||
+      (!anonymousSummaryQuery.isError && (awaitingAnonymousSummary || anonymousSummaryStale)));
+  const showUnavailable = anonymousSettled && !resolvedSummary && !showFullPageLoader;
   const showPersonalizationWarning = Boolean(anonymousSummary) && personalizedSummaryQuery.isError;
   const isPersonalizedSummaryLoading =
     personalizedSummaryQuery.isFetching && !personalizedSummaryQuery.data;

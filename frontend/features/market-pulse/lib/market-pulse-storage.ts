@@ -4,6 +4,7 @@ const STORAGE_KEY = "smart-stock-market-pulse-snapshot-v1";
 
 const EMPTY_SNAPSHOT: MarketPulseStoredSnapshot = {
   lastSyncedAt: null,
+  decisionSessionDate: null,
   scoreVersion: null,
   decisionTaxonomyVersion: null,
   focusStockIds: [],

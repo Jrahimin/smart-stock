@@ -45,7 +45,7 @@ export type MarketPulseLanguage = {
     loadingPage: string;
     unavailable: string;
     personalizationWarning: string;
-    briefingPersonalizationWarning: string;
+    refreshWarning: string;
     backendError: string;
     loadingBriefing: string;
     loadingBriefingAria: string;
@@ -179,8 +179,7 @@ const marketPulseLanguage = {
       unavailable: "Market Pulse is unavailable right now.",
       personalizationWarning:
         "Personalized updates are unavailable. Showing the latest shared Market Pulse view.",
-      briefingPersonalizationWarning:
-        "Personalized briefing is unavailable. Showing the latest shared briefing content.",
+      refreshWarning: "The latest prices could not be loaded. You are seeing the previous update.",
       backendError:
         "The market briefing is unavailable. The stock shortlist and alerts are shown below when available.",
       loadingBriefing: "Loading market briefing",
@@ -365,8 +364,7 @@ const marketPulseLanguage = {
         "Market Pulse এখন পাওয়া যাচ্ছে না।",
       personalizationWarning:
         "আপনার ব্যক্তিগত আপডেট পাওয়া যাচ্ছে না। আপাতত সবার জন্য সর্বশেষ Market Pulse দেখানো হচ্ছে।",
-      briefingPersonalizationWarning:
-        "আপনার ব্যক্তিগত briefing পাওয়া যাচ্ছে না। আপাতত সর্বশেষ বাজারের সারাংশ দেখানো হচ্ছে।",
+      refreshWarning: "নতুন দর এখন লোড করা যাচ্ছে না। আগের আপডেটটি দেখানো হচ্ছে।",
       backendError:
         "বাজারের সারাংশ এখন পাওয়া যাচ্ছে না। শেয়ারের তালিকা ও সতর্কতা পাওয়া গেলে নিচে দেখা যাবে।",
       loadingBriefing: "Market briefing লোড হচ্ছে",

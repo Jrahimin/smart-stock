@@ -16,6 +16,7 @@ from app.jobs.portfolio_summary_scheduler import (
     start_portfolio_summary_scheduler,
     stop_portfolio_summary_scheduler,
 )
+from app.jobs.pulse_cache_scheduler import start_pulse_cache_scheduler, stop_pulse_cache_scheduler
 from app.jobs.system_job_queue import system_job_queue_runtime
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,8 @@ async def start_application_schedulers() -> None:
     if settings.market_snapshot_scheduler_enabled:
         market_snapshot_scheduler.start()
         logger.info("Market snapshot scheduler started")
+        start_pulse_cache_scheduler()
+        logger.info("Pulse cache scheduler started")
     else:
         logger.info("Market snapshot scheduler disabled by configuration")
 
@@ -62,6 +65,7 @@ async def start_application_schedulers() -> None:
 async def stop_application_schedulers() -> None:
     stop_global_markets_scheduler()
     stop_money_email_scheduler()
+    stop_pulse_cache_scheduler()
     logger.info("Stopping portfolio summary email scheduler")
     stop_portfolio_summary_scheduler()
 

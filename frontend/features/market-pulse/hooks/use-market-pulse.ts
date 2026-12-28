@@ -1,11 +1,10 @@
 "use client";
 
 import { freshnessGenerationToken } from "@/lib/market/market-generation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentEntryBoundary } from "@/hooks/market/use-current-entry-boundary";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useAuth } from "@/features/auth/context/auth-context";
 import { readMarketPulseSnapshot, writeMarketPulseSnapshot } from "@/features/market-pulse/lib/market-pulse-storage";
 import {
   buildMarketPulseSnapshotFromDto,
@@ -23,18 +22,14 @@ import { DEFAULT_LOCALE } from "@/lib/locale/app-locale";
 import { useMarketCacheRefresh } from "@/hooks/market/use-market-cache-coordinator";
 import { useMarketDataFreshness } from "@/hooks/market/use-market-data-freshness";
 import { getMarketRefetchIntervalMs, getMarketStaleTimeMs } from "@/lib/market/market-cache-policy";
+import { pulseRetryDelayMs, shouldRetryPulse } from "@/lib/market/universe-cache-retry";
 import {
-  shouldRetryUniverseCache,
-  UNIVERSE_CACHE_WARM_RETRY_DELAY_MS,
-} from "@/lib/market/universe-cache-retry";
-import {
-  buildPulseBriefingQueryKey,
   buildPulseSummaryQueryKey,
-  normalizeDisplayName,
   PULSE_ANONYMOUS_BRIEFING_QUERY_KEY,
   PULSE_ANONYMOUS_SUMMARY_QUERY_KEY,
 } from "@/lib/market/pulse-query-keys";
 import {
+  holdSameDecisionSummary,
   resolveMarketPulseBriefing,
   resolveMarketPulseBriefingFlags,
   resolveMarketPulsePresentationFlags,
@@ -42,13 +37,29 @@ import {
   shouldWriteMarketPulseSnapshot,
 } from "@/features/market-pulse/lib/market-pulse-query-state";
 
-function toApiPreviousSnapshot(stored: ReturnType<typeof readMarketPulseSnapshot>): BackendMarketPulsePreviousSnapshotDto | null {
+/** Lets the app-wide sync finish first; this only catches what it could not see. */
+const STALE_ANSWER_REFETCH_DELAY_MS = 3_000;
+
+/** Without a visit to compare, the personal key is the shared one; ignore its state. */
+const NO_PERSONAL_QUERY = { data: undefined, isLoading: false, isSuccess: false, isError: false, isFetching: false };
+
+/** Null when the reader already saw this decision: there is nothing new to compare. */
+function toApiPreviousSnapshot(
+  stored: ReturnType<typeof readMarketPulseSnapshot>,
+  currentDecisionDate: string | null | undefined,
+): BackendMarketPulsePreviousSnapshotDto | null {
   if (!stored.lastSyncedAt) {
+    return null;
+  }
+
+  const seenDecisionDate = stored.decisionSessionDate ?? stored.lastSyncedAt.slice(0, 10);
+  if (currentDecisionDate && seenDecisionDate >= currentDecisionDate) {
     return null;
   }
 
   return {
     last_synced_at: stored.lastSyncedAt,
+    decision_session_date: stored.decisionSessionDate,
     score_version: stored.scoreVersion,
     decision_taxonomy_version: stored.decisionTaxonomyVersion,
     focus_stock_ids: stored.focusStockIds,
@@ -76,7 +87,7 @@ export type MarketPulseHookResult = {
   showFullPageLoader: boolean;
   showUnavailable: boolean;
   showPersonalizationWarning: boolean;
-  showBriefingPersonalizationWarning: boolean;
+  showRefreshWarning: boolean;
   isBriefingLoading: boolean;
   sectionLoading: { focus: boolean };
   isError: boolean;
@@ -90,7 +101,6 @@ export function useMarketPulse(options?: {
   const queryClient = useQueryClient();
   const initialCore = options?.initialCore ?? null;
   const locale = options?.locale ?? DEFAULT_LOCALE;
-  const { user } = useAuth();
   const refreshMarketCaches = useMarketCacheRefresh();
   const freshnessQuery = useMarketDataFreshness("DSE", {
     refetchInterval: false,
@@ -103,10 +113,13 @@ export function useMarketPulse(options?: {
   const freshnessGeneration = freshnessGenerationToken(freshnessQuery.data);
 
   const [storedSnapshot] = useState(readMarketPulseSnapshot);
-  const previousSnapshot = useMemo(() => toApiPreviousSnapshot(storedSnapshot), [storedSnapshot]);
-  const displayName = normalizeDisplayName(user?.display_name);
-  const hasPersonalizationInputs = Boolean(displayName) || Boolean(previousSnapshot?.last_synced_at);
-  const hasBriefingPersonalization = Boolean(displayName);
+  const currentDecisionDate = freshnessQuery.data?.decision_session_date;
+  const previousSnapshot = useMemo(
+    () => toApiPreviousSnapshot(storedSnapshot, currentDecisionDate),
+    [storedSnapshot, currentDecisionDate],
+  );
+  const hasPersonalizationInputs = Boolean(previousSnapshot);
+  const personalizedSummaryKey = buildPulseSummaryQueryKey({ exchange: "DSE", previousSnapshot });
 
   const anonymousSummaryQuery = useQuery({
     queryKey: PULSE_ANONYMOUS_SUMMARY_QUERY_KEY,
@@ -115,35 +128,30 @@ export function useMarketPulse(options?: {
         fresh: queryClient.getQueryData(queryKey) !== undefined,
         exchange: "DSE",
         previousSnapshot: null,
-        displayName: null,
       }),
     staleTime,
     refetchInterval,
-    retry: shouldRetryUniverseCache,
-    retryDelay: () => UNIVERSE_CACHE_WARM_RETRY_DELAY_MS,
+    retry: shouldRetryPulse,
+    retryDelay: pulseRetryDelayMs,
     initialData: initialCore?.summary ?? undefined,
     initialDataUpdatedAt: initialCore?.fetchedAt,
   });
 
-  const personalizedSummaryQuery = useQuery({
-    queryKey: buildPulseSummaryQueryKey({
-      exchange: "DSE",
-      displayName,
-      previousSnapshot,
-    }),
+  const personalizedQuery = useQuery({
+    queryKey: personalizedSummaryKey,
     queryFn: ({ queryKey }) =>
       getMarketPulseSummary({
         fresh: queryClient.getQueryData(queryKey) !== undefined,
         exchange: "DSE",
         previousSnapshot,
-        displayName,
       }),
     staleTime,
     refetchInterval,
-    retry: shouldRetryUniverseCache,
-    retryDelay: () => UNIVERSE_CACHE_WARM_RETRY_DELAY_MS,
-    enabled: hasPersonalizationInputs,
+    retry: shouldRetryPulse,
+    retryDelay: pulseRetryDelayMs,
+    enabled: hasPersonalizationInputs && !freshnessQuery.isPending,
   });
+  const personalizedSummaryQuery = hasPersonalizationInputs ? personalizedQuery : NO_PERSONAL_QUERY;
 
   const { anonymousSummary, personalizedSummary, resolvedSummary, summaryOwner } = resolveMarketPulseSummary(
     initialCore,
@@ -152,54 +160,59 @@ export function useMarketPulse(options?: {
     freshnessGeneration,
   );
 
-  const boundedSummary = useCurrentEntryBoundary(resolvedSummary, freshnessQuery.isError ? undefined : freshnessQuery.data,
-    summaryOwner === "personalized" ? buildPulseSummaryQueryKey({ exchange: "DSE", displayName, previousSnapshot }) : PULSE_ANONYMOUS_SUMMARY_QUERY_KEY);
+  const { heldSummary, heldOwner } = holdSameDecisionSummary(personalizedSummary, anonymousSummary, freshnessGeneration);
+  const displayedSummary = resolvedSummary ?? heldSummary;
+  const displayedOwner = summaryOwner ?? heldOwner;
+
+  const boundedSummary = useCurrentEntryBoundary(displayedSummary, freshnessQuery.isError ? undefined : freshnessQuery.data,
+    displayedOwner === "personalized" ? personalizedSummaryKey : PULSE_ANONYMOUS_SUMMARY_QUERY_KEY);
+
+  // Freshness and the summary are polled separately, so either can be behind.
+  // Ask again for the older one, once per disagreement.
+  const catchUpAttempts = useRef(new Set<string>());
+  const answerDisagrees = Boolean(freshnessGeneration && anonymousSummary) && !resolvedSummary;
+  const answerIsNewer = anonymousSummaryQuery.dataUpdatedAt > freshnessQuery.dataUpdatedAt;
+  const isCatchingUp = anonymousSummaryQuery.isFetching || freshnessQuery.isFetching;
+  const disagreement = [answerIsNewer, freshnessGeneration, anonymousSummary?.quote_generation_id,
+    anonymousSummary?.decision_generation_id, anonymousSummary?.decision_status].join("/");
+  useEffect(() => {
+    if (!answerDisagrees || isCatchingUp || catchUpAttempts.current.has(disagreement)) return;
+    const catchUp = () => {
+      catchUpAttempts.current.add(disagreement);
+      const queryKey = answerIsNewer ? ["market-freshness", "DSE"] : PULSE_ANONYMOUS_SUMMARY_QUERY_KEY;
+      void queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false });
+    };
+    if (answerIsNewer) {
+      catchUp();
+      return;
+    }
+    const timer = window.setTimeout(catchUp, STALE_ANSWER_REFETCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [answerDisagrees, answerIsNewer, disagreement, isCatchingUp, queryClient]);
 
   const anonymousBriefingQuery = useQuery({
     queryKey: PULSE_ANONYMOUS_BRIEFING_QUERY_KEY,
     queryFn: () =>
-      getMarketPulseBriefing({
-        exchange: "DSE",
-        displayName: null,
-      }),
+      getMarketPulseBriefing({ exchange: "DSE" }),
     staleTime,
     refetchInterval,
-    retry: shouldRetryUniverseCache,
-    retryDelay: () => UNIVERSE_CACHE_WARM_RETRY_DELAY_MS,
-    enabled: Boolean(resolvedSummary),
+    retry: shouldRetryPulse,
+    retryDelay: pulseRetryDelayMs,
+    enabled: Boolean(displayedSummary),
     initialData: initialCore?.briefing ?? undefined,
     initialDataUpdatedAt: initialCore?.fetchedAt,
   });
 
-  const personalizedBriefingQuery = useQuery({
-    queryKey: buildPulseBriefingQueryKey({ exchange: "DSE", displayName }),
-    queryFn: () =>
-      getMarketPulseBriefing({
-        exchange: "DSE",
-        displayName,
-      }),
-    staleTime,
-    refetchInterval,
-    retry: shouldRetryUniverseCache,
-    retryDelay: () => UNIVERSE_CACHE_WARM_RETRY_DELAY_MS,
-    enabled: hasBriefingPersonalization && Boolean(resolvedSummary),
-  });
-
-  const { anonymousBriefing, resolvedBriefing } = resolveMarketPulseBriefing(
+  const { resolvedBriefing } = resolveMarketPulseBriefing(
     initialCore,
     anonymousBriefingQuery,
-    personalizedBriefingQuery,
     freshnessGeneration,
-    resolvedSummary?.decision_generation_id,
+    displayedSummary?.decision_generation_id,
+    !resolvedSummary && Boolean(heldSummary),
   );
 
-  const { isBriefingLoading, isBriefingError, showBriefingPersonalizationWarning } =
-    resolveMarketPulseBriefingFlags(
-      resolvedBriefing,
-      anonymousBriefingQuery,
-      personalizedBriefingQuery,
-      anonymousBriefing,
-    );
+  const { isBriefingLoading, isBriefingError } =
+    resolveMarketPulseBriefingFlags(resolvedBriefing, anonymousBriefingQuery);
 
   const pulseDto = useMemo<BackendMarketPulseDto | null>(() => {
     if (!boundedSummary) return null;
@@ -219,10 +232,11 @@ export function useMarketPulse(options?: {
     sectionLoading,
   } = resolveMarketPulsePresentationFlags(
     anonymousSummary,
-    resolvedSummary,
+    displayedSummary,
     anonymousSummaryQuery,
     personalizedSummaryQuery,
     freshnessGeneration,
+    freshnessQuery.isPending,
   );
 
   useEffect(() => {
@@ -263,12 +277,14 @@ export function useMarketPulse(options?: {
     resolvedSummary,
   ]);
 
+  const showRefreshWarning = !resolvedSummary && Boolean(heldSummary) && anonymousSummaryQuery.isError;
+
   return {
     model,
     showFullPageLoader,
     showUnavailable,
-    showPersonalizationWarning,
-    showBriefingPersonalizationWarning,
+    showPersonalizationWarning: showPersonalizationWarning && !showRefreshWarning,
+    showRefreshWarning,
     isBriefingLoading,
     sectionLoading,
     isError: isBriefingError,

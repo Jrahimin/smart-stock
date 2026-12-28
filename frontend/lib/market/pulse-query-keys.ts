@@ -29,6 +29,7 @@ export function buildPreviousSnapshotFingerprint(
 
   return JSON.stringify({
     last_synced_at: snapshot.last_synced_at,
+    decision_session_date: snapshot.decision_session_date,
     score_version: snapshot.score_version,
     decision_taxonomy_version: snapshot.decision_taxonomy_version,
     focus_stock_ids: focusStockIds,

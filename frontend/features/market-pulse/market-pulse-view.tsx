@@ -29,7 +29,7 @@ export function MarketPulseView({
   showFullPageLoader,
   showUnavailable,
   showPersonalizationWarning,
-  showBriefingPersonalizationWarning,
+  showRefreshWarning,
   isBriefingLoading,
   sectionLoading,
   isError,
@@ -92,8 +92,8 @@ export function MarketPulseView({
         <div className="data-warning pulse-inline-notice">{language.states.personalizationWarning}</div>
       ) : null}
 
-      {showBriefingPersonalizationWarning ? (
-        <div className="data-warning pulse-inline-notice">{language.states.briefingPersonalizationWarning}</div>
+      {showRefreshWarning ? (
+        <div className="data-warning pulse-inline-notice" role="status">{language.states.refreshWarning}</div>
       ) : null}
 
       {isError ? <div className="data-warning pulse-inline-notice" role="status">{language.states.backendError}</div> : null}

@@ -285,6 +285,8 @@ export type MarketPulseModel = {
 
 export type MarketPulseStoredSnapshot = {
   lastSyncedAt: string | null;
+  /** Session of the decision the reader saw; prices can be from a later session. */
+  decisionSessionDate?: string | null;
   scoreVersion: string | null;
   decisionTaxonomyVersion?: string | null;
   focusStockIds: string[];

@@ -398,3 +398,59 @@ async def test_rebuild_fails_when_canonical_universe_redis_publication_fails(mon
 
     assert result.success is False
     assert "Redis SET failed" in (result.error or "")
+
+
+@pytest.mark.asyncio
+async def test_rebuild_warms_pulse_for_the_site_contract_before_and_after_the_universe(monkeypatch) -> None:
+    from app.modules.stock_details.decision.entry_contract import price_basis_enabled
+
+    call_order: list[str] = []
+
+    class FakePulseService:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def warm_shared_cache(self, *, exchange, replace):
+            assert price_basis_enabled()
+            call_order.append(f"pulse:{replace}")
+            return "built"
+
+    class FakeDashboardService:
+        async def compute_overview(self, exchange):
+            return MagicMock(model_dump=lambda mode="json": {})
+
+        compute_sectors = compute_movers = compute_overview
+
+        async def cache_dashboard_payload(self, section, exchange, payload):
+            return None
+
+    class FakeUniverseService:
+        async def recompute_scored_universe(self, exchange):
+            call_order.append("universe")
+            return []
+
+        async def cache_scored_universe(self, exchange, rows):
+            return None
+
+    monkeypatch.setattr("app.jobs.market_cache_rebuild.MarketPulseService", FakePulseService)
+    monkeypatch.setattr(
+        "app.jobs.market_cache_rebuild._build_dashboard_service",
+        lambda session, settings, redis: FakeDashboardService(),
+    )
+    monkeypatch.setattr(
+        "app.jobs.market_cache_rebuild._build_universe_service",
+        lambda session, settings, redis: FakeUniverseService(),
+    )
+    monkeypatch.setattr(
+        "app.jobs.market_cache_rebuild.AsyncSessionLocal",
+        lambda: MagicMock(__aenter__=AsyncMock(return_value=MagicMock()), __aexit__=AsyncMock(return_value=None)),
+    )
+    redis = MagicMock(is_available=True)
+    redis.set_if_not_exists = AsyncMock(return_value=True)
+    redis.delete = AsyncMock()
+
+    result = await rebuild_market_read_cache(ExchangeCode.DSE, settings=Settings(), redis=redis)
+
+    assert result.success is True
+    assert call_order == ["pulse:True", "universe", "pulse:False"]
+    assert not price_basis_enabled()

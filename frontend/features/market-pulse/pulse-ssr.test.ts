@@ -411,6 +411,37 @@ describe("market pulse query orchestration", () => {
     expect(flags.showUnavailable).toBe(false);
   });
 
+  it("shows loader, not unavailable, while the first summary is still loading without an SSR seed", () => {
+    const pending = { data: undefined, isLoading: true, isSuccess: false, isError: false, isFetching: true };
+    const idle = { data: undefined, isLoading: false, isSuccess: false, isError: false, isFetching: false };
+    const { anonymousSummary, resolvedSummary } = resolveMarketPulseSummary(
+      null,
+      pending,
+      idle,
+      freshnessFixture.last_synced_at,
+    );
+
+    const flags = resolveMarketPulsePresentationFlags(
+      anonymousSummary,
+      resolvedSummary,
+      pending,
+      idle,
+      freshnessFixture.last_synced_at,
+    );
+    expect(flags.showFullPageLoader).toBe(true);
+    expect(flags.showUnavailable).toBe(false);
+
+    const failed = resolveMarketPulsePresentationFlags(
+      anonymousSummary,
+      resolvedSummary,
+      { isLoading: false, isSuccess: false, isError: true, isFetching: false },
+      idle,
+      freshnessFixture.last_synced_at,
+    );
+    expect(failed.showFullPageLoader).toBe(false);
+    expect(failed.showUnavailable).toBe(true);
+  });
+
   it("does not show full-page loader during background anonymous summary refetch", () => {
     const flags = resolveMarketPulsePresentationFlags(
       summaryFixture,
@@ -465,49 +496,27 @@ describe("market pulse query orchestration", () => {
     ).toBe(true);
   });
 
-  it("shows non-blocking briefing personalization warning on personalized briefing failure", () => {
-    const flags = resolveMarketPulseBriefingFlags(
-      briefingFixture,
-      { isLoading: false, isError: false },
-      { isError: true, data: undefined },
-      briefingFixture,
-    );
-
-    expect(flags.showBriefingPersonalizationWarning).toBe(true);
-    expect(flags.isBriefingLoading).toBe(false);
-  });
-
-  it("keeps anonymous briefing visible during personalized briefing refetch", () => {
-    const resolved = resolveMarketPulseBriefing(
-      initialCore,
-      {
-        data: briefingFixture,
-        isLoading: false,
-        isSuccess: true,
-        isError: false,
-      },
-      {
-        data: undefined,
-        isLoading: true,
-        isSuccess: false,
-        isError: false,
-      },
-    );
-
-    expect(resolved.resolvedBriefing).toEqual(briefingFixture);
-  });
-
-  it("keeps matching shared content and reports an unavailable briefing when every response mismatches", () => {
-    const valid = { ...briefingFixture, decision_generation_id: "current" };
-    const mismatched = { ...valid, decision_generation_id: "other" };
+  it("keeps a held summary's briefing and waits instead of failing while a new one loads", () => {
     const query = { isLoading: false, isSuccess: true, isError: false };
-    const personal = { ...query, data: mismatched };
-    expect(resolveMarketPulseBriefing(null, { ...query, data: valid }, personal, "current|current", "current").resolvedBriefing).toBe(valid);
+    const briefing = { ...briefingFixture, decision_generation_id: "current", decision_status: "CURRENT" };
+    const held = resolveMarketPulseBriefing(null, { ...query, data: briefing }, "quote|current|UPDATING", "current", true);
+    expect(held.resolvedBriefing).toBe(briefing);
 
-    const shared = { ...query, data: mismatched };
-    const result = resolveMarketPulseBriefing(null, shared, personal, "current|current", "current");
+    expect(resolveMarketPulseBriefingFlags(null, { ...query, isFetching: true })).toEqual({
+      isBriefingLoading: true,
+      isBriefingError: false,
+    });
+  });
+
+  it("reports an unavailable briefing when the settled response belongs to another decision", () => {
+    const valid = { ...briefingFixture, decision_generation_id: "current" };
+    const query = { isLoading: false, isSuccess: true, isError: false };
+    expect(resolveMarketPulseBriefing(null, { ...query, data: valid }, "current|current", "current").resolvedBriefing).toBe(valid);
+
+    const shared = { ...query, data: { ...valid, decision_generation_id: "other" } };
+    const result = resolveMarketPulseBriefing(null, shared, "current|current", "current");
     expect(result.resolvedBriefing).toBeNull();
-    expect(resolveMarketPulseBriefingFlags(result.resolvedBriefing, shared, personal, result.anonymousBriefing).isBriefingError).toBe(true);
+    expect(resolveMarketPulseBriefingFlags(result.resolvedBriefing, shared).isBriefingError).toBe(true);
   });
 
   it("hydrates anonymous briefing from SSR seed while query is pending", () => {
@@ -516,12 +525,6 @@ describe("market pulse query orchestration", () => {
       {
         data: undefined,
         isLoading: true,
-        isSuccess: false,
-        isError: false,
-      },
-      {
-        data: undefined,
-        isLoading: false,
         isSuccess: false,
         isError: false,
       },
@@ -537,12 +540,6 @@ describe("market pulse query orchestration", () => {
       {
         data: undefined,
         isLoading: true,
-        isSuccess: false,
-        isError: false,
-      },
-      {
-        data: undefined,
-        isLoading: false,
         isSuccess: false,
         isError: false,
       },
