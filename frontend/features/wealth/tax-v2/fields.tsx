@@ -6,6 +6,9 @@ import css from "./tax.module.css";
 import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 
 export type Text = (en: string, bn: string) => string;
+/** Whole taka for the page itself. Calculation details keeps the exact paisa. */
+export const taka = (value: string, locale: AppLocale) => bdt(String(Math.round(Number(value))), locale);
+
 export const translator = (locale: AppLocale): Text => (en, bn) => locale === "bn" ? bn : en;
 function money(value: string, locale: AppLocale, sign: string, english: string) {
   const [whole, fraction] = value.split(".");
@@ -40,7 +43,7 @@ export function Input({ label, ariaLabel, path, help, disabled, invalid, value, 
   const info = tooltip ?? (compact ? help : undefined);
   const inlineHelp = compact && info ? undefined : help;
   const input = <input id={id + "-input"} type={type} value={moneyLocale && !editing && /^\d+(\.\d+)?$/.test(value) ? bdt(value, moneyLocale).replace("৳", "") : value} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} disabled={disabled} inputMode={money ? "decimal" : undefined}
-      min={min} max={max} maxLength={maxLength ?? (money ? 22 : undefined)} placeholder={placeholder}
+      min={min} max={max} maxLength={maxLength ?? (money ? 22 : undefined)} placeholder={placeholder === "0" && moneyLocale === "bn" ? "০" : placeholder}
       aria-invalid={invalid || undefined} aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : id + "-label"} aria-describedby={inlineHelp ? id : undefined} onChange={(event) => onChange(money ? normalizeMoneyInput(event.target.value) : event.target.value)} />;
   if (info) return <div className={css.field} data-path={path}>
     <div className="wealth-field-label-row"><label id={id + "-label"} htmlFor={id + "-input"}>{label}</label><TaxInfoTooltip ariaLabel={tooltipLabel ?? "More about " + label}>{info}</TaxInfoTooltip></div>

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import type { Coverage, Credit, FinancialExpense, Income, Investment, Profile, SelectedYear, TaxBreakdown, TaxResult } from "./contracts";
-import { assumedIncomeFields, hasMoney, incomeEntry, investmentEntry, normalizeMoneyInput, quickOther, quickSalary, quickTaxCutEntry, usualCreditSource, validMoney, withCredit, withQuickTaxCut, type Facts } from "./facts";
+import { assumedIncomeFields, hasMoney, incomeEntry, investmentEntry, normalizeMoneyInput, quickOther, quickSalary, quickTaxCutEntry, usualCreditSource, validMoney, withCredit, withQuickTaxCut, type Facts, type FilingChoice } from "./facts";
 import { focusField } from "./focus-field";
 import { bdt, Button, Check, Input, Select, translator, Tri, type Text } from "./fields";
 import { RuleSources } from "./rule-sources";
 import { sumMoney } from "./planner-template";
 import { TaxInfoTooltip } from "@/features/wealth/components/tax-info-tooltip";
 import { InfoDialog } from "./info-dialog";
+import { IconBox, investmentIcon, type PlannerIconName } from "./planner-icons";
 import look from "./planner.module.css";
 import css from "./tax.module.css";
 import { guidanceText } from "./guidance";
@@ -63,7 +64,7 @@ function Description({ children, label = "More information / বিস্তা�
   return <span className={css.description}><TaxInfoTooltip ariaLabel={label}>{children}</TaxInfoTooltip></span>;
 }
 
-export type FormProps = { facts: Facts; change: (patch: Partial<Facts>) => void; selected: SelectedYear; locale: AppLocale; focusPath?: string; base?: TaxBreakdown; onEditStep?: (step: number) => void };
+export type FormProps = { facts: Facts; change: (patch: Partial<Facts>) => void; selected: SelectedYear; locale: AppLocale; focusPath?: string; base?: TaxBreakdown; onEditStep?: (step: number) => void; filing?: FilingChoice[]; onFiling?: (choice: FilingChoice) => void };
 export const newId = (prefix: string) => prefix + "-" + crypto.randomUUID();
 const replaceAt = <T,>(values: T[], i: number, value: T) => values.map((item, index) => index === i ? value : item);
 const removeAt = <T,>(values: T[], i: number) => values.filter((_, index) => index !== i);
@@ -84,7 +85,20 @@ export function hasDetailedFacts(facts: Facts) {
     Object.values(facts.coverage).some((answer) => answer === "yes");
 }
 
-export function QuickForm({ facts, change, selected, locale, openDetailed, openInvestments, openPayments }: FormProps & { openDetailed: () => void; openInvestments?: () => void; openPayments?: () => void }) {
+const shortDate = (value: string, locale: AppLocale, options: Intl.DateTimeFormatOptions) =>
+  new Date(value + "T00:00:00Z").toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB", { ...options, timeZone: "UTC" });
+/** Asked only once Tax was cut, because that is when the filing date changes what is left. */
+export function FilingTime({ facts, filing = [], onFiling, locale }: Pick<FormProps, "facts" | "filing" | "onFiling" | "locale">) {
+  const t = translator(locale), id = useId();
+  if (!onFiling || filing.length < 2 || !facts.credits.some((credit) => hasMoney(credit.amount)) && !filing.some((choice) => choice.selected && choice.late)) return null;
+  return <div className={look.when}><span id={id}>{t("When will you file?", "কবে রিটার্ন দেবেন?")}</span>
+    <div className={look.segments} role="group" aria-labelledby={id}>{filing.map((choice) => <button type="button" key={choice.start} aria-pressed={choice.selected} onClick={() => { if (!choice.selected) onFiling(choice); }}>
+      {choice.late ? shortDate(choice.start, locale, { month: "short" }) + "–" + shortDate(choice.end, locale, { month: "short" })
+        : t("By " + shortDate(choice.end, locale, { day: "numeric", month: "short" }), shortDate(choice.end, locale, { day: "numeric", month: "long" }) + "ের মধ্যে")}
+    </button>)}</div></div>;
+}
+
+export function QuickForm({ facts, change, selected, locale, filing, onFiling, openDetailed, openInvestments, openPayments }: FormProps & { openDetailed: () => void; openInvestments?: () => void; openPayments?: () => void }) {
   const t = translator(locale);
   function setIncome(id: string, kind: "private_employment" | "ordinary_other", amount: string) {
     const current = facts.income.find((item) => item.id === id);
@@ -109,25 +123,33 @@ export function QuickForm({ facts, change, selected, locale, openDetailed, openI
       {facts.investmentMode === "aggregate" && <Aggregate facts={facts} change={change} t={t} locale={locale} />}
       {facts.investmentMode !== "aggregate" && <div className={css.quickInvestmentSummary}><span>{t("Investments from Detailed", "বিস্তারিত অংশের বিনিয়োগ")}</span><strong>{facts.investmentMode === "categories" ? bdt(sumMoney(Object.values(facts.categoryAmounts ?? {}).filter(validMoney)), locale) : facts.investments.every((item) => validMoney(item.amount)) ? bdt(sumMoney(facts.investments.map((item) => item.amount)), locale) : "—"}</strong><button type="button" className={css.optionalAction} onClick={openInvestments ?? openDetailed}>{t("Review category amounts", "শ্রেণির অঙ্ক দেখুন")} ↗</button></div>}
     </div>
-    {selected.identity.supports_settlement && <QuickTaxCut facts={facts} change={change} selected={selected} locale={locale} openPayments={openPayments ?? openDetailed} />}
+    {selected.identity.supports_settlement && <QuickTaxCut facts={facts} change={change} selected={selected} locale={locale} filing={filing} onFiling={onFiling} openPayments={openPayments ?? openDetailed} />}
     {richer && <button type="button" className={look.link} onClick={openDetailed}>{t("Your Detailed entries count here too", "বিস্তারিত অংশের তথ্যও এখানে ধরা আছে")} →</button>}
   </div>;
 }
-/** Optional, so it stays one line until the person needs it. */
-export function QuickTaxCut({ facts, change, selected, locale, openPayments }: Pick<FormProps, "facts" | "change" | "selected" | "locale"> & { openPayments: () => void }) {
+/** Optional: in Quick it stays one line until the person needs it. In Detailed it is a row of its own. */
+export function QuickTaxCut({ facts, change, selected, locale, filing, onFiling, openPayments, detailed = false }: Pick<FormProps, "facts" | "change" | "selected" | "locale" | "filing" | "onFiling"> & { openPayments: () => void; detailed?: boolean }) {
   const t = translator(locale), entry = quickTaxCutEntry(facts), root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(!!entry);
   const toggle = (next: boolean) => {
     setOpen(next);
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(next ? "input" : "button")?.focus());
   };
-  if (facts.credits.length && !entry) return <div className={css.quickInvestmentSummary}><span>{t("Tax already paid", "আগে দেওয়া কর")}</span>
+  const time = <FilingTime facts={facts} filing={filing} onFiling={onFiling} locale={locale} />;
+  const field = <Input money moneyLocale={locale} placeholder="0" label={t("Tax already cut", "আগে কাটা Tax")} tooltipLabel={t("Where to find it", "কোথায় পাবেন")} tooltip={t("It is on your salary certificate.", "বেতনের সনদে লেখা থাকে।")} path="credits.0.amount" value={entry?.amount ?? ""} onChange={(amount) => change(withQuickTaxCut(facts, selected.identity.assessment_year, amount))} />;
+  const several = facts.credits.length > 0 && !entry && <div className={css.quickInvestmentSummary}><span>{t("Tax already paid", "আগে দেওয়া কর")}</span>
     <strong>{facts.credits.every((credit) => validMoney(credit.amount)) ? bdt(sumMoney(facts.credits.map((credit) => credit.amount)), locale) : "—"}</strong>
     <button type="button" className={css.optionalAction} onClick={openPayments}>{t("Review payments", "পরিশোধ দেখুন")} ↗</button></div>;
+  if (detailed) return <section className={look.source + " " + look.taxCut + (facts.credits.some((credit) => hasMoney(credit.amount)) ? " " + look.sourceOn : "")} aria-label={t("Tax already paid", "আগে দেওয়া কর")}>
+    <header><IconBox name="tax" /><div><h3>{t("Has Tax been cut already?", "আগে Tax কাটা হয়েছে?")}</h3><small>{t("Then see only what is left to pay", "তাহলে বাকি কত, সেটাই দেখবেন")}</small></div></header>
+    {several || field}{time}
+    <button type="button" className={look.link} onClick={openPayments}>{t("Other Tax payments and filing date", "অন্য Tax পরিশোধ ও রিটার্নের তারিখ")} →</button>
+  </section>;
+  if (several) return <>{several}{time}</>;
   return <div ref={root}>{open || entry ? <>
-    <div className={look.fields}><Input money moneyLocale={locale} placeholder="0" label={t("Tax already cut", "আগে কাটা Tax")} tooltipLabel={t("Where to find it", "কোথায় পাবেন")} tooltip={t("It is on your salary certificate.", "বেতনের সনদে লেখা থাকে।")} path="credits.0.amount" value={entry?.amount ?? ""} onChange={(amount) => change(withQuickTaxCut(facts, selected.identity.assessment_year, amount))} /></div>
+    <div className={look.fields}>{field}</div>{time}
     <button type="button" className={look.link} aria-label={t("Remove tax already cut", "আগে কাটা Tax সরান")} onClick={() => { if (entry) change(withQuickTaxCut(facts, selected.identity.assessment_year, "")); toggle(false); }}>− {t("Remove Tax already cut", "কাটা Tax সরান")}</button>
-  </> : <button type="button" className={look.link} onClick={() => toggle(true)}>+ {t("Tax already cut from salary?", "বেতন থেকে Tax কাটা হয়েছে?")}</button>}</div>;
+  </> : <><button type="button" className={look.link} onClick={() => toggle(true)}>+ {t("Tax already cut from salary?", "বেতন থেকে Tax কাটা হয়েছে?")}</button>{time}</>}</div>;
 }
 function Aggregate({ facts, change, t, locale, detailed = false }: Pick<FormProps, "facts" | "change"> & { t: Text; locale?: AppLocale; detailed?: boolean }) {
   return <Input money moneyLocale={locale} placeholder="0" label={detailed ? t("Total eligible Investment", "মোট যোগ্য Investment") : t("Eligible Investment so far", "এ পর্যন্ত যোগ্য Investment")} tooltipLabel={t("More about eligible investments", "যোগ্য বিনিয়োগ সম্পর্কে আরও জানুন")} tooltip={t("Enter only the part that counts after each type's limit. Detailed applies the DPS, insurance and savings-certificate limits for you.", "প্রতিটি ধরনের সীমার পর যতটুকু ধরা হয় শুধু সেটুকু দিন। বিস্তারিত হিসাবে DPS, বীমা ও সঞ্চয়পত্রের সীমা নিজে থেকেই ধরা হয়।")} path="investments.amount" value={facts.aggregate} onChange={(aggregate) => change({ aggregate, aggregateConfirmed: true })} />;
@@ -216,7 +238,7 @@ function FinancialExpenses({ locale, entry, update, path, t, selected }: {
   </div>;
 }
 
-function IncomeFields({ entry, update, path, t, selected, locale, assumed }: { entry: Income; update: (entry: Income, answered?: string) => void; path: string; t: Text; selected: SelectedYear; locale: AppLocale; assumed: string[] }) {
+function IncomeFields({ entry, update, path, t, selected, locale, assumed, blank = false }: { blank?: boolean; entry: Income; update: (entry: Income, answered?: string) => void; path: string; t: Text; selected: SelectedYear; locale: AppLocale; assumed: string[] }) {
   const common = (field: string) => ({ t, defaulted: assumed.includes(field) });
   const unanswered = (field: string): [string, string][] => assumed.includes(field) ? [["", t(...notAnswered)]] : [];
   const [showDetails, setShowDetails] = useState<boolean | null>(null);
@@ -226,9 +248,9 @@ function IncomeFields({ entry, update, path, t, selected, locale, assumed }: { e
     || "expenses" in entry && !!entry.expenses?.length
     || entry.kind === "ordinary_business" && entry.gross_receipts !== null
     || Object.values(entry).some(value => value === "yes" || value === "no");
-  return <div className={css.fields}>
-    <Input money moneyLocale={locale} label={fullRent ? t("Full yearly rent", "বছরের মোট ভাড়া") : entry.basis === "gross" ? t("Total annual income", "মোট বার্ষিক আয়") : t("Taxable amount for the year", "বছরের করযোগ্য অঙ্ক")} tooltip={fullRent ? t("All rent for the year, before any repair, tax or other cost.", "মেরামত, কর বা অন্য খরচ বাদ দেওয়ার আগের পুরো বছরের ভাড়া।") : entry.basis === "gross" ? t("Before tax deductions, including bonuses and taxable benefits. The planner applies supported exemptions.", "কর কাটার আগের মোট, বোনাস ও করযোগ্য সুবিধাসহ। প্রযোজ্য অব্যাহতি হিসাব হবে।") : t("Enter the taxable amount after allowable expenses and exemptions, before withholding. Special or unclassified income needs separate review.", "অনুমোদিত খরচ ও অব্যাহতি বাদ দেওয়ার পর করযোগ্য অঙ্ক দিন। বিশেষ বা অশ্রেণিবদ্ধ আয় আলাদা যাচাই প্রয়োজন।")} path={path + ".amount"} value={entry.amount} onChange={(amount) => update({ ...entry, amount })} />
-    {fullRent && <p className={css.incomeNote}>{t("25% is taken off for upkeep. For a shop or office, open Source details.", "মেরামতের জন্য ২৫% বাদ যাবে। দোকান বা অফিস হলে উৎসের বিস্তারিত দেখুন।")}</p>}
+  return <div className={css.fields + " " + look.entry}>
+    <Input money moneyLocale={locale} placeholder="0" label={fullRent ? t("Full yearly rent", "বছরের মোট ভাড়া") : entry.basis === "gross" ? t("Total annual income", "মোট বার্ষিক আয়") : t("Taxable amount for the year", "বছরের করযোগ্য অঙ্ক")} tooltip={fullRent ? t("All rent for the year, before any repair, tax or other cost. For a shop or office, open Source details.", "মেরামত, কর বা অন্য খরচ বাদ দেওয়ার আগের পুরো বছরের ভাড়া। দোকান বা অফিস হলে উৎসের বিস্তারিত দেখুন।") : entry.basis === "gross" ? t("Before tax deductions, including bonuses and taxable benefits. The planner applies supported exemptions.", "কর কাটার আগের মোট, বোনাস ও করযোগ্য সুবিধাসহ। প্রযোজ্য অব্যাহতি হিসাব হবে।") : t("Enter the taxable amount after allowable expenses and exemptions, before withholding. Special or unclassified income needs separate review.", "অনুমোদিত খরচ ও অব্যাহতি বাদ দেওয়ার পর করযোগ্য অঙ্ক দিন। বিশেষ বা অশ্রেণিবদ্ধ আয় আলাদা যাচাই প্রয়োজন।")} path={path + ".amount"} value={entry.amount} onChange={(amount) => update({ ...entry, amount })} />
+    {!blank && <>{fullRent && <p className={css.incomeNote}>{t("25% comes off for upkeep of a home.", "বাসা হলে মেরামতের ২৫% বাদ যাবে।")}</p>}
     <button type="button" className={look.link} aria-expanded={showDetails ?? savedDetails} onClick={() => setShowDetails(!(showDetails ?? savedDetails))}>{t("Source details", "উৎসের বিস্তারিত")}</button>
     <details className={css.sourceDetails} open={showDetails ?? savedDetails} onToggle={event => { if (event.currentTarget.open) setShowDetails(true); }}><summary>{t("Source details", "উৎসের বিস্তারিত")}</summary><Input type="date" label={t("Income date (optional for annual totals)", "আয়ের তারিখ (বার্ষিক মোটে ঐচ্ছিক)")} path={path + ".earned_on"} min={selected.identity.income_period_start} max={selected.identity.income_period_end} value={entry.earned_on ?? ""} onChange={(v) => update({ ...entry, earned_on: v || null })} />
     {entry.kind === "private_employment" && <>
@@ -255,22 +277,15 @@ function IncomeFields({ entry, update, path, t, selected, locale, assumed }: { e
       <PlanningAnswer {...common("sponsor_director_or_placement_holder")} label={t("Sponsor, director or placement holder?", "স্পনসর, পরিচালক বা প্লেসমেন্টধারী?")} path={path + ".sponsor_director_or_placement_holder"} value={entry.sponsor_director_or_placement_holder} onChange={(sponsor_director_or_placement_holder) => update({ ...entry, sponsor_director_or_placement_holder }, "sponsor_director_or_placement_holder")} />
       {entry.instrument === "eligible_listed_fund" && <PlanningAnswer {...common("fund_excess_special_rate_confirmed")} label={t("Special rate on gains above the exemption verified?", "করমুক্ত সীমার বেশি লাভের বিশেষ হার যাচাই করা হয়েছে?")} path={path + ".fund_excess_special_rate_confirmed"} value={entry.fund_excess_special_rate_confirmed} onChange={(fund_excess_special_rate_confirmed) => update({ ...entry, fund_excess_special_rate_confirmed }, "fund_excess_special_rate_confirmed")} />}
     </>}
-    </details>
+    </details></>}
   </div>;
 }
-const incomePictures: Partial<Record<Income["kind"], string>> = { private_employment: "cash", government_employment: "cash", ordinary_rent: "property", bank_interest: "fdr", fdr_profit: "fdr", dps_profit: "dps", savings_certificate_profit: "sanchayapatra", domestic_dividend: "stock", listed_gain: "stock" };
-/** The everyday sources get a card of their own; the rest stay as links. */
-const cardSources = new Set<Income["kind"]>(["private_employment", "ordinary_rent", "ordinary_business", "bank_interest"]);
-const moneyPicture = (name = "other") => <img className={look.picture} src={"/wealth/money/" + name + ".webp"} alt="" />;
-/** Sources offered as one-tap cards until the person has them. */
-const commonSources: [Income["kind"], string, string][] = [
-  ["private_employment", "Private job", "বেসরকারি চাকরি"], ["ordinary_rent", "Home rent", "বাসা ভাড়া"], ["ordinary_business", "Business", "ব্যবসা"],
-  ["bank_interest", "Bank interest", "ব্যাংক সুদ"], ["government_employment", "Government job", "সরকারি চাকরি"],
-];
+const incomeIcons: Partial<Record<Income["kind"], PlannerIconName>> = { private_employment: "job", government_employment: "bank", ordinary_rent: "home", ordinary_business: "shop", bank_interest: "percent", fdr_profit: "percent", dps_profit: "calendar", savings_certificate_profit: "certificate", domestic_dividend: "shares", listed_gain: "shares" };
+/** The everyday sources are always on screen, ready to fill in. */
+const everydaySources: Income["kind"][] = ["private_employment", "ordinary_rent", "ordinary_business", "bank_interest", "government_employment"];
 export function IncomeStep({ facts, change, selected, locale, focusPath }: FormProps) {
   const t = translator(locale);
-  const [kind, setKind] = useState<Income["kind"]>("private_employment");
-  const [allSources, setAllSources] = useState(false);
+  const [kind, setKind] = useState<Income["kind"]>("fdr_profit");
   const [added, setAdded] = useState<string>();
   const [blocked, setBlocked] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
@@ -281,39 +296,51 @@ export function IncomeStep({ facts, change, selected, locale, focusPath }: FormP
     setAdded(undefined);
     // Only a newly added source takes the cursor.
   }, [added, present]);
-  function add(next: Income["kind"]) {
+  const newEntryId = (next: Income["kind"]) => {
     const usual = next === "private_employment" ? quickSalary : next === "ordinary_other" ? quickOther : undefined;
-    const id = usual && !facts.income.some((entry) => entry.id === usual) ? usual : newId("income");
+    return usual && !facts.income.some((entry) => entry.id === usual) ? usual : newId("income");
+  };
+  function add(next: Income["kind"]) {
+    const id = newEntryId(next);
     change({ income: [...facts.income, incomeEntry(next, id)] });
     setAdded(id);
   }
-  const chips = commonSources.filter(([source]) => !facts.income.some((entry) => entry.kind === source));
+  // Each everyday card shows the first entry of its kind, or stands empty. It keeps its place and the cursor either way.
+  const everyday = everydaySources.map((source) => ({ key: source as string, i: facts.income.findIndex((entry) => entry.kind === source), blank: incomeEntry(source, "new-" + source) }));
+  const rows = [...everyday, ...facts.income.flatMap((entry, i) => everyday.some((row) => row.i === i) ? [] : [{ key: entry.id, i, blank: undefined }])];
   return <div className={css.stack}>
     <div className={look.hint}><h2 id="tax-v2-form-heading" tabIndex={-1}>{t("Enter yearly totals", "সারা বছরের মোট লিখুন")}</h2>
     <Description>{t("Use the full income period. Include bonuses with salary and enter withholding separately. For a business, enter the taxable profit you have already calculated. For a home you rent out, enter the full rent.", "পুরো আয়কালের তথ্য দিন। বেতনের সঙ্গে বোনাস দিন এবং উৎসে কর আলাদা রাখুন। ব্যবসার ক্ষেত্রে আগে হিসাব করা করযোগ্য মুনাফা দিন। বাসা ভাড়া দিলে মোট ভাড়া দিন।")}</Description></div>
-    <div className={look.cards} ref={list}>
-    {facts.income.map((entry, i) => {
-      const path = "income." + i;
+    <div className={look.cards + " " + look.trio} ref={list}>
+    {rows.map(({ key, i, blank }) => {
+      const empty = i < 0, entry = empty ? blank! : facts.income[i];
+      const path = empty ? "new-income." + entry.kind : "income." + i;
       const assumed = assumedIncomeFields(entry, facts.answeredPaths);
       const open = Object.entries(entry).some(([field, value]) => value === "unknown" && !assumed.includes(field) && !(field === "fund_excess_special_rate_confirmed" && "instrument" in entry && entry.instrument !== "eligible_listed_fund"));
       const linked = facts.credits.some((credit) => credit.income_id === entry.id);
       const status = focusPath?.startsWith(path + ".") ? t("Needs attention", "যাচাই প্রয়োজন") : reviewOnlyIncome.has(entry.kind) || open ? t("Conditions to review", "শর্ত যাচাই বাকি") : "";
-      return <article key={entry.id} aria-label={t(...incomeNames[entry.kind])} className={look.source + (hasMoney(entry.amount) ? " " + look.sourceOn : "")} data-path={path}>
-        <header>{moneyPicture(incomePictures[entry.kind])}<div><h3>{t(...incomeNames[entry.kind])}</h3>{status && <small>{status}</small>}</div></header>
-        <IncomeFields entry={entry} locale={locale} selected={selected} t={t} path={path} assumed={assumed} update={(row, answered) => change({ income: replaceAt(facts.income, i, row),
-          ...(answered ? { answeredPaths: [...new Set([...(facts.answeredPaths ?? []), "income." + row.id + "." + answered])] } : {}) })} />
-        <button type="button" className={look.remove} aria-label={t("Remove source", "উৎস সরান")} onClick={() => linked ? setBlocked(entry.id) : change({ income: removeAt(facts.income, i) })}>×</button>
+      const update = (row: Income, answered?: string) => {
+        if (empty) { if (row.amount) change({ income: [...facts.income, { ...row, id: newEntryId(row.kind) }] }); return; }
+        // Clearing an everyday card empties it, instead of leaving an unfinished entry behind.
+        const cleared = blank && !linked && JSON.stringify(row) === JSON.stringify(incomeEntry(row.kind, row.id));
+        change({ income: cleared ? removeAt(facts.income, i) : replaceAt(facts.income, i, row),
+          ...(answered ? { answeredPaths: [...new Set([...(facts.answeredPaths ?? []), "income." + row.id + "." + answered])] } : {}) });
+      };
+      return <article key={key} aria-label={t(...incomeNames[entry.kind])} className={look.source + (hasMoney(entry.amount) ? " " + look.sourceOn : "")} data-path={path}>
+        <header><IconBox name={incomeIcons[entry.kind] ?? "wallet"} /><div><h3>{t(...incomeNames[entry.kind])}</h3>{status && <small>{status}</small>}</div></header>
+        <IncomeFields entry={entry} blank={empty} locale={locale} selected={selected} t={t} path={path} assumed={assumed} update={update} />
+        {!empty && <button type="button" className={look.remove} aria-label={t("Remove source", "উৎস সরান")} onClick={() => linked ? setBlocked(entry.id) : change({ income: removeAt(facts.income, i) })}>×</button>}
         {linked && blocked === entry.id && <p role="status" className={css.incomeNote}>{t("To remove this source, remove its tax payment first.", "এই উৎস সরাতে আগে এর কাটা Tax সরান।")}</p>}
         {reviewOnlyIncome.has(entry.kind) && <p className={css.notice}>{t("This source needs separate tax review. Entering an amount will pause the annual estimate; this planner cannot calculate this source yet.", "এই উৎসের জন্য আলাদা কর পর্যালোচনা প্রয়োজন। অঙ্ক দিলে বার্ষিক হিসাব থামবে; পরিকল্পক এখনো এই উৎসের কর হিসাব করতে পারে না।")}</p>}
       </article>;
     })}
-      {chips.filter(([source]) => cardSources.has(source)).map(([source, en, bn]) => <button type="button" key={source} className={look.addSource} aria-label={"+ " + t(en, bn)} disabled={facts.income.length >= 100} onClick={() => add(source)}>{moneyPicture(incomePictures[source])}{t(en, bn)}</button>)}
+      <section className={look.source + " " + look.another} aria-label={t("Another source", "অন্য উৎস")}>
+        <header><IconBox name="add" /><div><h3>{t("Another source", "অন্য উৎস")}</h3></div></header>
+        <div className={look.pick}><Select label={t("Source to add", "যোগ করার উৎস")} value={kind} options={incomeOptions(t)} onChange={setKind} />
+          <button type="button" className={look.addButton} aria-label={t("Add income", "আয় যোগ করুন")} disabled={facts.income.length >= 100} onClick={() => add(kind)}>+ {t("Add", "যোগ")}</button></div>
+        {reviewOnlyIncome.has(kind) && <p role="status" className={css.notice}>{t("Separate review required: this source is not calculated by the planner. Adding it will pause your estimate until it is reviewed or removed.", "আলাদা পর্যালোচনা প্রয়োজন: পরিকল্পক এই উৎসের কর হিসাব করে না। এটি যোগ করলে পর্যালোচনা বা সরানো পর্যন্ত হিসাব থামবে।")}</p>}
+      </section>
     </div>
-    <div className={look.under}>{chips.filter(([source]) => !cardSources.has(source)).map(([source, en, bn]) => <button type="button" key={source} className={look.link} disabled={facts.income.length >= 100} onClick={() => add(source)}>+ {t(en, bn)}</button>)}
-      <button type="button" className={look.link} aria-expanded={allSources} onClick={() => setAllSources(!allSources)}>{t("See all sources", "সব উৎস দেখুন")}</button></div>
-    {allSources && <><div className={css.sourceAdd}><Select label={t("Source to add", "যোগ করার উৎস")} value={kind} options={incomeOptions(t)} onChange={setKind} />
-      <Button disabled={facts.income.length >= 100} onClick={() => add(kind)}>{t("Add income", "আয় যোগ করুন")}</Button></div>
-    {reviewOnlyIncome.has(kind) && <p role="status" className={css.notice}>{t("Separate review required: this source is not calculated by the planner. Adding it will pause your estimate until it is reviewed or removed.", "আলাদা পর্যালোচনা প্রয়োজন: পরিকল্পক এই উৎসের কর হিসাব করে না। এটি যোগ করলে পর্যালোচনা বা সরানো পর্যন্ত হিসাব থামবে।")}</p>}</>}
   </div>;
 }
 
@@ -358,10 +385,12 @@ export function InvestmentFields({ entry, path, selected, locale, update, scenar
     {(entry.category === "approved_donation" || entry.category === "zakat") && <Select label={t("Approved recipient", "অনুমোদিত প্রাপক")} path={path + ".approval_id"} value={entry.approval_id ?? ""} onChange={(v) => update({ ...entry, approval_id: v || null })} options={[["", t("Choose a recipient", "প্রাপক বেছে নিন")], ...selected.rules.donation_approvals.filter((a) => a.category === entry.category).map((a) => [a.id, locale === "bn" ? a.label_bn : a.label_en] as const)]} />}
   </div>;
 }
-export function InvestmentsStep({ facts, change, selected, locale, base, focusPath, onEditStep }: FormProps) {
+export function InvestmentsStep({ facts, change, selected, locale, base, focusPath, onEditStep, filing, onFiling }: FormProps) {
   const t = translator(locale), categories = categoryOptions(selected, locale);
   const openPayments = () => onEditStep?.(3), capped = base?.investments.filter((line) => hasMoney(line.excluded_amount)) ?? [];
-  const totalSelected = facts.investmentMode === "aggregate";
+  // The types stand open unless a total was typed. An untouched total counts as nothing yet.
+  const [asTotal, setAsTotal] = useState(() => /[^0.,\s]/.test(facts.aggregate) || Object.values(facts.categoryAmounts ?? {}).some(hasMoney));
+  const totalSelected = facts.investmentMode === "aggregate" && asTotal;
   const verified = facts.investmentMode === "itemized";
   const amounts = facts.categoryAmounts ?? {};
   const editorRoot = useRef<HTMLDivElement>(null);
@@ -385,7 +414,6 @@ export function InvestmentsStep({ facts, change, selected, locale, base, focusPa
     });
     return () => cancelAnimationFrame(frame);
   }, [facts.investments]);
-  function chooseAmounts() { change({ investmentMode: "categories" }); }
   const eligible = categories.filter(([category]) => selected.investment_policies.some((policy) => policy.category === category && policy.policy !== "excluded" && policy.policy !== "needs_review"));
   const common = new Set(["dps", "life_insurance", "savings_certificate", "government_security", "recognized_pf", "government_pf", "listed_security", "fund_unit_etf"]);
   const lead = eligible.filter(([category]) => common.has(category));
@@ -401,16 +429,18 @@ export function InvestmentsStep({ facts, change, selected, locale, base, focusPa
   const categoryTile = ([category, label]: readonly [string, string]) => {
     const policy = selected.investment_policies.find((item) => item.category === category)!;
     const cap = policy.cap_group === "dps" ? selected.rules.dps_cap : policy.cap_group === "government_securities" ? selected.rules.government_securities_cap : null;
-    const picture = category === "dps" ? "dps" : category === "savings_certificate" || category === "government_security" ? "sanchayapatra" : category === "listed_security" || category === "fund_unit_etf" ? "stock" : undefined;
-    const emoji = category.includes("insurance") ? "🛡️" : category.includes("pf") || category.includes("pension") ? "🧾" : category.includes("donation") || category === "zakat" ? "🤲" : "💰";
-    return <article key={category} aria-label={label} className={look.source + (hasMoney(amounts[category] ?? "") ? " " + look.sourceOn : "")}>
-      <header>{picture ? moneyPicture(picture) : <span className={look.emoji} aria-hidden="true">{emoji}</span>}<h3>{label}</h3></header>
+    return <article key={category} aria-label={label} className={look.source + " " + look.tile + (hasMoney(amounts[category] ?? "") ? " " + look.sourceOn : "")}>
+      <header><IconBox name={investmentIcon(category)} /><div><h3>{label}</h3>{cap && <small>{t("Shared cap ", "সম্মিলিত সীমা ")}{bdt(cap, locale)}</small>}</div></header>
       <Input money moneyLocale={locale} placeholder="0" label={t("Annual eligible amount", "বার্ষিক যোগ্য অঙ্ক")} ariaLabel={label + " · " + t("Annual eligible amount", "বার্ষিক যোগ্য অঙ্ক")} path={"planning-investments." + category} value={amounts[category] ?? ""} onChange={(amount) => { change({ investmentMode: "categories", categoryAmounts: { ...amounts, [category]: amount } }); }} tooltipLabel={label + t(" eligibility", " যোগ্যতা")} tooltip={cap ? (category === "dps" ? t("Your entered DPS amount counts up to the shared yearly cap: ", "আপনার দেওয়া DPS-এর অঙ্ক সম্মিলিত বার্ষিক সীমা পর্যন্ত ধরা হয়: ") : t("Shared yearly cap: ", "সম্মিলিত বার্ষিক সীমা: ")) + bdt(cap, locale) : t("Enter the eligible portion after the category's legal conditions, for the active income period. This is a planning assumption, not a verified filing claim.", "সক্রিয় আয়কালের জন্য শ্রেণির আইনি শর্তের পর যোগ্য অংশ দিন। এটি পরিকল্পনার ধারণা, যাচাইকৃত রিটার্ন দাবি নয়।")} />
-      {cap && <span className={css.tileCap}>{t("Shared cap ", "সম্মিলিত সীমা ")}{bdt(cap, locale)}</span>}
     </article>;
   };
   return <div className={css.investmentLayout} ref={editorRoot}>
-    <div className={look.hint}><h2 id="tax-v2-form-heading" tabIndex={-1}>{t("What you invested from July to June", "জুলাই থেকে জুনে যা Invest করেছেন")}</h2><Description>{t("For annual planning, enter eligible yearly amounts directly. DPS and government-security shared caps are applied automatically. For insurance, PF and approved donations, use the eligible portion after their conditions. Individual details can check eligibility for this annual estimate.", "বার্ষিক পরিকল্পনায় সরাসরি যোগ্য বার্ষিক অঙ্ক দিন। ডিপিএস ও সরকারি সিকিউরিটিজের সম্মিলিত সীমা স্বয়ংক্রিয়ভাবে প্রযোজ্য হবে। বীমা, পিএফ ও অনুমোদিত অনুদানে শর্তের পর যোগ্য অংশ দিন। এই বার্ষিক হিসাবের যোগ্যতা যাচাই করতে পৃথক জমার বিবরণ দেওয়া যায়।")}</Description></div>
+    <div className={look.between}><div className={look.hint}><h2 id="tax-v2-form-heading" tabIndex={-1}>{t("What you invested from July to June", "জুলাই থেকে জুনে যা Invest করেছেন")}</h2><Description>{t("For annual planning, enter eligible yearly amounts directly. DPS and government-security shared caps are applied automatically. For insurance, PF and approved donations, use the eligible portion after their conditions. Individual details can check eligibility for this annual estimate.", "বার্ষিক পরিকল্পনায় সরাসরি যোগ্য বার্ষিক অঙ্ক দিন। ডিপিএস ও সরকারি সিকিউরিটিজের সম্মিলিত সীমা স্বয়ংক্রিয়ভাবে প্রযোজ্য হবে। বীমা, পিএফ ও অনুমোদিত অনুদানে শর্তের পর যোগ্য অংশ দিন। এই বার্ষিক হিসাবের যোগ্যতা যাচাই করতে পৃথক জমার বিবরণ দেওয়া যায়।")}</Description></div>
+      <div className={look.segments} role="group" aria-label={t("How to enter it", "কীভাবে লিখবেন")}>
+        <button type="button" aria-pressed={!totalSelected && !verified} onClick={() => { setAsTotal(false); if (totalSelected || verified) change({ investmentMode: "categories" }); }}>{t("By type", "ধরন ধরে")}</button>
+        <button type="button" aria-pressed={totalSelected} onClick={() => { setAsTotal(true); if (facts.investmentMode !== "aggregate") change({ investmentMode: "aggregate" }); }}>{t("One total", "এক অঙ্কে")}</button>
+        {categories.length > 0 && <button type="button" aria-pressed={verified} onClick={() => { if (!verified) change({ investmentMode: "itemized" }); }}>{t("Each payment", "প্রতিটি জমা")}</button>}
+      </div></div>
     {verified && <p className={css.investmentCaption}>{t("These individual payment details are used for this estimate. Your simple category amounts remain saved separately.", "এই হিসাবে পৃথক পরিশোধের বিবরণ ব্যবহার হচ্ছে। সহজ শ্রেণিভিত্তিক অঙ্ক আলাদাভাবে রাখা আছে।")}</p>}
     {totalSelected ? <div className={look.fields + " " + look.pair}><Aggregate facts={facts} change={change} t={t} locale={locale} detailed /></div> : !verified ? <>
       <div className={look.cards} aria-label={t("Investment categories", "বিনিয়োগের শ্রেণি")}>{shown.map(categoryTile)}</div>
@@ -419,13 +449,6 @@ export function InvestmentsStep({ facts, change, selected, locale, base, focusPa
         <div className={look.cards}>{more.map(categoryTile)}</div>
       </details>}
     </> : null}
-    <div className={look.under}>
-      <button type="button" className={look.link} onClick={() => change({ investmentMode: totalSelected ? "categories" : "aggregate" })}>{totalSelected ? "+ " + t("Enter by type", "ধরন ধরে লিখুন") : "← " + t("Enter one total", "এক অঙ্কে লিখুন")}</button>
-      {!totalSelected && !verified && categories.length > 0 && <button type="button" className={look.link} onClick={() => change({ investmentMode: "itemized" })}>{facts.investments.length ? t("Use saved payment details", "আগের পরিশোধের তথ্য ব্যবহার করুন") : t("Enter individual payment details", "পৃথক পরিশোধের তথ্য দিন")}</button>}
-      {selected.identity.supports_settlement && <button type="button" className={look.link} onClick={openPayments}>{t("Other Tax payments and filing date", "অন্য Tax পরিশোধ ও রিটার্নের তারিখ")}</button>}
-      {verified && <button type="button" className={look.link} onClick={chooseAmounts}>{t("Enter category amounts instead", "ধরন অনুযায়ী অঙ্ক দিন")}</button>}
-    </div>
-    {selected.identity.supports_settlement && <QuickTaxCut facts={facts} change={change} selected={selected} locale={locale} openPayments={openPayments} />}
     {(facts.investments.length > 0 || verified) && <details className={css.scopedDisclosure} open={verified || focusPath?.startsWith("investments.entries")}><summary>{t("Saved payment details", "আগের পরিশোধের তথ্য")}{facts.investments.length ? " · " + facts.investments.length : ""}</summary><p className={css.scopeNote}>{t("Check dates, insurance, PF and recipient conditions for the annual estimate. Only these payment details count while this saved method is active.", "বার্ষিক হিসাবের জন্য তারিখ, বীমা, PF ও প্রাপকের শর্ত যাচাই করুন। আগের এই পদ্ধতি সক্রিয় থাকলে শুধু এই পরিশোধের তথ্য ধরা হয়।")}</p>
 
       <div className="wealth-tax-investment-list">
@@ -437,6 +460,7 @@ export function InvestmentsStep({ facts, change, selected, locale, base, focusPa
       <div><Button disabled={!categories.length || facts.investments.length >= 100} onClick={() => change({ investmentMode: "itemized", investments: [...facts.investments, investmentEntry(categories[0][0], newId("investment"))] })}>{t("Add contribution", "জমা যোগ করুন")}</Button></div>
     </details>}
     {capped.length > 0 && <div className={css.stack} aria-label={t("Counted investment amounts", "হিসাবে ধরা বিনিয়োগ")}><h3>{t("Entered → Counted", "দেওয়া অঙ্ক → হিসাবে ধরা অঙ্ক")}</h3>{capped.map(line => <p className={css.scopeNote} key={line.id}>{categories.find(([key])=>key===line.category)?.[1] ?? line.category}: {bdt(line.entered_amount,locale)} → {bdt(line.eligible_amount,locale)}{hasMoney(line.excluded_amount) && <> · {t("Excluded ", "বাদ ")}{bdt(line.excluded_amount,locale)} · {line.reason_codes.map(code=>guidanceText({message_id:code,field_path:null},locale)).join(" · ")}</>}</p>)}</div>}
+    {selected.identity.supports_settlement && <QuickTaxCut detailed facts={facts} change={change} selected={selected} locale={locale} filing={filing} onFiling={onFiling} openPayments={openPayments} />}
     <details className={css.scopedDisclosure} open={facts.deductions.length > 0}><summary>{t("CZM donation deduction", "CZM অনুদান: আয় থেকে বাদ")}</summary><Description>{t("Enter eligible bank transfers here. Do not also include them in investments.", "যোগ্য ব্যাংক ট্রান্সফার এখানে দিন। একই অঙ্ক বিনিয়োগেও দেবেন না।")}</Description>
     {facts.deductions.length > 0 && <Tri t={t} label={t(...coverageNames.other_part2_donation_claims)} path="coverage.other_part2_donation_claims" value={facts.coverage.other_part2_donation_claims} onChange={(other_part2_donation_claims) => change({ coverage: { ...facts.coverage, other_part2_donation_claims } })} />}
     {facts.deductions.map((entry, i) => {

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { calculateTax } from "./api";
 import type { TaxBreakdown, TaxRequest, TaxResult } from "./contracts";
-import { bdt, translator } from "./fields";
+import { taka, translator } from "./fields";
 import { usableBase } from "./planner-template";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
@@ -46,9 +46,9 @@ export function TaxGuideExample({ locale, base, request, date, playingAt, onPend
   const slider = rail?.querySelector("input");
   const percent = Math.min(100, 100 * amount / Number(slider?.max || amount));
   return <>{createPortal(<section className="tax-guide-comparison">
-    <header><strong>{t("Example", "পরীক্ষামূলক হিসাব")}</strong>{ready && <span>{t("Current annual tax", "বর্তমান বার্ষিক কর")} · {bdt(result!.base.annual_liability!, locale)}</span>}</header>
+    <header><strong>{t("Example", "পরীক্ষামূলক হিসাব")}</strong>{ready && <span>{t("Current annual tax", "বর্তমান বার্ষিক কর")} · {taka(result!.base.annual_liability!, locale)}</span>}</header>
     {ready ? <dl>{values.map((value, i) => <div key={labels[i]}>
-      <dt>{labels[i]}</dt><dd>{bdt(value, locale)}</dd></div>)}</dl> :
+      <dt>{labels[i]}</dt><dd>{taka(value, locale)}</dd></div>)}</dl> :
       <p role="status">{pending ? t("Calculating example…", "উদাহরণের হিসাব চলছে…") : usableBase(base) && base?.rebate.potential_additional_tax_saving != null && !possible
         ? t("Extra eligible investment gives no further tax saving with these figures.", "এই হিসাবে অতিরিক্ত রেয়াতযোগ্য বিনিয়োগে আর কর সাশ্রয় হবে না।")
         : t("The example needs a current estimate and an available comparison.", "উদাহরণ দেখতে বর্তমান হিসাব ও তুলনার ফল প্রয়োজন।")}</p>}

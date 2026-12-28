@@ -60,7 +60,7 @@ export type EstimatePresentation = {
 export function EstimateState({ locale, provenance = "personal", freshness = "current" }: EstimatePresentation & { locale: AppLocale }) {
   const t = translator(locale);
   return <p className={dialogCss.estimateState}>
-    {provenance === "example" ? t("Example · based on ৳9,00,000 yearly salary", "নমুনা · বছরে ৯ লাখ টাকা বেতন ধরে") : provenance === "restored" ? t("Restored estimate", "ফিরিয়ে আনা হিসাব") : t("Your current facts", "আপনার বর্তমান তথ্য")}
+    {provenance === "example" ? t("Example · based on ৳10,00,000 yearly salary and ৳1,00,000 Investment", "নমুনা · বছরে ১০ লাখ টাকা বেতন আর ১ লাখ টাকা Investment ধরে") : provenance === "restored" ? t("Restored estimate", "ফিরিয়ে আনা হিসাব") : t("Your current facts", "আপনার বর্তমান তথ্য")}
     {freshness === "updating" ? t(" · Previous estimate · updating", " · আগের হিসাব · হালনাগাদ হচ্ছে") : freshness === "last" ? t(" · Last calculated", " · শেষ হিসাব করা ফল") : ""}
   </p>;
 }
@@ -92,9 +92,10 @@ export function TaxHero({ locale, identity }: { locale: AppLocale; identity?: Ye
   const t = translator(locale), [from, to] = identity?.assessment_year.split("-") ?? [];
   const digits = (value: string) => locale === "bn" ? value.replace(/\d/g, (digit) => "০১২৩৪৫৬৭৮৯"[Number(digit)]) : value;
   return <header className={css.hero} data-guide="tax-planner-year">
-    <div><span className={css.kicker}>{t("Bangladesh", "বাংলাদেশ")}{from && " / " + digits(from + "–" + to)}</span>
+    <div><span className={css.badge}>{t("Bangladesh", "বাংলাদেশ")}{from && " · " + t("Tax year ", "করবর্ষ ") + digits(from + "–" + to)}</span>
       <h1 id="tax-planner-title">{getWealthToolsLanguage(locale).tax.title}</h1>
-      <p>{t("See your Tax, then see how much of it you can keep.", "আপনার Tax দেখুন, তারপর কতটা বাঁচাতে পারেন দেখুন।")}</p></div>
+      <p>{t("Know your Tax. Keep more of it.", "Tax কত জানুন, কতটা বাঁচবে দেখুন।")}</p>
+      <ul className={css.perks}><li>{t("No Tax forms", "Tax form লাগবে না")}</li><li>{t("No uploads", "কোনো upload নেই")}</li><li>{t("Plain language", "সহজ ভাষায়")}</li></ul></div>
     <img src="/wealth/tax-hero/tax-investment-folio.webp" alt="" width="600" height="440" />
   </header>;
 }

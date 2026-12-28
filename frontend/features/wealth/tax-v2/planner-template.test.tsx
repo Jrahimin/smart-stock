@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaxBreakdown, TaxResult } from "./contracts";
 import { buildTaxRequest, initialFacts, incomeEntry } from "./facts";
 import { ScenarioForm } from "./scenario-form";
-import { ProfileStep, InvestmentsStep, CreditsStep, IncomeStep } from "./planner-form";
+import { FilingTime, ProfileStep, InvestmentsStep, CreditsStep, IncomeStep, QuickTaxCut } from "./planner-form";
+import { nearestStop, nextStop, sliderMarks } from "./investment-slider";
 import { PlannerResults } from "./planner-results";
 import { subtractMoney, TaxHero, TaxJourney, TaxSnapshot } from "./planner-template";
 import { RebateDetails } from "./rebate-details";
@@ -39,7 +40,6 @@ describe("QA repair guardrails", () => {
     facts.income = [bank];
     render(<IncomeStep facts={facts} change={change} selected={selected} locale="en" />);
     fireEvent.click(screen.getByRole("button", { name: "Source details" }));
-    fireEvent.click(screen.getByRole("button", { name: "See all sources" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Source to add" }), { target: { value: "foreign" } });
     expect(screen.getByText(/Separate review required:/)).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: "Expense amount" }), { target: { value: "2000" } });
@@ -50,7 +50,6 @@ describe("QA repair guardrails", () => {
 
   it.each(["en", "bn"] as const)("discloses all eight review-only sources before entry in %s", (locale) => {
     render(<IncomeStep facts={initialFacts()} change={vi.fn()} selected={selected} locale={locale} />);
-    fireEvent.click(screen.getByRole("button", { name: locale === "en" ? "See all sources" : "সব উৎস দেখুন" }));
     const source = screen.getByRole("combobox", { name: locale === "en" ? "Source to add" : "যোগ করার উৎস" });
     for (const kind of ["foreign", "conditional_exemption", "property_gain", "precious_metal_gain", "partnership_or_aop", "final_tax", "restricted_tax", "unclassified"]) {
       fireEvent.change(source, { target: { value: kind } });
@@ -123,19 +122,19 @@ afterEach(cleanup);
 describe("restored tax presentation", () => {
   it("names the year and leaves the numbers to the Snapshot", () => {
     const { container, rerender } = render(<TaxHero locale="en" identity={selected.identity} />);
-    expect(screen.getByText("Bangladesh / 2027–28")).toBeVisible();
+    expect(screen.getByText("Bangladesh · Tax year 2027–28")).toBeVisible();
     expect(container).not.toHaveTextContent("৳");
     expect(container.querySelector('img[src="/wealth/tax-hero/tax-investment-folio.webp"]')).toHaveAttribute("alt", "");
     rerender(<TaxHero locale="bn" identity={selected.identity} />);
-    expect(screen.getByText("বাংলাদেশ / ২০২৭–২৮")).toBeVisible();
+    expect(screen.getByText("বাংলাদেশ · করবর্ষ ২০২৭–২৮")).toBeVisible();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tax Planner");
   });
   it.each(cases)("reconciles the journey at eligible investment $eligible", (item) => {
     render(<TaxJourney result={{ ...baseline, base: checkpoint(item) }} locale="en" />);
     const amount = (label: string) => Number(screen.getByText(label).parentElement!.querySelector("b")!.textContent!.replace(/[^\d.]/g, ""));
     expect(amount("Before rebate")).toBe(20000);
-    expect(amount("Before rebate") - amount("Rebate for investing")).toBeCloseTo(Number(item.liability), 2);
-    expect(amount("Annual Tax")).toBeCloseTo(Number(item.liability), 2);
+    expect(Math.abs(amount("Before rebate") - amount("Rebate for investing") - Number(item.liability))).toBeLessThan(1);
+    expect(amount("Annual Tax")).toBe(Math.round(Number(item.liability)));
   });
 
   it("explains statutory versus usable rebate", () => {
@@ -145,7 +144,7 @@ describe("restored tax presentation", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Usable tax reduction");
   });
 
-  it("shows an ordinary salary in three cards and explains one only when asked", () => {
+  it("shows an ordinary salary in three open cards and explains a deduction beside it", () => {
     const base = { ...baseline.base, income: [
       { id: "salary", kind: "private_employment", classification: "ordinary", entered_amount: "900000", excluded_amount: "0", deductible_amount: "300000", taxable_amount: "600000", special_tax: "0", reason_codes: [] },
       { id: "other", kind: "ordinary_other", classification: "ordinary", entered_amount: "0", excluded_amount: "0", deductible_amount: "0", taxable_amount: "0", special_tax: "0", reason_codes: [] },
@@ -155,9 +154,9 @@ describe("restored tax presentation", () => {
     expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent("৳9,00,000");
     expect(cards[0]).not.toHaveTextContent("One third of salary");
-    fireEvent.click(within(cards[0]).getByRole("button"));
-    expect(cards[0]).toHaveTextContent("One third of salary");
-    expect(cards[0]).not.toHaveTextContent("home rent");
+    fireEvent.click(within(cards[0]).getByRole("button", { name: "About deductions" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("One third of salary");
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("home rent");
   });
 
   it("uses the compact senior card without an extra age action", () => {
@@ -220,14 +219,17 @@ describe("restored tax presentation", () => {
     expect(screen.queryByText("full saving reached")).not.toBeInTheDocument();
   });
 
-  it("shows a comparison only when it is given one, and switches back to now", () => {
-    const view = render(<TaxJourney result={baseline} locale="en" />);
+  it("adds the tried Investment to the last card and leaves today's figures alone", () => {
+    const today = { ...baseline, base: { ...baseline.base, income: [{ id: "salary", kind: "private_employment", classification: "ordinary", entered_amount: "900000", excluded_amount: "0", deductible_amount: "300000", taxable_amount: "600000", special_tax: "0", reason_codes: [] }] } };
+    const view = render(<TaxJourney result={today} locale="en" />);
     expect(screen.getByText("Annual Tax").parentElement).toHaveTextContent("৳20,000");
-    expect(screen.getByRole("button", { name: "With Investment" })).toBeDisabled();
-    view.rerender(<TaxJourney result={baseline} locale="en" plan={checkpoint(cases[2])} />);
-    expect(screen.getByText("Tax with Investment").parentElement).toHaveTextContent("৳5,000");
-    fireEvent.click(screen.getByRole("button", { name: "Now" }));
-    expect(screen.getByText("Annual Tax").parentElement).toHaveTextContent("৳20,000");
+    expect(screen.queryByText("Tax after investing")).not.toBeInTheDocument();
+    view.rerender(<TaxJourney result={today} locale="en" plan={checkpoint(cases[2])} extra="150000" />);
+    expect(screen.getByText("Tax now").parentElement).toHaveTextContent("৳20,000");
+    expect(screen.getByText("If you invest ৳1,50,000 more").parentElement).toHaveTextContent("− ৳15,000");
+    expect(screen.getByText("Tax after investing").parentElement).toHaveTextContent("৳5,000");
+    expect(screen.getByText(/^Tax rate/).textContent).toMatch(/%\s*→\s*[\d.]+%/);
+    expect(screen.getByRole("region", { name: "Tax journey steps" }).querySelectorAll("[aria-pressed]")).toHaveLength(0);
   });
 
   it.each(["en", "bn"] as const)("keeps missing facts actionable while collapsing evidence in %s", (locale) => {
@@ -295,7 +297,7 @@ describe("approved step disclosures", () => {
     const facts = initialFacts(), change = vi.fn();
     facts.investmentMode = "categories"; facts.categoryAmounts = {dps:"120000"}; facts.aggregate="50000";
     render(<InvestmentsStep facts={facts} change={change} selected={selected} locale="en"/>);
-    fireEvent.click(screen.getByRole("button", {name:/Enter one total/}));
+    fireEvent.click(screen.getByRole("button", {name:"One total"}));
     expect(change).toHaveBeenCalledWith({investmentMode:"aggregate"});
     expect(facts.categoryAmounts.dps).toBe("120000");
   });
@@ -308,16 +310,25 @@ it("shows the backend counted amount and cap reason without recomputing eligibil
   expect(screen.getByText(/A shared category limit reduced the eligible amount/)).toBeVisible();
 });
 
-it("lists only the sources a person has and offers the common ones as cards", () => {
-  const facts = initialFacts(), change = vi.fn();
-  facts.income = [incomeEntry("private_employment", "job", "900000"), incomeEntry("ordinary_business", "shop", "100000")];
-  render(<IncomeStep facts={facts} change={change} selected={selected} locale="bn"/>);
-  expect(screen.getAllByRole("article")).toHaveLength(2);
+it("keeps every everyday source open in its own place, and fills or empties it without a leftover entry", () => {
+  let facts = initialFacts();
+  facts.income = [incomeEntry("ordinary_business", "shop", "100000"), incomeEntry("private_employment", "job", "900000"), incomeEntry("private_employment", "second", "50000")];
+  function Form() { const [value, setValue] = useState(facts); facts = value; return <IncomeStep facts={value} change={(patch) => setValue({...value,...patch})} selected={selected} locale="bn"/>; }
+  render(<Form/>);
+  const names = () => screen.getAllByRole("article").map((card) => card.getAttribute("aria-label"));
+  const order = ["বেসরকারি চাকরি", "ভাড়া থেকে আয়", "ব্যবসা বা পেশার আয়", "ব্যাংক সুদ", "সরকারি চাকরি", "বেসরকারি চাকরি"];
+  expect(names()).toEqual(order);
   // A source that expects an already taxable figure says so, so a gross amount is not typed by mistake.
-  expect(within(screen.getByRole("article",{name:"ব্যবসা বা পেশার আয়"})).getByRole("textbox",{name:"বছরের করযোগ্য অঙ্ক"})).toBeVisible();
-  expect(screen.queryByRole("button",{name:"+ ব্যবসা"})).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"+ বাসা ভাড়া"}));
-  expect(change.mock.lastCall![0].income[2]).toMatchObject({kind:"ordinary_rent",basis:"gross",amount:""});
+  expect(within(screen.getByRole("article",{name:"ব্যবসা বা পেশার আয়"})).getByRole("textbox",{name:"বছরের করযোগ্য অঙ্ক"})).toHaveValue("১,০০,০০০");
+  const rent = screen.getByRole("textbox",{name:"বছরের মোট ভাড়া"});
+  rent.focus();
+  fireEvent.change(rent,{target:{value:"2"}});
+  expect(rent).toHaveFocus();
+  expect(facts.income[3]).toMatchObject({kind:"ordinary_rent",basis:"gross",amount:"2"});
+  fireEvent.change(rent,{target:{value:""}});
+  expect(rent).toHaveFocus();
+  expect(facts.income).toHaveLength(3);
+  expect(names()).toEqual(order);
 });
 it("explains why a source with linked tax cannot be removed, only when asked", () => {
   const facts = initialFacts(), change = vi.fn();
@@ -332,14 +343,25 @@ it("explains why a source with linked tax cannot be removed, only when asked", (
 it("puts the cursor in the amount of a newly added source", () => {
   function Form() { const [facts, setFacts] = useState(initialFacts); return <IncomeStep facts={facts} change={(patch) => setFacts({...facts,...patch})} selected={selected} locale="en"/>; }
   render(<Form/>);
-  fireEvent.click(screen.getByRole("button",{name:"+ Bank interest"}));
-  expect(within(screen.getByRole("article",{name:"Bank interest"})).getByRole("textbox",{name:"Total annual income"})).toHaveFocus();
+  fireEvent.click(screen.getByRole("button",{name:"Add income"}));
+  expect(within(screen.getByRole("article",{name:"FDR profit"})).getByRole("textbox",{name:"Total annual income"})).toHaveFocus();
 });
 it("shows all eligible category inputs when entering by type", () => {
   const facts=initialFacts();facts.investmentMode="categories";
   render(<InvestmentsStep facts={facts} change={vi.fn()} selected={selected} locale="en"/>);
-  expect(screen.queryByRole("button",{name:/Enter by type/})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"By type"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByRole("textbox",{name:/DPS · Annual eligible amount/})).toBeVisible();
+});
+it("opens on the types until a total was typed, without touching the facts", () => {
+  const facts=initialFacts(),change=vi.fn();facts.aggregate="0";
+  const view=render(<InvestmentsStep facts={facts} change={change} selected={selected} locale="en"/>);
+  expect(screen.getByRole("textbox",{name:/DPS · Annual eligible amount/})).toBeVisible();
+  expect(change).not.toHaveBeenCalled();
+  view.unmount();
+  render(<InvestmentsStep facts={{...facts,aggregate:"50000"}} change={change} selected={selected} locale="en"/>);
+  expect(screen.getByLabelText("Total eligible Investment")).toHaveValue("50,000");
+  fireEvent.click(screen.getByRole("button",{name:"By type"}));
+  expect(change).toHaveBeenCalledWith({investmentMode:"categories"});
 });
 
 it("opens and closes the optional details of a source", () => {
@@ -358,11 +380,11 @@ describe("Investment simulator comparison", () => {
   const scenarioResult: TaxResult = {...baseline, scenario:{breakdown:{...baseline.base,annual_liability:"17000"},eligible_increment:"30000",annual_saving:"3000",settlement_saving:null,limiting_reason:null,is_historical:false}};
   const proposal = {...initialFacts(),scenario:{mode:"confirmed_eligible_total" as const,amount:"30000",contributed_on:"2026-11-05",confirmed_for_year:true as const},scenarioConfirmed:true};
   it("keeps selected saving separate from maximum saving and preserves modal feedback", () => {
-    render(<ScenarioForm facts={proposal} change={vi.fn()} selected={selected} locale="en" asOf="2026-11-05" calculate={vi.fn()} disabled={false} base={baseline.base} result={scenarioResult}/>);
+    render(<ScenarioForm facts={proposal} change={vi.fn()} selected={selected} locale="en" asOf="2026-11-05" calculate={vi.fn()} disabled={false} base={baseline.base} result={scenarioResult} checksOpen/>);
     expect(screen.getByText("You keep").nextElementSibling).toHaveTextContent("৳3,000");
     expect(screen.getByText("Tax after investing").nextElementSibling).toHaveTextContent("৳17,000");
     expect(screen.getByText("of ৳15,000 possible")).toBeVisible();
-    fireEvent.click(screen.getByRole("button",{name:"Date and type checks"}));
+    expect(screen.queryByRole("button",{name:"Date and type checks"})).not.toBeInTheDocument();
     expect(screen.getByText("Tax: ৳20,000 → ৳17,000 · You keep: ৳3,000")).toBeVisible();
   });
   it("uses the same dated proposal for editable amounts and resets only the comparison", () => {
@@ -408,13 +430,13 @@ describe("approved savings-first simulator", () => {
   it("uses the returned additional limit with existing Investments and retains the chosen date", () => {
     const base=checkpoint(cases[0]), change=vi.fn();
     render(<ScenarioForm facts={proposal("30000")} change={change} selected={selected} locale="en" asOf="2026-11-08" calculate={vi.fn()} disabled={false} base={base}/>);
-    fireEvent.click(screen.getByRole("button",{name:"Full"}));
+    fireEvent.click(screen.getByRole("button",{name:"Get full saving"}));
     expect(change).toHaveBeenCalledWith({scenario:{...proposal("30000").scenario,amount:"100000"},scenarioConfirmed:true});
-    expect(screen.getByText("Full saving at ৳1,00,000")).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"৳1,00,000"})).toHaveAttribute("aria-pressed","false");
   });
   it("does not invent a useful limit from the statutory maximum", () => {
     render(<ScenarioForm facts={initialFacts()} change={vi.fn()} selected={selected} locale="en" asOf="2026-11-08" calculate={vi.fn()} disabled={false} base={{...baseline.base,rebate:{...baseline.base.rebate,additional_eligible_investment_for_lowest_usable_liability:null}}}/>);
-    expect(screen.getByRole("button",{name:"Full"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Get full saving"})).toBeDisabled();
     expect(screen.getByText(/saving limit is not available/)).toBeVisible();
   });
   it.each(["en","bn"] as const)("preserves amount replacement, pasted grouping and decimals in %s", locale => {
@@ -424,19 +446,37 @@ describe("approved savings-first simulator", () => {
     fireEvent.focus(input);fireEvent.change(input,{target:{value:locale==="en"?"1,50,000.25":"১,৫০,০০০.২৫"}});
     expect(input).toHaveValue(locale==="en"?"1,50,000.25":"১,৫০,০০০.২৫");
     fireEvent.blur(input);expect(input).toHaveValue(locale==="en"?"1,50,000.25":"১,৫০,০০০.২৫");
-    fireEvent.click(screen.getByRole("button",{name:locale==="en"?"Full":"পুরোটা"}));
+    fireEvent.click(screen.getByRole("button",{name:locale==="en"?"Get full saving":"পুরো সাশ্রয় দেখুন"}));
     expect(input).toHaveValue(locale==="en"?"1,50,000":"১,৫০,০০০");
   });
 });
 
-it("snaps the slider near a quarter, steps by keyboard and never passes the useful limit", () => {
-  const change=vi.fn(),facts={...initialFacts(),scenario:{mode:"confirmed_eligible_total" as const,amount:"149800",contributed_on:"2026-11-05",confirmed_for_year:true as const},scenarioConfirmed:true};
+it("moves in steps of 5,000, jumps to a mark and never passes the useful limit", () => {
+  const change=vi.fn(),facts={...initialFacts(),scenario:{mode:"confirmed_eligible_total" as const,amount:"142300",contributed_on:"2026-11-05",confirmed_for_year:true as const},scenarioConfirmed:true};
   render(<ScenarioForm facts={facts} change={change} selected={selected} locale="en" asOf="2026-11-08" calculate={vi.fn()} disabled={false} base={baseline.base}/>);
-  const amount=()=>change.mock.lastCall![0].scenario.amount;
-  fireEvent.change(screen.getByRole("slider"),{target:{value:"74100"}}); expect(amount()).toBe("75000");
-  fireEvent.change(screen.getByRole("slider"),{target:{value:"20130"}}); expect(amount()).toBe("20000");
-  fireEvent.keyDown(screen.getByRole("slider"),{key:"ArrowRight"}); expect(amount()).toBe("150000");
-  fireEvent.keyDown(screen.getByRole("slider"),{key:"ArrowLeft"}); expect(amount()).toBe("149300");
+  const amount=()=>change.mock.lastCall![0].scenario.amount, slider=screen.getByRole("slider");
+  fireEvent.change(slider,{target:{value:"74100"}}); expect(amount()).toBe("75000");
+  fireEvent.change(slider,{target:{value:"20130"}}); expect(amount()).toBe("20000");
+  fireEvent.keyDown(slider,{key:"ArrowRight"}); expect(amount()).toBe("145000");
+  fireEvent.keyDown(slider,{key:"ArrowLeft"}); expect(amount()).toBe("140000");
+  fireEvent.keyDown(slider,{key:"ArrowRight",shiftKey:true}); expect(amount()).toBe("150000");
+  fireEvent.click(screen.getByRole("button",{name:"5,000 more"})); expect(amount()).toBe("145000");
+  fireEvent.click(screen.getByRole("button",{name:"5,000 less"})); expect(amount()).toBe("140000");
+  fireEvent.click(screen.getByRole("button",{name:"৳50,000"})); expect(amount()).toBe("50000");
+});
+it("marks every 50,000, ends on the exact need and thins out labels that would collide", () => {
+  expect(sliderMarks(156667,900)).toEqual({ticks:[{at:50000,big:true},{at:100000,big:true},{at:150000,big:true}],labels:[0,50000,100000]});
+  const phone=sliderMarks(1000000,320);
+  expect(phone.ticks).toHaveLength(19);
+  expect(phone.labels.length).toBeLessThanOrEqual(4);
+  expect(sliderMarks(10000000,900).ticks.length).toBeLessThan(60);
+  expect(nearestStop(155900,156667)).toBe(156667);
+  expect(nearestStop(151000,156667)).toBe(150000);
+  expect(nearestStop(900,3000)).toBe(0);
+  expect(nextStop(155000,156667,1)).toBe(156667);
+  expect(nextStop(156667,156667,-1)).toBe(155000);
+  expect(nextStop(0,156667,-1)).toBe(0);
+  expect(nextStop(400000,156667,-1)).toBe(156667);
 });
 
 it("shows the full saving as already kept once there is nothing left to add", () => {
@@ -456,8 +496,9 @@ it("folds away the jars when there is no Tax, and says why", () => {
 it("names the saving already earned while there is still more to earn", () => {
   const base: TaxBreakdown = { ...baseline.base, rebate: { ...baseline.base.rebate, effective_tax_reduction: "10000" } };
   render(<ScenarioForm facts={initialFacts()} change={vi.fn()} selected={selected} locale="en" asOf="2026-11-08" calculate={vi.fn()} disabled={false} base={base}/>);
-  expect(screen.getByText("Extra you keep")).toBeVisible();
-  expect(screen.getByText(/Saved so far/)).toHaveTextContent("৳10,000");
+  const reading = screen.getByText("Saved so far").parentElement;
+  expect(reading).toHaveTextContent("Saved so far৳10,000of ৳25,000 possible");
+  expect(document.querySelector('[data-jar="saved"]')).toHaveTextContent("40%");
 });
 
 it("subtracts amounts exactly, also below zero", () => {
@@ -474,7 +515,7 @@ it("shows Tax raised to the minimum as an addition, not a rebate", () => {
 });
 it("keeps the Journey artwork decorative", () => {
  const {container}=render(<TaxJourney result={baseline} locale="en"/>);
- expect(container.querySelectorAll('img[alt=""]')).toHaveLength(3);
+ expect(container.querySelectorAll('article header img[alt=""]')).toHaveLength(3);
 });
 it.each([["updating","Updating…"],["last","Last calculation"]] as const)("labels a %s estimate",(freshness,label)=>{
  render(<TaxJourney result={baseline} locale="en" presentation={{freshness}}/>);
@@ -488,11 +529,11 @@ it("keeps unknown results as dashes and separates special-rate income",()=>{
  expect(screen.getByText("Of this, at its own rate").parentElement).toHaveTextContent("৳15,000");
 });
 
-it("shows rounding as its own line, so the sum adds up",()=>{
+it("shows whole taka, without a line for rounding below one taka",()=>{
  const base={...checkpoint(cases[4]),annual_liability:"5000",rebate:{...checkpoint(cases[4]).rebate,liability_rounding_adjustment:"0.25"}};
  render(<TaxJourney result={{...baseline,base}} locale="en"/>);
- expect(screen.getByText("Rounding").parentElement).toHaveTextContent("+ ৳0.25");
- expect(screen.getByText("Rebate for investing").parentElement).toHaveTextContent("৳15,000.25");
+ expect(screen.queryByText("Rounding")).not.toBeInTheDocument();
+ expect(screen.getByText("Rebate for investing").parentElement).toHaveTextContent(/৳15,000$/);
 });
 it("keeps exemptions and source deductions separate when both exist",()=>{
  const base={...baseline.base,income:[{...baseline.base.income[0],entered_amount:"900000",excluded_amount:"50000",deductible_amount:"250000"}]};
@@ -557,23 +598,34 @@ describe("left to pay", () => {
 
   const windows = [{ start: "2026-10-01", end: "2026-12-31", policy: "neutral" as const, rate: "0", limit: "0" }, { start: "2027-01-01", end: "2027-03-31", policy: "additional_tax" as const, rate: "2", limit: "3000" }];
   const choices = (late: boolean) => windows.map(({ start, end, policy }) => ({ start, end, late: policy === "additional_tax", date: end, selected: late === (policy === "additional_tax") }));
-  const answer = (base: Partial<TaxBreakdown>, late: boolean, onFiling = vi.fn(), locale: "en" | "bn" = "en") => render(<TaxSnapshot locale={locale} rules={{ ...year.rules, filing_windows: windows }}
-    presentation={{ asOf: "2026-11-05" }} filing={choices(late)} onFiling={onFiling} result={{ ...baseline, base: { ...baseline.base, annual_status: "complete", annual_liability: "20000", missing_facts: [], ...base } }} />);
+  const answer = (base: Partial<TaxBreakdown>, locale: "en" | "bn" = "en") => render(<TaxSnapshot locale={locale} rules={{ ...year.rules, filing_windows: windows }}
+    presentation={{ asOf: "2026-11-05" }} result={{ ...baseline, base: { ...baseline.base, annual_status: "complete", annual_liability: "20000", missing_facts: [], ...base } }} />);
 
   it("says which date the amount is for, and what filing on time would cost", () => {
-    const view = answer({ settlement_status: "complete", allowed_credits: "12000", section_173_balance: "8000", filing_adjustment: "0", filing_adjustment_code: "neutral", estimated_payable: "8000", excess_credits: "0" }, false);
-    expect(screen.getByRole("button", { name: "By 31 Dec" })).toHaveAttribute("aria-pressed", "true");
+    const view = answer({ settlement_status: "complete", allowed_credits: "12000", section_173_balance: "8000", filing_adjustment: "0", filing_adjustment_code: "neutral", estimated_payable: "8000", excess_credits: "0" });
     expect(screen.queryByText(/late charge/)).not.toBeInTheDocument();
     view.unmount();
-    answer({ settlement_status: "complete", allowed_credits: "12000", section_173_balance: "8000", filing_adjustment: "3000", filing_adjustment_code: "additional_tax", estimated_payable: "11000", excess_credits: "0" }, true);
+    answer({ settlement_status: "complete", allowed_credits: "12000", section_173_balance: "8000", filing_adjustment: "3000", filing_adjustment_code: "additional_tax", estimated_payable: "11000", excess_credits: "0" });
     expect(screen.getByText("File by 31 Dec 2026 and it is ৳8,000.")).toBeVisible();
   });
 
-  it("offers the filing periods and keeps the savings period to one short line", () => {
-    const onFiling = vi.fn();
-    answer({ settlement_status: "not_requested", estimated_payable: null }, false, onFiling, "bn");
+  it("keeps the savings period to one short line and holds no controls", () => {
+    answer({ settlement_status: "not_requested", estimated_payable: null }, "bn");
     expect(screen.getByText("বার্ষিক Tax").parentElement).toHaveTextContent("৳২০,০০০");
     expect(screen.getByText("জুলাই–জুন")).toBeVisible();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("asks when you will file only beside Tax already cut", () => {
+    const onFiling = vi.fn(), facts = initialFacts();
+    const view = render(<FilingTime facts={facts} filing={choices(false)} onFiling={onFiling} locale="bn" />);
+    expect(view.container).toBeEmptyDOMElement();
+    // A late date that was already picked can still be taken back.
+    view.rerender(<FilingTime facts={facts} filing={choices(true)} onFiling={onFiling} locale="bn" />);
+    expect(screen.getByRole("button", { name: "জানু–মার্চ" })).toHaveAttribute("aria-pressed", "true");
+    view.unmount();
+    facts.credits = [{ id: "quick-tax-cut", kind: "withholding", income_id: "quick-salary", amount: "12000", paid_on: "", assessment_year: "2026-27", qualifying_claim_confirmed: "unknown" }];
+    render(<QuickTaxCut detailed facts={facts} change={vi.fn()} selected={year} locale="bn" filing={choices(false)} onFiling={onFiling} openPayments={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "৩১ ডিসেম্বরের মধ্যে" }));
     expect(onFiling).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "জানু–মার্চ" }));
@@ -584,18 +636,17 @@ describe("left to pay", () => {
 
   it("says no tax is due and how much extra was cut, on time and late", () => {
     const nothing = { annual_liability: "0", income: salary("350000"), allowed_credits: "12000", excess_credits: "12000", section_173_balance: "0", estimated_payable: null };
-    const view = answer({ ...nothing, settlement_status: "complete", estimated_payable: "0", filing_adjustment: "0", filing_adjustment_code: "neutral" }, false);
+    const view = answer({ ...nothing, settlement_status: "complete", estimated_payable: "0", filing_adjustment: "0", filing_adjustment_code: "neutral" });
     expect(screen.getByText("No Tax to pay").parentElement).toHaveTextContent("extra cut ৳12,000");
     view.unmount();
     answer({ ...nothing, settlement_status: "needs_review", filing_adjustment_code: "additional_tax",
-      missing_facts: [{ message_id: "nonpositive_balance_window_review", rule_id: "filing.windows", field_path: "filing.filing_date", values: [] }] }, true);
+      missing_facts: [{ message_id: "nonpositive_balance_window_review", rule_id: "filing.windows", field_path: "filing.filing_date", values: [] }] });
     expect(screen.getByText("No Tax to pay").parentElement).toHaveTextContent("extra cut ৳12,000");
     expect(screen.queryByText(/facts below are reviewed/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "By 31 Dec" })).toBeVisible();
   });
 
   it("asks for income instead of showing a zero before any is entered", () => {
-    answer({ annual_liability: "0", income: salary("0"), allowed_credits: "0", settlement_status: "not_requested", estimated_payable: null }, false);
+    answer({ annual_liability: "0", income: salary("0"), allowed_credits: "0", settlement_status: "not_requested", estimated_payable: null });
     expect(screen.getByText("Annual Tax").parentElement).toHaveTextContent("—Enter your income");
     expect(screen.queryByText("৳0")).not.toBeInTheDocument();
   });
