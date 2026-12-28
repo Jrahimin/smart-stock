@@ -23,3 +23,6 @@ deploy/.deploy-counter-*
 
 # Promo film projects, kept on this machine only
 motion-graphics/
+
+# Marketing plans and pictures stay on this computer (the repository is public)
+marketing/
