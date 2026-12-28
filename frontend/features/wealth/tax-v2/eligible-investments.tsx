@@ -20,7 +20,7 @@ export function EligibleInvestments({ rules, policies, locale }: { rules: RulePa
     if (policy.policy === "approved_recipient") return t("Only qualifying payments to an approved recipient within its approval dates. Check the approval in Detailed.", "অনুমোদনের মেয়াদে অনুমোদিত প্রাপকের যোগ্য জমা। বিস্তারিত অংশে অনুমোদন মিলিয়ে নিন।");
     return t("Qualifying contributions to the recognized or approved scheme. Keep the payment record and check category conditions in Detailed.", "স্বীকৃত বা অনুমোদিত প্রকল্পে যোগ্য জমা। পরিশোধের প্রমাণ রাখুন এবং বিস্তারিত অংশে শ্রেণির শর্ত মিলিয়ে নিন।");
   }
-  return <InfoDialog title={t("What investments qualify?", "কোন বিনিয়োগে রেয়াত পাবেন?")} compact icon="✧">
+  return <InfoDialog title={t("What investments qualify?", "কোন Investment-এ রেয়াত পাবেন?")} icon="✧" link>
     <div className={css.explainHero}><span aria-hidden="true">🌱</span><div><h3>{t("Make each eligible taka count", "যোগ্য প্রতি টাকায় সাশ্রয়ের সুযোগ")}</h3><p>{t("Eligibility comes first. Your actual tax saving also depends on income, rebate limits and minimum tax.", "আগে যোগ্যতা মিলিয়ে নিন। প্রকৃত সাশ্রয় আয়, রেয়াতের সীমা ও ন্যূনতম করের ওপরও নির্ভর করে।")}</p></div></div>
     <div className={css.explainMetrics}>
       <div><small>{t("Eligible investment rate", "যোগ্য বিনিয়োগের হার")}</small><strong>{rules.rebate.investment_rate}%</strong></div>

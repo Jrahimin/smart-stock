@@ -40,7 +40,6 @@
   body:has(.tax-walk[data-stop="1"]) [data-tax-tour-slider], body:has(.tax-walk[data-stop="1"]) [data-tax-tour-example] + [role=status], [data-tax-tour-example]:not(:empty) { width:calc(100% - 425px); min-width:400px; }
 }
 
-.tax-sample-calculate { display:inline-block;background:var(--sidebar);border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:.85rem; }
 
 .tax-walk .tour-handoff [role="timer"] { color:var(--foreground); }
 @media (max-width:760px) {
@@ -71,7 +70,7 @@ html:has(.tax-walk) { overflow-anchor: none; }
 @media (prefers-reduced-motion: reduce) { .tax-walk.tour-dashboard-group { transition: none; } }
 
 
-body:has(.tax-walk[data-stop="0"]:not([data-travel])) :is(.wealth-tax-quick .wealth-form-grid > :first-child input,.tax-quick-sample dl > :first-child) {
+body:has(.tax-walk[data-stop="0"]:not([data-travel])) :is(.wealth-tax-quick .wealth-form-grid > :first-child :has(> input),.tax-quick-sample dl > :first-child) {
   outline: 2px solid #30977d; outline-offset: 2px;
 }
 @media(min-width:761px) { .tax-walk .tour-character { width:128px; max-height:160px; object-fit:contain; } }

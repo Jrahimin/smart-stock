@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendApiError } from "@/lib/api/backend-api-client";
 import { calculateWithRevisionRefresh, issueFromError, issuesFromError, publishTaxDraft } from "./api";
-import { buildTaxRequest, draftKey, incomeEntry, initialFacts, investmentEntry, normalizeMoneyInput, quickSalary, readDraft, writeDraft } from "./facts";
+import { buildTaxRequest, draftKey, incomeEntry, initialFacts, investmentEntry, normalizeMoneyInput, planningDefaults, quickSalary, readDraft, filingChoices, withFilingChoice, writeDraft } from "./facts";
 import { config, previewFixture } from "./test-fixtures";
 import { sourceHref } from "./rule-sources";
 
@@ -76,7 +76,7 @@ describe("tax facts", () => {
     expect(detailed.profile.new_taxpayer_floor).toBe("unknown");
     expect(facts.coverage).toEqual(detailed.coverage);
     const filing = { filing_date: "2026-08-10", return_from_abroad_exception: "no", extension_or_other_exception: "no" } as const;
-    expect(buildTaxRequest({ ...facts, filing }, year, "filing", true).request?.coverage).toEqual(detailed.coverage);
+    expect(buildTaxRequest({ ...facts, filing }, year, "filing", true).request?.coverage).toEqual(quick.coverage);
     facts.coverage.wealth_surcharge = "no";
     facts.coverage.personal_vehicle_advance_tax = "yes";
     facts.profile.new_taxpayer_floor = "no";
@@ -241,5 +241,156 @@ describe("public planning lifecycle regressions", () => {
     expect(invalidated).toHaveBeenCalledOnce();
     if (mode === "refresh-failed") expect(refreshed).not.toHaveBeenCalled(); else expect(refreshed).toHaveBeenCalledWith(next);
     expect(fetchMock).toHaveBeenCalledTimes(mode === "retry-failed" ? 3 : 2);
+  });
+});
+
+describe("ordinary entries never stall the estimate", () => {
+  const build = (facts: ReturnType<typeof initialFacts>) => buildTaxRequest(facts, year, "forward_planning", true);
+
+  it.each([
+    ["bank_interest", { eligible_treatment_confirmed: "yes" }],
+    ["fdr_profit", { eligible_treatment_confirmed: "yes" }],
+    ["dps_profit", { eligible_treatment_confirmed: "yes" }],
+    ["savings_certificate_profit", { eligible_treatment_confirmed: "yes" }],
+    ["domestic_dividend", { eligible_treatment_confirmed: "yes" }],
+    ["government_employment", { ordinary_treatment_confirmed: "yes" }],
+    ["ordinary_rent", { ordinary_treatment_confirmed: "yes" }],
+    ["ordinary_other", { ordinary_treatment_confirmed: "yes" }],
+    ["ordinary_business", { ordinary_treatment_confirmed: "yes", business_type: "ordinary", gross_receipts: "100000" }],
+    ["private_employment", { benefits_valuation_complete: "yes" }],
+    ["listed_gain", { instrument: "listed_share", realized: "yes", qualifying_disposal_confirmed: "yes", sponsor_director_or_placement_holder: "no" }],
+  ] as const)("assumes the usual case for an unanswered %s source without saving it", (kind, expected) => {
+    const facts = initialFacts();
+    facts.income = [incomeEntry(kind, "source", "100000")];
+    const saved = structuredClone(facts.income);
+    expect(build(facts).request!.income[0]).toMatchObject(expected);
+    expect(facts.income).toEqual(saved);
+  });
+
+  it("keeps an explicit unsure or no answer", () => {
+    const facts = initialFacts();
+    facts.income = [{ ...incomeEntry("bank_interest", "interest", "100000") }, { ...incomeEntry("ordinary_rent", "rent", "100000"), ordinary_treatment_confirmed: "no" } as never];
+    facts.answeredPaths = ["income.interest.eligible_treatment_confirmed"];
+    const income = build(facts).request!.income;
+    expect(income[0]).toMatchObject({ eligible_treatment_confirmed: "unknown" });
+    expect(income[1]).toMatchObject({ ordinary_treatment_confirmed: "no" });
+  });
+
+  it("leaves out a just-added source that has no amount yet", () => {
+    const facts = initialFacts();
+    facts.income = [incomeEntry("private_employment", quickSalary, "900000"), incomeEntry("precious_metal_gain", "gold")];
+    const built = build(facts);
+    expect(built.issues).toEqual([]);
+    expect(built.request!.income.map((entry) => entry.id)).toEqual([quickSalary]);
+  });
+
+  it("keeps assumptions and assumes a plain filing when a filing date is added", () => {
+    const facts = initialFacts();
+    facts.income = [incomeEntry("private_employment", quickSalary, "900000")];
+    facts.filing = { filing_date: "2026-11-01", return_from_abroad_exception: "unknown", extension_or_other_exception: "unknown" };
+    facts.credits = [{ id: "record", kind: "withholding", income_id: quickSalary, amount: "12000", paid_on: "2026-06-30", assessment_year: "2026-27", qualifying_claim_confirmed: "unknown" }];
+    const request = build(facts).request!;
+    expect(request.coverage.wealth_surcharge).toBe("no");
+    expect(request.profile.first_return).toBe("no");
+    expect(request.filing).toMatchObject({ return_from_abroad_exception: "no", extension_or_other_exception: "no" });
+    expect(request.credits[0].qualifying_claim_confirmed).toBe("yes");
+    expect(request.credits_completeness).toBe("complete");
+    facts.credits = [];
+    expect(build(facts).request!.credits_completeness).toBe("confirmed_none");
+    facts.answeredPaths = ["profile.first_return", "credits_completeness"];
+    expect(build(facts).request!.profile.first_return).toBe("unknown");
+    expect(build(facts).request!.credits_completeness).toBe("unknown");
+  });
+});
+
+describe("payments and unfinished entries", () => {
+  const windows = [
+    { start: "2026-07-01", end: "2026-09-30", policy: "incentive", rate: "5", limit: "25000" },
+    { start: "2026-10-01", end: "2026-12-31", policy: "neutral", rate: "0", limit: "0" },
+    { start: "2027-01-01", end: "2027-03-31", policy: "additional_tax", rate: "2", limit: "3000" },
+  ] as typeof year.rules.filing_windows;
+  const selected = { ...year, rules: { ...year.rules, filing_windows: windows } };
+  const build = (facts: ReturnType<typeof initialFacts>) => buildTaxRequest(facts, selected, "forward_planning", true);
+  const salaried = () => ({ ...initialFacts(), income: [incomeEntry("private_employment", quickSalary, "900000")] });
+  const payment = (patch = {}) => ({ id: "cut", kind: "withholding" as const, income_id: quickSalary, amount: "12000", paid_on: "", assessment_year: "2026-27" as const, qualifying_claim_confirmed: "unknown" as const, ...patch });
+
+  it("needs only the amount of a tax payment to ask for what is left, filed on time", () => {
+    const facts = { ...salaried(), credits: [payment()] };
+    const { request, issues, skipped } = build(facts);
+    expect(issues).toEqual([]);
+    expect(skipped).toEqual([]);
+    expect(request!.filing).toEqual({ filing_date: "2026-12-31", return_from_abroad_exception: "no", extension_or_other_exception: "no" });
+    expect(request!.credits[0]).toMatchObject({ amount: "12000", paid_on: selected.identity.income_period_end, qualifying_claim_confirmed: "yes" });
+    expect(request!.credits_completeness).toBe("complete");
+    expect(planningDefaults(facts, selected)).toEqual(expect.arrayContaining(["filing.filing_date", "credits.0.paid_on"]));
+    expect(facts.filing).toBeNull();
+  });
+
+  it.each([
+    ["2026-12-31", "2026-12-31"], ["2027-01-01", "2027-01-01"], ["2027-02-10", "2027-02-10"],
+  ])("on %s, assumes filing on %s so a late charge is never left out", (asOf, filed) => {
+    const facts = { ...salaried(), credits: [payment()] };
+    expect(buildTaxRequest(facts, selected, "forward_planning", true, asOf).request!.filing!.filing_date).toBe(filed);
+  });
+
+  it("offers only open filing periods and remembers nothing when filing on time", () => {
+    const facts = salaried(), labels = (asOf: string, of = facts) => filingChoices(of, selected, asOf).map((choice) => [choice.start, choice.date, choice.selected]);
+    const [onTime, late] = filingChoices(facts, selected, "2026-12-28");
+    expect([onTime.selected, onTime.date, late.selected]).toEqual([true, "2026-12-31", false]);
+    const planned = { ...facts, ...withFilingChoice(facts, selected, late) };
+    expect(planned.filing).toMatchObject({ filing_date: late.start });
+    expect(filingChoices(planned, selected, "2026-12-28").find((choice) => choice.selected)!.start).toBe(late.start);
+    expect(withFilingChoice(planned, selected, onTime)).toEqual({ filing: null });
+    // After the deadline nothing is marked until a late period is really counted.
+    expect(labels("2027-01-05").every(([start, , chosen]) => start >= "2027" && !chosen)).toBe(true);
+    expect(labels("2027-01-05")[0][1]).toBe("2027-01-05");
+    expect(labels("2027-01-05", { ...facts, credits: [payment()] })[0][2]).toBe(true);
+  });
+
+  it("does not ask for a balance when there is no payment or filing plan", () => {
+    expect(build(salaried()).request!.filing).toBeNull();
+  });
+
+  it("uses the on-time date while a chosen filing date is still empty", () => {
+    const facts = { ...salaried(), filing: { filing_date: "", return_from_abroad_exception: "unknown" as const, extension_or_other_exception: "unknown" as const } };
+    expect(build(facts).request!.filing!.filing_date).toBe("2026-12-31");
+    facts.filing.filing_date = "2027-01-15";
+    expect(build(facts).request!.filing!.filing_date).toBe("2027-01-15");
+  });
+
+  it("leaves out unfinished entries anywhere in the list and maps results back to the form", () => {
+    const facts = salaried();
+    facts.income = [incomeEntry("fdr_profit", "empty"), ...facts.income, { ...incomeEntry("bank_interest", "bank", "100000"), expenses: [
+      { id: "unsure", kind: "bank_or_finance_charge", amount: "500", qualification: "unknown" }, { id: "sure", kind: "bank_or_finance_charge", amount: "1000", qualification: "yes" },
+    ] } as never];
+    facts.credits = [payment({ amount: "" }), payment({ id: "orphan", income_id: undefined }), payment({ id: "ok" })];
+    facts.deductions = [{ id: "czm", kind: "czm_donation", amount: "10000", paid_on: "2026-01-10", qualified_bank_transfer: "unknown" }];
+    const { request, issues, skipped, formPath } = build(facts);
+    expect(issues).toEqual([]);
+    expect(request!.income.map((row) => row.id)).toEqual([quickSalary, "bank"]);
+    expect(request!.income[0]).toMatchObject({ benefits_valuation_complete: "yes" });
+    expect(request!.income[1]).toMatchObject({ eligible_treatment_confirmed: "yes", expenses: [{ id: "sure" }] });
+    expect(request!.credits.map((row) => row.id)).toEqual(["ok"]);
+    expect(request!.income_deductions).toEqual([]);
+    expect(skipped).toEqual(["income.0.amount", "income.2.expenses.0.qualification", "credits.0.amount", "credits.1.income_id", "income_deductions.0.qualified_bank_transfer"]);
+    expect(formPath("income.1.eligible_treatment_confirmed")).toBe("income.2.eligible_treatment_confirmed");
+    expect(formPath("credits.0")).toBe("credits.2");
+    expect(formPath("filing.filing_date")).toBe("filing.filing_date");
+  });
+
+  it("leaves out an investment payment without a date, but still flags a mistyped amount", () => {
+    const facts = salaried();
+    facts.investmentMode = "itemized";
+    facts.investments = [investmentEntry("dps", "undated", "60000"), investmentEntry("dps", "dated", "50000", "2026-01-10")];
+    expect(build(facts).request!.investments).toMatchObject({ mode: "itemized", entries: [{ id: "dated" }] });
+    facts.credits = [payment({ amount: "12 lakh" })];
+    expect(build(facts).issues).toEqual([{ path: "credits.0.amount" }]);
+  });
+
+  it("takes new rent as the full amount and keeps an older taxable entry as it was", () => {
+    expect(incomeEntry("ordinary_rent", "rent", "420000")).toMatchObject({ basis: "gross" });
+    const facts = salaried();
+    facts.income.push({ ...incomeEntry("ordinary_rent", "old", "315000"), basis: "precomputed_taxable" } as never);
+    expect(build(facts).request!.income[1]).toMatchObject({ basis: "precomputed_taxable", amount: "315000" });
   });
 });

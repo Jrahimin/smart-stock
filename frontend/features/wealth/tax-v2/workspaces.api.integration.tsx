@@ -46,9 +46,9 @@ const fill = (name: string | RegExp, value: string, scope: HTMLElement = documen
 const salary = "Annual salary, including bonuses";
 const ordinary = "Other confirmed ordinary taxable income";
 const annual = "Estimated annual Tax";
-const filingBalance = "Estimated balance at filing";
+const filingBalance = "Left to pay";
 const submitEstimate = () => {
-  if (screen.queryByRole("button", { name: "Apply adjustments" })) { click("Apply adjustments"); return; }
+  if (screen.queryByRole("button", { name: "Show what is left" })) { click("Show what is left"); return; }
   if (!screen.queryByRole("button", { name: "Calculate estimate" })) click("3. Investments");
   click("Calculate estimate");
 };
@@ -95,7 +95,7 @@ function addIncome(kind: Income["kind"], heading: string) {
 }
 
 function requestFiling(date: string) {
-  fireEvent.click(screen.getByLabelText("Estimate the balance at filing"));
+  fireEvent.click(screen.getByLabelText("Choose when you will file"));
   const field = fill("Planned filing date", date);
   fill("Is this your first return?", "no");
   fill("Return from abroad exception applies?", "no");
@@ -321,7 +321,7 @@ describe("tax planner UI with the loopback PostgreSQL API", () => {
     const wealth = scopeQuestions[0];
     expect(screen.getByLabelText(wealth)).toHaveValue("");
     confirmProfile(wealth);
-    click("Optional tax adjustments");
+    click("Tax already cut? See what is left to pay");
     fill("Credit information", "confirmed_none");
     requestFiling("2026-10-01");
     submitEstimate();
@@ -353,7 +353,7 @@ describe("tax planner UI with the loopback PostgreSQL API", () => {
 
     click("Detailed planner");
     confirmProfile();
-    click("Optional tax adjustments");
+    click("Tax already cut? See what is left to pay");
     fill("Credit information", "confirmed_none");
     requestFiling("2026-10-01");
     submitEstimate();
@@ -401,18 +401,18 @@ describe("tax planner UI with the loopback PostgreSQL API", () => {
     fill("Expense amount", "50000", bank);
     fill("Deductible for this source under sections 64–65?", "yes", bank);
 
-    click("Optional tax adjustments");
+    click("Tax already cut? See what is left to pay");
     click("Add tax payment");
     const linkedSource = screen.getByRole("option", { name: "1. Bank interest" }) as HTMLOptionElement;
     fill("Linked income source", linkedSource.value);
     fill("Tax paid", "15000");
-    fill("Payment date", "2026-06-30");
+    fill("Payment date (optional)", "2026-06-30");
     fill("Claim for this assessment year confirmed?", "yes");
     fill("Credit information", "complete");
     const date = requestFiling("2026-08-10");
     expect(date).toHaveAttribute("type", "date");
     click("2. Income");
-    click("Optional tax adjustments");
+    click("Tax already cut? See what is left to pay");
     expect(screen.getByLabelText("Planned filing date")).toHaveValue("2026-08-10");
     submitEstimate();
 
@@ -431,9 +431,9 @@ describe("tax planner UI with the loopback PostgreSQL API", () => {
 
     // The March window adds a fixed 3,000 while the annual liability and credit stay the same.
     if (screen.queryByRole("dialog")) fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    click("Optional tax adjustments");
+    click("Tax already cut? See what is left to pay");
     fill("Planned filing date", "2027-03-03");
-    click("Apply adjustments");
+    click("Show what is left");
     await headline(filingBalance, "BDT 40,500");
     await headline(annual, "BDT 52,500");
   });

@@ -67,7 +67,7 @@ function setup(children: ReactNode) {
 
 const button = (name: string | RegExp) => screen.queryByRole("button", { name }) ?? screen.getByRole("tab", { name });
 
-const salaryLabel = "Yearly private salary including bonuses";
+const salaryLabel = "Yearly private salary with bonus";
 
 beforeEach(() => {
 
@@ -94,9 +94,10 @@ const reveal = (label: string | RegExp) => {
   if (!summary.closest("details")!.open) fireEvent.click(summary);
 };
 const annualCard = () => screen.getByRole("region", { name: /^Current tax estimate/ });
-const journey = () => screen.getByRole("heading", { name: "From income to Tax, in three simple steps" }).closest("section")!;
-const play = () => screen.getByRole("heading", { name: "What If I Invest More?" }).closest("section")!;
-const metric = (label: string) => within(play()).getByText(label).nextElementSibling!;
+const journey = () => screen.getByRole("region", { name: "Tax Journey" });
+const play = () => screen.getByRole("heading", { name: "What if I invest more?" }).closest("section")!;
+const comparison = () => within(play()).getByRole("status", { name: "Investment comparison" });
+const metric = (label: string) => within(comparison()).getByText(label).nextElementSibling!;
 function comparisonResult(req: TaxRequest) {
   const response = result(req);
   if (req.scenario) response.scenario = { breakdown: { ...response.base, annual_liability: "19000" }, eligible_increment: "10000", annual_saving: "1000", settlement_saving: null, limiting_reason: null, is_historical: false };
@@ -111,16 +112,16 @@ describe("public planner", () => {
     setup(<TaxPlannerV2Workspace locale={locale} />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     const bn = locale === "bn";
-    fireEvent.click(button(bn ? "বিস্তারিত হিসাব" : "Detailed planner"));
+    fireEvent.click(button(bn ? "বিস্তারিত" : "Detailed"));
     reveal(bn ? "বিশেষ পরিস্থিতি" : "Special circumstances");
     fireEvent.change(screen.getByLabelText(bn ? "নতুন করদাতার ন্যূনতম করের যোগ্য?" : "Eligible for the new taxpayer minimum?"), { target: { value: "yes" } });
 
     for (const [key, names] of Object.entries(coverageNames)) if (key !== "other_part2_donation_claims") fireEvent.change(screen.getByLabelText(names[bn ? 1 : 0]), { target: { value: "no" } });
     fireEvent.click(button(bn ? "2. আয়" : "2. Income"));
-    fireEvent.click(within(screen.getByRole("article", { name: bn ? "বেসরকারি চাকরি" : "Private employment" })).getByLabelText(bn ? "উৎসের বিস্তারিত তথ্য দিন" : "Add source details"));
+    fireEvent.click(within(screen.getByRole("article", { name: bn ? "বেসরকারি চাকরি" : "Private employment" })).getByRole("button", { name: bn ? "উৎসের বিস্তারিত" : "Source details" }));
     fireEvent.change(screen.getByLabelText(bn ? "চাকরির নগদবহির্ভূত সুবিধার মূল্য নির্ধারণ হয়েছে?" : "All noncash employment benefits valued?"), { target: { value: "yes" } });
-    fireEvent.click(button(bn ? "3. বিনিয়োগ" : "3. Investments"));
-    fireEvent.change(screen.getByLabelText(bn ? "মোট বিনিয়োগ" : "Total Investment"), { target: { value: "40000" } });
+    fireEvent.click(button(bn ? "3. Investment" : "3. Investments"));
+    fireEvent.change(screen.getByLabelText(bn ? "মোট যোগ্য Investment" : "Total eligible Investment"), { target: { value: "40000" } });
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments).toMatchObject({ mode: "confirmed_eligible_total", amount: "40000" }));
     fireEvent.click(await screen.findByRole("button", {name: bn ? "এই হিসাবের ধারণা" : "Assumptions behind this estimate"}));
     const card = screen.getByRole("tooltip");
@@ -137,27 +138,27 @@ describe("public planner", () => {
       return comparisonResult({ ...req, expected_ruleset_revision: "rules-B" });
     });
     const view = setup(<TaxPlannerV2Workspace locale="en" />);
-    await waitFor(() => expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"));
+    await waitFor(() => expect(comparison()).toHaveTextContent("৳20,000"));
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
-    await waitFor(() => expect(metric("Tax with this Investment")).toHaveTextContent("19,000 BDT"));
+    await waitFor(() => expect(metric("Tax after investing")).toHaveTextContent("৳19,000"));
     expect(mocks.calculate).toHaveBeenCalledTimes(2);
     expect(view.queryClient.getQueryData(["tax-planner-v2", "config", "current"])).toEqual(next);
-    expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"); expect(screen.getByRole("slider")).toBeEnabled();
+    expect(comparison()).toHaveTextContent("৳20,000"); expect(screen.getByRole("slider")).toBeEnabled();
   });
 
   it("keeps a normalized base comparable after an explicit default confirmation and an empty category tile", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Detailed planner")); reveal("Special circumstances");
+    fireEvent.click(button("Detailed")); reveal("Special circumstances");
     fireEvent.change(screen.getByLabelText("Is there foreign or treaty income?"), { target: { value: "no" } });
-    expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"); expect(screen.getByRole("slider")).toBeEnabled();
-    fireEvent.click(button("3. Investments")); fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
+    expect(comparison()).toHaveTextContent("৳20,000"); expect(screen.getByRole("slider")).toBeEnabled();
+    fireEvent.click(button("3. Investments")); fireEvent.click(button("+ Enter by type"));
     fireEvent.change(screen.getByLabelText("DPS · Annual eligible amount"), { target: { value: "40000" } });
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments).toMatchObject({ entries: [{ category: "dps", amount: "40000" }] }));
     const counts = mocks.calculate.mock.calls.length;
     fireEvent.click(button("Quick estimate"));
-    fireEvent.change(screen.getByRole("textbox", { name: "Extra eligible Investment" }), { target: { value: "bad" } });
-    expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"); expect(screen.getByRole("slider")).toBeEnabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra Investment" }), { target: { value: "bad" } });
+    expect(comparison()).toHaveTextContent("৳20,000"); expect(screen.getByRole("slider")).toBeEnabled();
     expect(annualCard()).not.toHaveTextContent("Last calculated");
     expect(mocks.calculate.mock.calls.length).toBe(counts);
   });
@@ -168,26 +169,26 @@ describe("public planner", () => {
     mocks.getConfig.mockResolvedValue(available);
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("3. Investments")); fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("3. Investments")); fireEvent.click(button("+ Enter by type"));
     fireEvent.change(screen.getByLabelText("DPS · Annual eligible amount"), { target: { value: "40000" } });
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments).toMatchObject({ entries: [{ category: "dps", amount: "40000" }] }));
 
     expect(screen.getByLabelText("Life insurance · Annual eligible amount")).toHaveValue("");
-    expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"); expect(screen.getByRole("slider")).toBeEnabled();
-    fireEvent.change(screen.getByRole("textbox", { name: "Extra eligible Investment" }), { target: { value: "bad" } });
-    expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"); expect(annualCard()).not.toHaveTextContent("Last calculated");
+    expect(comparison()).toHaveTextContent("৳20,000"); expect(screen.getByRole("slider")).toBeEnabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra Investment" }), { target: { value: "bad" } });
+    expect(comparison()).toHaveTextContent("৳20,000"); expect(annualCard()).not.toHaveTextContent("Last calculated");
   });
 
   it.each(["TAX_CALCULATIONS_SUSPENDED", "TAX_RULES_UNAVAILABLE", "RULESET_CHANGED"])("hides the old current estimate when a comparison discovers %s", async (code) => {
     mocks.calculate.mockImplementation(async (req: TaxRequest) => { if (req.scenario) throw new BackendApiError("Unavailable", 503, code); return result(req); });
     setup(<TaxPlannerV2Workspace locale="en" />);
-    await waitFor(() => expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"));
+    await waitFor(() => expect(comparison()).toHaveTextContent("৳20,000"));
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
-    await waitFor(() => expect(annualCard()).not.toHaveTextContent("BDT 20,000"));
-    expect(screen.queryByRole("heading", { name: "From income to Tax, in three simple steps" })).not.toBeInTheDocument();
-    expect(metric("Current Tax")).toHaveTextContent("—");
-    expect(screen.getByLabelText(salaryLabel)).toHaveValue("900,000");
-    expect(screen.queryByRole("button", { name: /Calculation details and sources/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(annualCard()).not.toHaveTextContent("৳20,000"));
+    expect(screen.queryByRole("heading", { name: /From income to Tax/ })).not.toBeInTheDocument();
+    expect(comparison()).toHaveTextContent("—");
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("9,00,000");
+    expect(screen.queryByRole("button", { name: "Calculation details" })).not.toBeInTheDocument();
   });
 
   it.each(["suspended", "unselected", "retry-failed"])("installs an authoritative rules refresh and drops A on %s", async (mode) => {
@@ -200,17 +201,17 @@ describe("public planner", () => {
       throw new Error("retry unavailable");
     });
     const view = setup(<TaxPlannerV2Workspace locale="en" />);
-    await waitFor(() => expect(metric("Current Tax")).toHaveTextContent("20,000 BDT"));
+    await waitFor(() => expect(comparison()).toHaveTextContent("৳20,000"));
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
     await waitFor(() => expect(view.queryClient.getQueryData(["tax-planner-v2", "config", "current"])).toEqual(next));
-    expect(screen.queryByRole("heading", { name: "From income to Tax, in three simple steps" })).not.toBeInTheDocument();
-    if (mode !== "unselected") expect(annualCard()).not.toHaveTextContent("BDT 20,000");
+    expect(screen.queryByRole("heading", { name: /From income to Tax/ })).not.toBeInTheDocument();
+    if (mode !== "unselected") expect(annualCard()).not.toHaveTextContent("৳20,000");
   });
 
   it("keeps explicit exception uncertainty on the wire without requesting a filing balance", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Detailed planner")); reveal("Special circumstances");
+    fireEvent.click(button("Detailed")); reveal("Special circumstances");
     const field = screen.getByLabelText("Is there foreign or treaty income?");
     expect(field).toHaveValue(""); // Untouched assumption can be changed directly to Not sure.
     fireEvent.change(field, { target: { value: "unknown" } });
@@ -225,9 +226,9 @@ describe("public planner", () => {
     ] }); return result(req); });
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("2. Income"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("2. Income"));
     fireEvent.change(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Total annual income"), { target: { value: source === "local" ? "bad" : "950000" } });
-    if (source === "local") fireEvent.click(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Add source details"));
+    if (source === "local") fireEvent.click(within(screen.getByRole("article", { name: "Private employment" })).getByRole("button", { name: "Source details" }));
     if (source === "local") fireEvent.change(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Verified exempt group insurance included above"), { target: { value: "bad" } });
     fireEvent.click(button("1. Profile"));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Go to the affected field" })).toHaveLength(2));
@@ -244,7 +245,7 @@ describe("public planner", () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     mocks.calculate.mockRejectedValue(new Error("offline"));
-    fireEvent.click(button("Calculate estimate"));
+    fireEvent.submit(screen.getByLabelText(salaryLabel).closest("form")!);
     await waitFor(() => expect(screen.getByText("The estimate could not update. Your entries are preserved.")).toBeVisible());
     expect(screen.queryByText("The proposed comparison is unavailable. Your current estimate is preserved.")).not.toBeInTheDocument();
   });
@@ -258,11 +259,11 @@ describe("public planner", () => {
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
     const [oldRequest, oldSignal] = mocks.calculate.mock.calls[1];
     mocks.auth.user = { id: "account-b", role: "SUPER_ADMIN" }; view.rerender(<TaxPlannerV2Workspace locale="en" />);
-    expect(oldSignal.aborted).toBe(true); expect(screen.getByLabelText(salaryLabel)).toHaveValue("900,000");
+    expect(oldSignal.aborted).toBe(true); expect(screen.getByLabelText(salaryLabel)).toHaveValue("9,00,000");
     await act(async () => finish(result(oldRequest, { annual_liability: "999" })));
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(3));
-    expect(annualCard()).not.toHaveTextContent("BDT 999");
-    expect(screen.getByText(/Sample · BDT 900,000 yearly salary/)).toBeVisible();
+    expect(annualCard()).not.toHaveTextContent("৳999");
+    expect(screen.getByText(/Example: ৳9 lakh yearly salary/)).toBeVisible();
     expect(localStorage.length).toBe(0);
   });
 
@@ -271,20 +272,20 @@ describe("public planner", () => {
     const view = setup(<TaxPlannerV2Workspace locale={locale} />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     const bn = locale === "bn";
-    expect(screen.getByText(/Sample · BDT|নমুনা · বছরে ৯ লাখ টাকা বেতন$/)).toBeVisible();
-    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example · Based|নমুনা হিসাব ·/);
-    fireEvent.click(button(bn ? "বিস্তারিত হিসাব" : "Detailed planner"));
+    expect(screen.getByText(/Example: ৳9 lakh yearly salary|নমুনা: বছরে ৯ লাখ টাকা বেতন/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example|নমুনা হিসাব/);
+    fireEvent.click(button(bn ? "বিস্তারিত" : "Detailed"));
     const steps = screen.getByRole("list", { name: bn ? "বিস্তারিত হিসাবের ধাপ" : "Detailed planner steps" });
     fireEvent.click(within(steps).getAllByRole("button")[2]);
     expect(steps).not.toHaveTextContent("✓");
     expect(within(steps).getAllByRole("button")[1]).not.toHaveAttribute("aria-current");
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
-    expect(screen.getByText(/Sample · BDT|নমুনা · বছরে ৯ লাখ টাকা বেতন$/)).toBeVisible();
-    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example · Based|নমুনা হিসাব ·/);
+    expect(screen.getByText(/Example: ৳9 lakh yearly salary|নমুনা: বছরে ৯ লাখ টাকা বেতন/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example|নমুনা হিসাব/);
     view.rerender(<TaxPlannerV2Workspace locale={bn ? "en" : "bn"} />);
-    expect(screen.getByText(/Sample · BDT|নমুনা · বছরে ৯ লাখ টাকা বেতন$/)).toBeVisible();
-    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example · Based|নমুনা হিসাব ·/);
+    expect(screen.getByText(/Example: ৳9 lakh yearly salary|নমুনা: বছরে ৯ লাখ টাকা বেতন/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Tax Journey" })).toHaveTextContent(/Example|নমুনা হিসাব/);
     expect(mocks.calculate).toHaveBeenCalledTimes(2);
   });
 
@@ -294,25 +295,25 @@ describe("public planner", () => {
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     fireEvent.change(field, { target: { value: "980000" } });
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
-    expect(journey()).toHaveTextContent("Based on your current facts"); expect(screen.queryByText(/Sample · BDT/)).toBeNull();
-    expect(annualCard()).toHaveTextContent("BDT 20,000");
-    fireEvent.click(button("Detailed planner"));
+    expect(journey()).not.toHaveTextContent("Example"); expect(screen.queryByText(/Example: ৳9 lakh/)).toBeNull();
+    expect(annualCard()).toHaveTextContent("৳20,000");
+    fireEvent.click(button("Detailed"));
     fireEvent.click(button("2. Income"));
     expect(within(screen.getByRole("article", { name: "Private employment" })).getByRole("button", { name: "Remove source" })).toBeEnabled();
-    expect(within(screen.getByRole("article", { name: "Business or professional income" })).queryByRole("button", { name: "Remove source" })).toBeNull();
-    expect(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Total annual income")).toHaveValue("980,000");
+    expect(screen.queryByRole("article", { name: "Business or professional income" })).toBeNull();
+    expect(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Total annual income")).toHaveValue("9,80,000");
     fireEvent.click(button("Quick estimate"));
-    expect(screen.getByLabelText(salaryLabel)).toHaveValue("980,000");
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("9,80,000");
     expect(mocks.calculate).toHaveBeenCalledTimes(2);
   });
 
   it("keeps all three Investment representations exclusive and preserves inactive amounts and dated zero records", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await screen.findByLabelText(salaryLabel);
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("3. Investments"));
-    fireEvent.change(screen.getByLabelText("Total Investment"), { target: { value: "80000" } });
+    fireEvent.click(button("Detailed")); fireEvent.click(button("3. Investments"));
+    fireEvent.change(screen.getByLabelText("Total eligible Investment"), { target: { value: "80000" } });
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments).toMatchObject({ mode: "confirmed_eligible_total", amount: "80000" }));
-    fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
+    fireEvent.click(button("+ Enter by type"));
     expect(screen.getByLabelText("DPS · Annual eligible amount")).toHaveValue("");
 
     fireEvent.change(screen.getByLabelText("DPS · Annual eligible amount"), { target: { value: "40000" } });
@@ -321,10 +322,10 @@ describe("public planner", () => {
     fireEvent.change(screen.getByLabelText("Contribution amount"), { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText("Contribution date"), { target: { value: "2026-01-10" } });
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments).toMatchObject({ mode: "itemized", entries: [{ amount: "0", contributed_on: "2026-01-10", qualification: "unknown" }] }));
-    fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
-    expect(screen.getByLabelText("Total Investment")).toHaveValue("80,000");
+    fireEvent.click(button("← Enter one total"));
+    expect(screen.getByLabelText("Total eligible Investment")).toHaveValue("80,000");
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].investments.mode).toBe("confirmed_eligible_total"));
-    fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
+    fireEvent.click(button("+ Enter by type"));
     expect(screen.getByLabelText("DPS · Annual eligible amount")).toHaveValue("40,000");
     fireEvent.click(button(/Enter individual payment details|Use saved payment details/));
     expect(screen.getByLabelText("Contribution date")).toHaveValue("2026-01-10");
@@ -332,20 +333,65 @@ describe("public planner", () => {
     expect(screen.getByText(/These individual payment details are used for this estimate/)).toBeVisible();
   });
 
+  it("keeps the estimate and names a half-filled source, then takes the person to it", async () => {
+    mocks.calculate.mockImplementation(async (req: TaxRequest) => comparisonResult(req));
+    setup(<TaxPlannerV2Workspace locale="en" />);
+    await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
+    fireEvent.click(button("Detailed")); fireEvent.click(button("3. Investments")); fireEvent.click(button("Other Tax payments and filing date"));
+    fireEvent.click(button("Add tax payment"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Close/ }));
+    expect(screen.getByText(/Not counted yet:/)).toHaveTextContent("Tax payment 1 · Amount");
+    expect(annualCard()).toHaveTextContent("৳20,000");
+    fireEvent.click(button("Finish it"));
+    fireEvent.change(await screen.findByLabelText("Tax paid"), { target: { value: "12000" } });
+    await waitFor(() => expect(mocks.calculate.mock.lastCall![0].credits).toMatchObject([{ amount: "12000", income_id: "quick-salary" }]), { timeout: 4000 });
+    expect(screen.queryByText(/Not counted yet:/)).not.toBeInTheDocument();
+  });
+
+  it("counts tax cut from salary in Quick, keeps the filing choice, and drops both cleanly", async () => {
+    mocks.calculate.mockImplementation(async (req: TaxRequest) => comparisonResult(req));
+    setup(<TaxPlannerV2Workspace locale="en" />);
+    await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
+    expect(screen.queryByLabelText("Tax already cut")).not.toBeInTheDocument();
+    fireEvent.click(button("+ Tax already cut from salary?"));
+    const field = screen.getByLabelText("Tax already cut");
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent.change(field, { target: { value: "12000" } });
+    await waitFor(() => expect(mocks.calculate.mock.lastCall![0].credits).toMatchObject([{ amount: "12000", income_id: "quick-salary", kind: "withholding" }]));
+    fireEvent.click(button("Remove tax already cut"));
+    await waitFor(() => expect(mocks.calculate.mock.lastCall![0].credits).toEqual([]));
+    await waitFor(() => expect(button("+ Tax already cut from salary?")).toHaveFocus());
+  });
+
   it("keeps current Tax and Journey on the base and resets only the hypothetical", async () => {
     mocks.calculate.mockImplementation(async (req: TaxRequest) => comparisonResult(req));
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    expect(metric("Additional Tax saving")).toHaveTextContent("0 BDT");
+    expect(screen.queryByText("Tax after investing")).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
-    await waitFor(() => expect(metric("Tax with this Investment")).toHaveTextContent("19,000 BDT"));
-    expect(metric("Additional Tax saving")).toHaveTextContent("1,000 BDT");
-    expect(annualCard()).toHaveTextContent("BDT 20,000");
-    expect(journey()).toHaveTextContent("BDT 20,000");
-    expect(journey()).not.toHaveTextContent("BDT 19,000");
+    await waitFor(() => expect(metric("Tax after investing")).toHaveTextContent("৳19,000"));
+    expect(metric("You keep")).toHaveTextContent("৳1,000");
+    expect(annualCard()).toHaveTextContent("৳20,000");
+    // The Journey follows the comparison, and "Now" always brings back the real figures.
+    expect(within(journey()).getByText("Tax with Investment").parentElement).toHaveTextContent("৳19,000");
+    fireEvent.click(within(journey()).getByRole("button", { name: "Now" }));
+    expect(within(journey()).getByText("Annual Tax").parentElement).toHaveTextContent("৳20,000");
+    expect(journey()).not.toHaveTextContent("৳19,000");
     fireEvent.click(button("Reset"));
-    await waitFor(() => expect(metric("Additional Tax saving")).toHaveTextContent("0 BDT"));
-    expect(screen.getByLabelText(salaryLabel)).toHaveValue("900,000");
+    await waitFor(() => expect(screen.queryByText("Tax after investing")).not.toBeInTheDocument());
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("9,00,000");
+    await waitFor(() => expect(mocks.calculate.mock.lastCall![0].scenario).toBeNull());
+  });
+
+  it("drops the tried extra amount when the salary changes", async () => {
+    mocks.calculate.mockImplementation(async (req: TaxRequest) => comparisonResult(req));
+    setup(<TaxPlannerV2Workspace locale="en" />);
+    await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra Investment" }), { target: { value: "10000" } });
+    await waitFor(() => expect(mocks.calculate.mock.lastCall![0].scenario).not.toBeNull());
+    fireEvent.change(screen.getByLabelText(salaryLabel), { target: { value: "2400000" } });
+    expect(screen.getByRole("textbox", { name: "Extra Investment" })).toHaveValue("0");
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].scenario).toBeNull());
   });
 
@@ -357,33 +403,33 @@ describe("public planner", () => {
     });
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.change(screen.getByRole("textbox", { name: "Extra eligible Investment" }), { target: { value: failure === "amount" ? "-1" : "10000" } });
-    if (failure === "date") { fireEvent.click(button("Date & category checks")); fireEvent.change(screen.getByLabelText("Hypothetical contribution date"), { target: { value: "" } }); fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); }
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra Investment" }), { target: { value: failure === "amount" ? "-1" : "10000" } });
+    if (failure === "date") { fireEvent.click(button("Date and type checks")); fireEvent.change(screen.getByLabelText("Hypothetical contribution date"), { target: { value: "" } }); fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); }
     if (failure.startsWith("api")) await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(metric("Tax with this Investment")).toHaveTextContent("—"));
-    expect(metric("Additional Tax saving")).toHaveTextContent("—");
-    expect(annualCard()).toHaveTextContent("BDT 20,000");
+    await waitFor(() => expect(metric("Tax after investing")).toHaveTextContent("—"));
+    expect(metric("You keep")).toHaveTextContent("—");
+    expect(annualCard()).toHaveTextContent("৳20,000");
     expect(annualCard()).not.toHaveTextContent("Last calculated");
-    expect(journey()).toHaveTextContent("BDT 20,000");
-    fireEvent.click(button(/Calculation details and sources/));
+    expect(journey()).toHaveTextContent("৳20,000");
+    fireEvent.click(button("Calculation details"));
     const help = screen.getByRole("dialog");
-    expect(help).toHaveTextContent("BDT 20,000");
-    expect(help).not.toHaveTextContent("BDT 19,000");
+    expect(help).toHaveTextContent("৳20,000");
+    expect(help).not.toHaveTextContent("৳19,000");
     expect(help).not.toHaveTextContent("Scenario comparison");
   });
 
   it("preserves a fine-tuned date through numeric, shortcut and slider edits", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Date & category checks")); fireEvent.click(button("Customize comparison"));
+    fireEvent.click(button("Date and type checks")); fireEvent.click(button("Customize comparison"));
     fireEvent.change(screen.getByLabelText("Hypothetical contribution date"), { target: { value: "2025-06-01" } });
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    fireEvent.change(screen.getByRole("textbox", { name: "Extra eligible Investment" }), { target: { value: "50000" } });
-    fireEvent.click(button("Date & category checks"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra Investment" }), { target: { value: "50000" } });
+    fireEvent.click(button("Date and type checks"));
     expect(screen.getByLabelText("Hypothetical contribution date")).toHaveValue("2025-06-01");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    fireEvent.click(button(/Set max:/));
-    fireEvent.click(button("Date & category checks"));
+    fireEvent.click(button("Full"));
+    fireEvent.click(button("Date and type checks"));
     expect(screen.getByLabelText("Hypothetical contribution date")).toHaveValue("2025-06-01");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     fireEvent.change(screen.getByRole("slider"), { target: { value: "20000" } });
@@ -393,14 +439,14 @@ describe("public planner", () => {
   it("clears an incompatible category hypothetical when changing the counted Investment method", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("3. Investments")); fireEvent.click(button(/Enter individual payment details|Use saved payment details/));
-    fireEvent.click(button("Date & category checks")); fireEvent.click(button("Customize comparison"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("3. Investments")); fireEvent.click(button("+ Enter by type")); fireEvent.click(button(/Enter individual payment details|Use saved payment details/));
+    fireEvent.click(button("Date and type checks")); fireEvent.click(button("Customize comparison"));
     fireEvent.change(screen.getByLabelText("Scenario basis"), { target: { value: "itemized" } });
     expect(screen.getByLabelText("Contribution date")).toHaveValue("2026-06-30");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    fireEvent.click(screen.getByLabelText("Enter each Investment type separately"));
+    fireEvent.click(button("← Enter one total"));
     expect(screen.getByText(/Category comparison reset/)).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Extra eligible Investment" })).toHaveValue("0");
+    expect(screen.getByRole("textbox", { name: "Extra Investment" })).toHaveValue("0");
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].scenario).toBeNull());
   });
 
@@ -414,9 +460,9 @@ describe("public planner", () => {
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     fireEvent.change(screen.getByRole("slider"), { target: { value: "10000" } });
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
-    expect(metric("Tax with this Investment")).toHaveTextContent("—");
-    expect(metric("Additional Tax saving")).toHaveTextContent("—");
-    expect(annualCard()).toHaveTextContent("BDT 20,000"); expect(journey()).toHaveTextContent("BDT 20,000");
+    expect(metric("Tax after investing")).toHaveTextContent("—");
+    expect(metric("You keep")).toHaveTextContent("—");
+    expect(annualCard()).toHaveTextContent("৳20,000"); expect(journey()).toHaveTextContent("৳20,000");
   });
 
   it("labels retained base values while updating, cancels old requests and hides different-rule results", async () => {
@@ -433,10 +479,10 @@ describe("public planner", () => {
     fireEvent.change(field, { target: { value: "1300000" } });
     expect(signal.aborted).toBe(true);
     await act(async () => finish({ ...result(old), base: { ...result(old).base, annual_liability: "999" } }));
-    expect(annualCard()).not.toHaveTextContent("BDT 999");
+    expect(annualCard()).not.toHaveTextContent("৳999");
     act(() => view.queryClient.setQueryData(["tax-planner-v2", "config", "current"], config("2027-28", "next")));
-    await waitFor(() => expect(annualCard()).not.toHaveTextContent("BDT 20,000"));
-    expect(screen.getByLabelText(salaryLabel)).toHaveValue("1,300,000");
+    await waitFor(() => expect(annualCard()).not.toHaveTextContent("৳20,000"));
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("13,00,000");
   });
 
   it.each(["needs_review", "unsupported"] as const)("withholds a %s result and navigates to a collapsed exception without false completion", async (status) => {
@@ -444,7 +490,7 @@ describe("public planner", () => {
       missing_facts: [{ message_id: "coverage_wealth_surcharge_unknown", rule_id: "scope.wealth_and_vehicle", field_path: "coverage.wealth_surcharge", values: [] }, { message_id: "employment_benefit_valuation_needed", rule_id: "income.employment", field_path: "income.0.benefits_valuation_complete", values: [] }] }));
     setup(<TaxPlannerV2Workspace locale="en" />);
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Edit facts" })).toHaveLength(2));
-    expect(annualCard()).not.toHaveTextContent("BDT 20,000");
+    expect(annualCard()).not.toHaveTextContent("৳20,000");
     fireEvent.click(screen.getAllByRole("button", { name: "Edit facts" })[0]);
     const question = screen.getByLabelText("Could wealth surcharge apply?");
     await waitFor(() => expect(question).toHaveFocus());
@@ -457,13 +503,13 @@ describe("public planner", () => {
   it("preserves a dated zero income and opens its date when an issue targets it", async () => {
     setup(<TaxPlannerV2Workspace locale="en" />);
     await screen.findByLabelText(salaryLabel);
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("2. Income"));
-    fireEvent.click(within(screen.getByRole("article", {name:"Private employment"})).getByLabelText("Add source details"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("2. Income"));
+    fireEvent.click(within(screen.getByRole("article", {name:"Private employment"})).getByRole("button", { name: "Source details" }));
     fireEvent.change(within(screen.getByRole("article", {name:"Private employment"})).getByLabelText("Income date (optional for annual totals)"), { target: { value: "2025-07-01" } });
     fireEvent.change(within(screen.getByRole("article", { name: "Private employment" })).getByLabelText("Total annual income"), { target: { value: "0" } });
     fireEvent.click(button("Quick estimate"));
     expect(screen.getByLabelText(salaryLabel)).toHaveValue("0");
-    fireEvent.click(button("Detailed planner")); fireEvent.click(button("2. Income"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("2. Income"));
     expect(within(screen.getByRole("article", {name:"Private employment"})).getByLabelText("Income date (optional for annual totals)")).toHaveValue("2025-07-01");
     await waitFor(() => expect(mocks.calculate.mock.lastCall![0].income[0]).toMatchObject({ amount: "0", earned_on: "2025-07-01" }));
   });
@@ -479,6 +525,7 @@ describe("public planner", () => {
     fireEvent.click(button("3. Investments")); fireEvent.click(button("Calculate estimate"));
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledTimes(2));
     expect(journey()).toHaveTextContent("Restored estimate");
+    expect(screen.queryByRole("button", { name: "Calculate estimate" })).not.toBeInTheDocument();
     const saved = JSON.parse(localStorage.getItem(draftKey("account-a", "2026-27", "forward_planning"))!).facts;
     expect(saved.coverage.wealth_surcharge).toBe("unknown");
     expect(saved.profile.new_taxpayer_floor).toBe("unknown");
@@ -487,18 +534,18 @@ describe("public planner", () => {
   it("removes unavailable new settlement actions while preserving previously entered payments", async () => {
     const view = setup(<TaxPlannerV2Workspace locale="en" />);
     await screen.findByLabelText(salaryLabel);
-    fireEvent.click(button("Optional tax adjustments"));
+    fireEvent.click(button("Detailed")); fireEvent.click(button("3. Investments")); fireEvent.click(button("Other Tax payments and filing date"));
     fireEvent.change(screen.getByLabelText("Credit information"), { target: { value: "confirmed_none" } });
     fireEvent.click(button("Add tax payment"));
-    expect(screen.getByLabelText("Credit information")).toHaveValue("unknown");
+    expect(screen.getByLabelText("Credit information")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("Tax paid"), { target: { value: "5000" } });
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     act(() => view.queryClient.setQueryData(["tax-planner-v2", "config", "current"], config("2027-28")));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Optional tax adjustments" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Other Tax payments and filing date" })).not.toBeInTheDocument());
     fireEvent.click(button("Previously entered payment records"));
-    expect(screen.getByLabelText("Tax paid")).toHaveValue("5000");
+    expect(screen.getByLabelText("Tax paid")).toHaveValue("5,000");
     expect(screen.queryByRole("button", { name: "Add tax payment" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Estimate the balance at filing")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose when you will file")).not.toBeInTheDocument();
   });
 
   it("retains keyboard mode control, guide targets, help dismissal and direct simulator focus", async () => {
@@ -506,14 +553,27 @@ describe("public planner", () => {
     await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
     const quick = screen.getByRole("tab", { name: /Quick estimate/ });
     fireEvent.keyDown(quick, { key: "ArrowRight" });
-    await waitFor(() => expect(screen.getByRole("tab", { name: /Detailed planner/ })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Detailed" })).toHaveFocus());
     for (const step of [...getTaxPlannerDesktopGuideSteps("en"), ...getTaxPlannerMobileGuideSteps("en")]) if (step.target) expect(view.container.querySelector(step.target)).toBeVisible();
-    fireEvent.click(button(/Compare Investment/)); expect(view.container.querySelector("#tax-planner-play-explore")).toHaveFocus();
+    fireEvent.click(button("3. Investments")); fireEvent.click(button(/Try saving more/)); expect(view.container.querySelector("#tax-planner-play-explore")).toHaveFocus();
     const help = button(/What investments qualify/); fireEvent.click(help);
-    expect(screen.getByRole("dialog")).toHaveTextContent("BDT 120,000");
+    expect(screen.getByRole("dialog")).toHaveTextContent("৳1,20,000");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); expect(help).toHaveFocus();
-    fireEvent.click(button(/Official rules and help/));
+    fireEvent.click(button("Rules and sources"));
     expect(screen.getByRole("button", {name:"Start walkthrough"})).toBeVisible();
+  });
+
+  it("returns to the example in one tap and can undo it", async () => {
+    setup(<TaxPlannerV2Workspace locale="en" />);
+    await waitFor(() => expect(mocks.calculate).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: "Back to example" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(salaryLabel), { target: { value: "1500000" } });
+    fireEvent.click(button("Back to example"));
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("9,00,000");
+    expect(screen.getByText(/Example: ৳9 lakh/)).toBeVisible();
+    fireEvent.click(button("Undo"));
+    expect(screen.getByLabelText(salaryLabel)).toHaveValue("15,00,000");
+    expect(screen.queryByText(/Example: ৳9 lakh/)).toBeNull();
   });
 });
 

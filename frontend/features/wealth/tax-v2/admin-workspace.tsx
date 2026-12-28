@@ -8,7 +8,7 @@ import { useAuth } from "@/features/auth/context/auth-context";
 import { BackendApiError } from "@/lib/api/backend-api-client";
 import { createTaxDraft, discardTaxDraft, getTaxConfig, getTaxRevision, issueFromError, listTaxRevisions, previewTaxDraft, publishTaxDraft, saveTaxDraft } from "./api";
 import type { Preview, Revision, RevisionSummary, RulePack, Year } from "./contracts";
-import { Input, bdt, Button, Check, dateLabel, Rows, Select } from "./fields";
+import { Input, adminBdt, Button, Check, dateLabel, Rows, Select } from "./fields";
 import { AdminPanel } from "./admin-panel";
 import { RuleEditor } from "./rule-editor";
 import { focusField } from "./focus-field";
@@ -442,7 +442,7 @@ function PreviewDetails({ value, rules, onField }: { value: Preview; rules: Rule
     <p>Previewed AY {rules.assessment_year} · {rules.income_period_start} to {rules.income_period_end} · edit {value.preview.edit_version}</p>
     <details className={css.detail}><summary>Validation audit</summary><code className={css.pre}>{value.preview.content_hash}</code><p>Validated {publishedDate(value.preview.previewed_at)}</p></details>
     <p className={css.muted}>{value.cases.length} examples checked · {deltaCases.length} with deltas</p>
-    <Rows items={[["General threshold", bdt(rules.thresholds.general, "en")], ["সাধারণ করমুক্ত সীমা", bdt(rules.thresholds.general, "bn")]]} />
+    <Rows items={[["General threshold", adminBdt(rules.thresholds.general, "en")], ["সাধারণ করমুক্ত সীমা", adminBdt(rules.thresholds.general, "bn")]]} />
     {value.preview.missing_source_rules.length > 0 && <p role="alert" className={css.notice}>Update the official evidence for: {value.preview.missing_source_rules.map((rule)=><button className="tax-admin-text-action" key={rule} onClick={()=>onField("rules.rule_references."+Math.max(0,rules.rule_references.findIndex(row=>row.id===rule)))}>{ruleLabel(rule)} →</button>)}.</p>}
     {value.preview.invariant_issues.length > 0 && <p role="alert" className={css.notice}>Validation issues: {value.preview.invariant_issues.map(issue=><button className="tax-admin-text-action" key={issue} onClick={()=>focusCase(issue)}>{ruleLabel(issue)} →</button>)}.</p>}
     <details className={css.detail} open={value.config_changes.length > 0}><summary>Changed configuration ({value.config_changes.length})</summary>

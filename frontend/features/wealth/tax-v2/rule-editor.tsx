@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useId, type ReactNode } from "react";
 import { Input, Select, Check, ReadOnlyRules, printedPageCitation, useRuleFieldError, type AdminTab } from "./admin-fields";
 import { AdminPanel, readableRule, HelpPopover } from "./admin-panel";
-import { bdt } from "./fields";
+import { adminBdt } from "./fields";
 import { sourceHref } from "./rule-sources";
 import type { Approval, FilingWindow, RulePack, SourceDocument, SourceReference } from "./contracts";
 import { Button, Input as FilterInput, Select as FilterSelect } from "./fields";
@@ -127,7 +127,7 @@ export function RuleEditor({ rules, onChange, disabled, section = "Tax rules", r
       {!disabled && <div><Button disabled={rules.taxable_bands.length >= 20} onClick={() => patch({ taxable_bands: [...rules.taxable_bands.slice(0, -1), { width: "", rate: "" }, ...rules.taxable_bands.slice(-1)] })}>Insert taxable band</Button></div>}
     </Group>
     <Group title="Employment exemption"><RuleEvidence rules={rules} match="employment"/><div className={css.fields}>{ruleMoney("employment_exemption_cap")}</div></Group>
-    <Group title="Rebate limits"><div className="tax-admin-formula"><strong>Existing calculation · lowest of three limits</strong><p>{rules.rebate.income_rate}% × ordinary taxable income after allowed income deductions; {rules.rebate.investment_rate}% × eligible investment after eligibility checks and shared caps; or {bdt(rules.rebate.statutory_cap,"en")}.</p><HelpPopover label="Rebate bases, exceptions and usable reduction"><p>Personal tax-free allowances are applied in the slab calculation, not subtracted again from the rebate income base. Separate-rate income is excluded from this base.</p><p>Compare all three limits, then use the smallest. This is rebate entitlement; the final tax reduction also depends on tax liability and the applicable minimum tax.</p></HelpPopover></div><RuleEvidence rules={rules} match="rebate"/>
+    <Group title="Rebate limits"><div className="tax-admin-formula"><strong>Existing calculation · lowest of three limits</strong><p>{rules.rebate.income_rate}% × ordinary taxable income after allowed income deductions; {rules.rebate.investment_rate}% × eligible investment after eligibility checks and shared caps; or {adminBdt(rules.rebate.statutory_cap,"en")}.</p><HelpPopover label="Rebate bases, exceptions and usable reduction"><p>Personal tax-free allowances are applied in the slab calculation, not subtracted again from the rebate income base. Separate-rate income is excluded from this base.</p><p>Compare all three limits, then use the smallest. This is rebate entitlement; the final tax reduction also depends on tax liability and the applicable minimum tax.</p></HelpPopover></div><RuleEvidence rules={rules} match="rebate"/>
       <div className={css.fields}>
         {([["income_rate", "Income-based rebate limit (%)"], ["investment_rate", "Investment-based rebate limit (%)"], ["statutory_cap", "Statutory cap (BDT)"]] as const).map(([key, label]) =>
           <Input key={key} disabled={disabled} money label={label} path={"rules.rebate." + key} value={rules.rebate[key]} onChange={(v) => patch({ rebate: { ...rules.rebate, [key]: v } })} />)}
@@ -263,6 +263,6 @@ function bandRange(rules:RulePack,index:number) {
   }
   const width=rules.taxable_bands[index].width;
   if(width!==null && amount(width)<=BigInt(0))return unfinished;
-  return "Above "+bdt(decimal(start),"en")+(width===null ? " · remaining" : " to "+bdt(decimal(start+amount(width)),"en"));
+  return "Above "+adminBdt(decimal(start),"en")+(width===null ? " · remaining" : " to "+adminBdt(decimal(start+amount(width)),"en"));
  }catch{return unfinished}
 }

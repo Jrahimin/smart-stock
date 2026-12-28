@@ -14,6 +14,7 @@ from .contracts import (
     ListedGain,
     PrecomputedIncome,
     PrivateEmployment,
+    RentalIncome,
     TaxCalculationRequest,
     UnsupportedIncome,
 )
@@ -21,6 +22,8 @@ from .rules import CATEGORY_POLICIES, RulePack
 
 ZERO = Decimal("0")
 HUNDRED = Decimal("100")
+# Income Tax Act 2023: repair and upkeep allowance on non-commercial rent.
+HOME_RENT_UPKEEP = Decimal("0.25")
 
 
 @dataclass
@@ -137,7 +140,9 @@ def normalize_income(
                 normalized.append(_income_line(item))
             elif item.benefits_valuation_complete != "yes":
                 reason = notes.missing(
-                    "employment_benefit_valuation_needed", "income.employment", path
+                    "employment_benefit_valuation_needed",
+                    "income.employment",
+                    f"{path}.benefits_valuation_complete",
                 )
                 normalized.append(_income_line(item, classification="unresolved", reason=reason))
             else:
@@ -145,13 +150,20 @@ def normalize_income(
                 exemption = min((item.amount - excluded) / 3, exempt_salary_left)
                 exempt_salary_left -= exemption
                 normalized.append(_income_line(item, excluded=excluded, deductible=exemption))
-        elif isinstance(item, PrecomputedIncome):
+        elif isinstance(item, (PrecomputedIncome, RentalIncome)):
             rule = (
                 "income.employment" if item.kind == "government_employment" else "income.ordinary"
             )
             if item.ordinary_treatment_confirmed != "yes":
-                reason = notes.missing("precomputed_ordinary_treatment_unconfirmed", rule, path)
+                reason = notes.missing(
+                    "precomputed_ordinary_treatment_unconfirmed",
+                    rule,
+                    f"{path}.ordinary_treatment_confirmed",
+                )
                 normalized.append(_income_line(item, classification="unresolved", reason=reason))
+            elif item.basis == "gross":
+                notes.assume("rent_upkeep_deduction", rule, path)
+                normalized.append(_income_line(item, deductible=item.amount * HOME_RENT_UPKEEP))
             else:
                 notes.assume("precomputed_taxable_income", rule, path)
                 normalized.append(_income_line(item))
@@ -171,7 +183,11 @@ def normalize_income(
             dividend = item.kind == "domestic_dividend"
             rule = "income.dividend" if dividend else "income.ordinary"
             if item.eligible_treatment_confirmed != "yes":
-                reason = notes.missing("financial_income_treatment_unconfirmed", rule, path)
+                reason = notes.missing(
+                    "financial_income_treatment_unconfirmed",
+                    rule,
+                    f"{path}.eligible_treatment_confirmed",
+                )
                 normalized.append(_income_line(item, classification="unresolved", reason=reason))
             else:
                 deductible = ZERO

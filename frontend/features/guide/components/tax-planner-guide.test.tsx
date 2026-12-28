@@ -20,7 +20,7 @@ function setup(detailed = false) {
     <button onClick={() => window.dispatchEvent(new Event("tax-planner-guide:open"))}>Guide</button>
     <div id="tax-guide-quick-preview" />
     <div className="wealth-tax-quick"><div className="wealth-form-grid"><input aria-label="Salary" defaultValue="920000" /></div></div>
-    <article className="wealth-tax-story-pay" /><article className="wealth-tax-story-save" />
+    <article className="wealth-tax-results-region" /><article className="wealth-tax-results-region" />
     <div data-tax-tour-slider><input type="range" defaultValue={35} /></div><div data-tax-tour-example />
     <TaxPlannerGuide controller={controller} locale="en" detailed={detailed} onEstimate={enter} />
     </main>;
