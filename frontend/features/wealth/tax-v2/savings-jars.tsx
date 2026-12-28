@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import css from "./planner.module.css";
 
 const bottle = "M-37 27Q-35 34-43 39Q-54 45-54 58V128Q-54 147-35 148Q0 152 35 148Q54 147 54 128V58Q54 45 43 39Q35 34 37 27Z";
-const liquids = [["#ff8974", "#ad4050", "#ffc1ad"], ["#4ff0bf", "#008674", "#a6ffe3"]];
+const liquids = [["#f08f7c", "#a94a55", "#fbc3b4"], ["#54deb2", "#14806b", "#aff2dc"]];
 const top = (level: number) => 147 - 104 * level;
 const flight = 680;
 
@@ -68,10 +68,10 @@ export function SavingsJars({ tax, saved, lowest, savedLabel }: { tax: number; s
       <g id={id + "token"}><circle r="10" fill={ref("coin")} stroke="#ffeabe" /><circle r="7.8" fill="none" stroke="#b06a27" /><text y="5" fontSize="14" textAnchor="middle" fontWeight="bold" fill="#7c480e">৳</text></g>
       {liquids.map(([light, dark], i) => <linearGradient key={light} id={id + "liquid" + i} x2=".24" y2="1"><stop stopColor={light} /><stop offset="1" stopColor={dark} /></linearGradient>)}
     </defs>
-    <path d="M82 23Q170-11 258 23" fill="none" stroke="var(--gold)" strokeOpacity=".6" strokeWidth="1.5" strokeDasharray="2 5" />
-    <g transform="translate(170 88)"><path d="M-29 0H28m-6-6 6 6-6 6" stroke="var(--gold)" strokeWidth="1.6" strokeLinecap="round" fill="none" /><use href={"#" + id + "token"} transform="scale(1.3)" /></g>
+    <path d="M82 23Q170-11 258 23" fill="none" stroke="var(--muted)" strokeOpacity=".55" strokeWidth="1.5" strokeDasharray="2 5" />
+    <g transform="translate(170 88)"><path d="M-29 0H28m-6-6 6 6-6 6" stroke="var(--muted)" strokeWidth="1.6" strokeLinecap="round" fill="none" /><use href={"#" + id + "token"} transform="scale(1.3)" /></g>
     {liquids.map(([light, , foam], i) => <g key={light} transform={`translate(${i ? 269 : 71} 0)`}><g data-jar={i ? "saved" : "tax"} className={i && saved > .9999 ? css.full : undefined}>
-      <ellipse cy="149" rx="75" ry="10" fill={ref("shade")} /><ellipse cy="149" rx="46" ry="3" fill={light} opacity=".3" />
+      <ellipse cy="149" rx="75" ry="10" fill={ref("shade")} /><ellipse cy="149" rx="46" ry="3" fill={light} opacity=".14" />
       <use href={"#" + id + "bottle"} fill="var(--jar)" stroke="var(--rim)" strokeOpacity=".7" />
       <g clipPath={ref("inside")}><path data-water="" fill={ref("liquid" + i)} /><path data-wave="" fill={foam} opacity=".83" /></g>
       <use href={"#" + id + "bottle"} fill={ref("glass")} />
@@ -80,7 +80,7 @@ export function SavingsJars({ tax, saved, lowest, savedLabel }: { tax: number; s
       <rect x="-42" y="21" width="84" height="11" rx="5" fill={ref("glass")} stroke="var(--rim)" strokeOpacity=".8" />
       <ellipse cy="21" rx="40" ry="4.5" fill="var(--rim-inside)" stroke="var(--rim)" strokeWidth="1.6" />
       {[0, 1, 2, 3, 4].map((mark) => <path key={mark} d={`M34 ${57 + mark * 17}h${mark % 2 ? 5 : 9}`} stroke="var(--rim)" strokeOpacity=".8" />)}
-      {!i && lowest !== null && <path data-lowest="" d={`M-48 ${top(lowest)}h96`} stroke="#ffe3b5" strokeWidth="1.8" strokeDasharray="4 3" />}
+      {!i && lowest !== null && <path data-lowest="" d={`M-48 ${top(lowest)}h96`} stroke="var(--foreground)" strokeOpacity=".75" strokeWidth="1.8" strokeDasharray="4 3" />}
       <rect x="-25" y="78" width="50" height="26" rx="13" fill="var(--plate)" stroke="var(--rim)" strokeOpacity=".45" />
       <text y="95.5" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--foreground)">{i ? savedLabel : "Tax"}</text>
       {i === 1 && <g className={css.lid}><rect x="-44" y="15" width="88" height="14" rx="5" fill={ref("coin")} /><ellipse cy="15" rx="42" ry="4" fill="#ffe4a0" stroke="#fff2ca" /></g>}

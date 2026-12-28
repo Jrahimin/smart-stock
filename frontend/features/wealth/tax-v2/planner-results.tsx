@@ -1,11 +1,12 @@
 import type { AppLocale } from "@/lib/locale/app-locale";
 import type { Guidance, RulePack, TaxResult } from "./contracts";
-import { hasMoney, type FilingChoice } from "./facts";
+import { hasMoney } from "./facts";
 import { bdt, Button, dateLabel, Rows, translator } from "./fields";
 import { coverageNames, incomeNames } from "./planner-form";
 import { RuleSources } from "./rule-sources";
 import { AssumptionNotes, entryAssumptions, EstimateState, sumMoney, TaxSnapshot, type EstimatePresentation } from "./planner-template";
 import { InfoDialog } from "./info-dialog";
+import { Art } from "./planner-icons";
 import look from "./planner.module.css";
 import css from "./tax.module.css";
 import { guidanceText } from "./guidance";
@@ -24,14 +25,14 @@ function Notes({ items, rules, locale, onEdit }: { items: Guidance[]; rules: Rul
     </li>)}</ul>;
 }
 
-export function PlannerResults({ result, rules, locale, onEdit, conditional = false, presentation, filing, onFiling, planned }: { result: TaxResult; rules: RulePack; locale: AppLocale; onEdit: (path: string) => void; conditional?: boolean; presentation?: EstimatePresentation; planned?: string; filing?: FilingChoice[]; onFiling?: (choice: FilingChoice) => void }) {
+export function PlannerResults({ result, rules, locale, onEdit, conditional = false, presentation }: { result: TaxResult; rules: RulePack; locale: AppLocale; onEdit: (path: string) => void; conditional?: boolean; presentation?: EstimatePresentation }) {
   const t = translator(locale), { base } = result;
   const available = base.annual_status === "complete" && base.annual_liability !== null;
   const review = base.missing_facts.filter((item) => item.message_id !== "nonpositive_balance_window_review");
   // The Snapshot already says which filing date it uses.
   const assumed = entryAssumptions(locale, presentation?.defaults?.filter((path) => path !== "filing.filing_date"), rules, presentation?.asOf);
   return <div className="wealth-tax-results">
-    <TaxSnapshot result={result} locale={locale} conditional={conditional} rules={rules} presentation={presentation} planned={planned} filing={filing} onFiling={onFiling} />
+    <TaxSnapshot result={result} locale={locale} conditional={conditional} rules={rules} presentation={presentation} />
     <div className={look.stripBody}>{available && assumed.length > 0 && <p className={look.example}>{assumed.join(" ")}</p>}
     {!available && <p className={css.notice}>{base.annual_status === "unsupported" ? t("This situation needs separate tax review. Keep genuine income and facts in your entries; this planner cannot finish this calculation.", "এই পরিস্থিতির জন্য আলাদা কর পর্যালোচনা প্রয়োজন। প্রকৃত আয় ও তথ্য রেখে দিন; পরিকল্পক এই হিসাব সম্পূর্ণ করতে পারে না।") : t("Annual liability needs information or review. Check the affected facts below.", "বার্ষিক করের জন্য তথ্য বা যাচাই প্রয়োজন। নিচে সংশ্লিষ্ট তথ্য দেখুন।")}</p>}
     {base.settlement_status === "not_available_for_year" ? <p className={css.creditNote}>{t("Annual Tax excludes payment reconciliation under the active rules.", "সক্রিয় নিয়মে বার্ষিক করের হিসাবে পরিশোধের সমন্বয় নেই।")}</p> : null}
@@ -48,7 +49,7 @@ export function CalculationDetails({ result, rules, locale, presentation }: { re
     return row ? locale === "bn" ? row.label_bn : row.label_en : t("Eligible investment", "যোগ্য Investment");
   };
   const reasonList = (codes: string[]) => codes.map((message_id) => guidanceText({ message_id, field_path: null }, locale)).join(" ");
-  return <InfoDialog title={t("Calculation details and sources", "হিসাবের বিবরণ ও উৎস")} subtitle={t("Follow the numbers · explore the official rules", "ধাপে ধাপে হিসাব · সরকারি নিয়ম দেখুন")} icon="▤" link label={t("Calculation details", "হিসাবের বিবরণ")}>
+  return <InfoDialog title={t("Calculation details and sources", "হিসাবের বিবরণ ও উৎস")} subtitle={t("Every line, step by step", "প্রতিটি ধাপ, এক এক করে")} icon="▤" tile={<Art name="details" />} label={t("Calculation details", "হিসাবের বিবরণ")}>
     <EstimateState locale={locale} {...presentation} />
     <AssumptionNotes result={result} locale={locale} defaults={presentation?.defaults} rules={rules} asOf={presentation?.asOf} />
     <div className={css.explainHero}><span aria-hidden="true">✦</span><div><h3>{t("Your tax, one step at a time", "আপনার কর, ধাপে ধাপে")}</h3><p>{t("Income → tax bands → investment rebate → minimum tax. Open a card to see what counted and why.", "আয় → করের ধাপ → বিনিয়োগ রেয়াত → ন্যূনতম কর। কীভাবে হিসাব হয়েছে জানতে কার্ড খুলুন।")}</p></div></div>
@@ -83,6 +84,7 @@ export function CalculationDetails({ result, rules, locale, presentation }: { re
         [t("Statutory rebate entitlement", "আইন অনুযায়ী প্রাপ্য রেয়াত"), m(base.rebate.entitlement)],
         [t("Reduction in this estimate", "এই হিসাবে কর কমেছে"), m(base.rebate.effective_tax_reduction)],
         ...(base.minimum_tax_binding ? [[t("Minimum tax top-up", "ন্যূনতম করের জন্য যোগ"), m(base.minimum_tax_top_up)] as const] : []),
+        ...(hasMoney(base.rebate.liability_rounding_adjustment ?? "0") ? [[t("Rounding", "পূর্ণ টাকায় মেলাতে"), m(base.rebate.liability_rounding_adjustment)] as const] : []),
       ]} />
       {base.investments.map((row) => <div className={css.detail} key={row.id}><h3>{category(row.category)}</h3>
         <Rows items={[[row.category === "dps" ? t("DPS amount you entered", "আপনার দেওয়া DPS-এর অঙ্ক") : t("Entered", "দেওয়া হয়েছে"), m(row.entered_amount)], [t("Counted toward the rebate", "রেয়াতের হিসাবে ধরা হয়েছে"), m(row.eligible_amount)], [t("Excluded", "বাদ"), m(row.excluded_amount)]]} />

@@ -3,19 +3,19 @@ import type { AppLocale } from "@/lib/locale/app-locale";
 import { calculateTax } from "./api";
 import type { SelectedYear, TaxRequest, TaxResult } from "./contracts";
 import { hasMoney, validMoney } from "./facts";
-import { bdt, Input, translator } from "./fields";
+import { bdt, Input, taka, translator } from "./fields";
 import { subtractMoney, sumMoney, usableBase } from "./planner-template";
 import css from "./planner.module.css";
 
-const pictures: Record<string, string> = { savings_certificate: "sanchayapatra", dps: "dps", listed_security: "stock" };
+const checkable = ["savings_certificate", "dps", "listed_security"];
 const names: Record<string, readonly [string, string]> = { savings_certificate: ["Savings certificate", "সঞ্চয়পত্র"], dps: ["DPS", "DPS"], listed_security: ["Shares", "শেয়ার"] };
 
 /** The three everyday Investment types that count under the active rules. */
 export function checkableTypes(selected: SelectedYear) {
-  return Object.keys(pictures).flatMap((category) => {
+  return checkable.flatMap((category) => {
     const policy = selected.investment_policies.find((item) => item.category === category);
     if (!policy || policy.policy === "excluded" || policy.policy === "needs_review") return [];
-    return [{ category, name: names[category], picture: "/wealth/money/" + pictures[category] + ".webp",
+    return [{ category, name: names[category],
       cap: policy.cap_group === "dps" ? selected.rules.dps_cap : policy.cap_group === "government_securities" ? selected.rules.government_securities_cap : null }];
   });
 }
@@ -45,7 +45,7 @@ export function InvestmentCheck({ selected, locale, request, date, category, amo
     }, 250);
     return () => { window.clearTimeout(timer); abort.abort(); };
   }, [key, valid, request, date]);
-  const current = answer?.key === key, scenario = answer?.result.scenario, m = (value?: string | null) => value == null ? "—" : bdt(value, locale);
+  const current = answer?.key === key, scenario = answer?.result.scenario, m = (value?: string | null) => value == null ? "—" : taka(value, locale);
   const shown = answer && valid && hasMoney(wanted) && !failed && usableBase(scenario?.breakdown) ? answer : undefined;
   return <div className={css.check}>
     <div className={css.segments} role="group" aria-label={t("Investment type", "Investment-এর ধরন")}>{types.map((item) => <button type="button" key={item.category} aria-pressed={item.category === category} onClick={() => { onCategory(item.category); setAlready(used(item.category)); }}>{t(...item.name)}</button>)}</div>
