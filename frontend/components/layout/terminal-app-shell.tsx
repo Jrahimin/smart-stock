@@ -13,6 +13,7 @@ import { MobileNavigationDrawer } from "@/components/layout/mobile-navigation-dr
 import { SidebarThemeToggle } from "@/components/layout/sidebar-theme-toggle";
 import { TerminalSidebarNav } from "@/components/layout/terminal-sidebar-nav";
 import { useAuth } from "@/features/auth/context/auth-context";
+import privacyStyles from "@/features/privacy/privacy.module.css";
 import { readGuidePreference, writeGuidePreference } from "@/features/guide/lib/guide-preference-storage";
 import { DASHBOARD_GUIDE_OPEN_EVENT } from "@/features/guide/components/dashboard-guide-launcher";
 import { DASHBOARD_GUIDE_TITLE_ID, DashboardSidebarGuide } from "@/features/guide/components/dashboard-sidebar-guide";
@@ -279,6 +280,7 @@ export function TerminalAppShell({ children, dashboardLocale = DEFAULT_LOCALE }:
           !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && !link.target) endGuideForNavigation();
       } : undefined}>
         {children}
+        {pathname === "/privacy" ? null : <footer className={privacyStyles.footer}><Link href="/privacy">Privacy policy</Link></footer>}
       </main>
       <GlobalCommandPalette />
     </div>
