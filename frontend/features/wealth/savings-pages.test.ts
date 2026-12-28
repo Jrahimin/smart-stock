@@ -127,7 +127,7 @@ describe("Bangla pages", () => {
   /** Every string on the pages, with functions called using plain Bangla values. */
   function collect(value: unknown): string[] {
     if (typeof value === "string") return [value];
-    if (typeof value === "function") return collect((value as (...args: unknown[]) => unknown)(...(value.length === 1 ? [3] : ["৩", "৪"])));
+    if (typeof value === "function") return collect((value as (...args: unknown[]) => unknown)(...(value.length === 1 ? [3] : ["৩", "৪", "৫", "৬", "৭"])));
     return value && typeof value === "object" ? Object.values(value).flatMap(collect) : [];
   }
 

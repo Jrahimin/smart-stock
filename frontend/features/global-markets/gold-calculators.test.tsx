@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { GoldBoard } from "./gold-board";
 import { GoldLab, LocalComparison } from "./gold-lab";
 import { GoldValuation } from "./gold-valuation";
@@ -213,4 +213,15 @@ it("uses one weight for the valuation and world-price scenario, including small 
 it.each(["en", "bn"] as const)("discloses an unspecified local VAT basis in %s", locale => {
   render(<QueryClientProvider client={new QueryClient()}><LocalComparison data={market} purity="22k" locale={locale} /></QueryClientProvider>);
   expect(screen.getByText(locale === "en" ? /source does not specify whether the local rate includes VAT/ : /দরে ভ্যাট ধরা আছে কি না উৎসে বলা নেই/)).toBeTruthy();
+});
+
+it("shares the gold value on screen, and nothing without a valid weight", () => {
+  const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+  render(<GoldValuation locale="en" purity="22k" onPurity={() => {}} data={market} />);
+  const share = screen.getByRole("button", { name: "Send on WhatsApp" }) as HTMLButtonElement;
+  fireEvent.click(share);
+  expect(new URL(String(open.mock.calls[0][0])).searchParams.get("text")).toContain("1 bhori of 22K gold is worth about ৳2,09,427.\nBangladesh gold rate, 5 December 2026.");
+  fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "0" } });
+  expect(share.disabled).toBe(true);
+  open.mockRestore();
 });

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ShareOnWhatsApp } from "@/components/share/share-on-whatsapp";
 import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import {
@@ -161,6 +162,13 @@ export function FdrToolWorkspace({ locale }: { locale: AppLocale }) {
             value={frequency}
           />
         ) : null}
+        <ShareOnWhatsApp
+          disabled={error !== null}
+          locale={locale}
+          message={payout === "maturity"
+            ? copy.share(money(principalField.value), periodText(months), money(story.headline), percentText(rateField.value, locale))
+            : copy.sharePeriodic(money(principalField.value), periodText(months), copy.shareWhen[payout], money(story.headline), percentText(rateField.value, locale))}
+        />
       </AnswerCard>
 
       <TipRow action={{ label: copy.tipAction, onClick: openRates }} next={{ href: "/wealth/tools/dps", label: copy.next }} tip={<TipText parts={tip} />} />

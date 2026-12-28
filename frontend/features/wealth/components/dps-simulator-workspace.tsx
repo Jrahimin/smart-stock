@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { ShareOnWhatsApp } from "@/components/share/share-on-whatsapp";
 import { WEALTH_DEFAULT_RATES } from "@/features/wealth/catalog/wealth-catalog";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import {
@@ -166,6 +167,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
             </p>
             <BigAnswer label={copy.goalAnswer} locale={locale} value={Math.round(monthly)} />
             <SplitFigures items={[{ label: copy.goalDeposited, value: totals.deposited }, { label: copy.goalGrowth, value: totals.growth }]} locale={locale} />
+            <ShareOnWhatsApp disabled={error !== null} locale={locale} message={copy.shareGoal(money(Math.round(monthly)), yearText(years), money(targetField.value), percentText(annualRate, locale))} />
           </>
         ) : (
           <>
@@ -179,6 +181,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
             <AmountSlider field={monthlyField} label={copy.amountLabel} locale={locale} range="monthly" short={language.shortTaka} />
             <BigAnswer label={copy.answer(yearText(years))} locale={locale} value={story.today} />
             <SplitFigures items={[{ label: copy.own, value: story.deposits.today }, { label: language.fdr.profit, value: story.today - story.deposits.today }]} locale={locale} />
+            <ShareOnWhatsApp disabled={error !== null} locale={locale} message={copy.share(money(monthly), yearText(years), money(story.today), percentText(annualRate, locale))} />
           </>
         )}
       </AnswerCard>
