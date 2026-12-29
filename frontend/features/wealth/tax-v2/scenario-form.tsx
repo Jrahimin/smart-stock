@@ -115,7 +115,7 @@ export function ScenarioForm({ facts, change, selected, locale, asOf, calculate,
     <h2>{t("What if I invest more?", "আরও Invest করলে কী হবে?")}</h2>
     <p className={css.noTax}><b>{t("No Tax, so nothing to save", "কোনো Tax নেই, সাশ্রয়েরও দরকার নেই")}</b>
       {shown.minimum_tax_triggered === false && <span>{locale === "bn"
-        ? <>আপনার করযোগ্য আয় {display(sumMoney([shown.ordinary_income, shown.special_rate_income]))}, যা করমুক্ত সীমা {display(shown.allowance)}-এর মধ্যে।</>
+        ? <>আপনার Taxable আয় {display(sumMoney([shown.ordinary_income, shown.special_rate_income]))}, যা Tax-free সীমা {display(shown.allowance)}-এর মধ্যে।</>
         : <>Your taxable income of {display(sumMoney([shown.ordinary_income, shown.special_rate_income]))} is within your tax-free limit of {display(shown.allowance)}.</>}</span>}</p>
     <div className="tax-guide-slot" data-tax-tour-example />
   </section>;

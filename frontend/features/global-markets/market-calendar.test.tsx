@@ -77,3 +77,13 @@ it.each(["en", "bn"] as const)("does not compare an average with a close in %s",
   expect(screen.getByRole("button", { name: /February|ফেব্রুয়ারি/ }).textContent)
     .toContain(locale === "bn" ? "+১০%" : "+10%");
 });
+
+it("starts folded and opens from its heading, for phones", () => {
+  render(<MarketCalendar points={[]} locale="en" local loadError={false} loading={false}
+    retry={() => {}} onMonth={() => {}} selected="" label="Gold" />);
+  const toggle = screen.getByRole("button", { name: "Month by month" });
+  const section = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+  expect([toggle.getAttribute("aria-expanded"), section.dataset.open]).toEqual(["false", "false"]);
+  fireEvent.click(toggle);
+  expect([toggle.getAttribute("aria-expanded"), section.dataset.open]).toEqual(["true", "true"]);
+});

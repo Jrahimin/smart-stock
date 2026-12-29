@@ -150,6 +150,7 @@ section+.ask { margin-top: 14px; }
 .tagSample { background: #f2cd7f; color: #2b1d02; }
 /* The first visit's picture is framed like a specimen, so nobody takes it for their own. */
 .stage.sample { border: 2px dashed #e6c583; }
+.sample .head>div { flex: 1; }
 .tag_past { background: #d9b061; color: #2b1d02; }
 .tag_ask { background: #ffe2a0; color: #3d2800; }
 .tag_in,
@@ -462,6 +463,9 @@ section+.ask { margin-top: 14px; }
   .why { font-size: 13.5px; }
   .next { top: 11px; right: 11px; padding: 5px 10px; font-size: 12.5px; }
   .next b { font-size: 14px; }
+  /* The example's label drops to a second line before the next date can cover it. */
+  .sample .kick { max-width: calc(100% - 134px); }
+  .sample .next { max-width: 132px; }
   .scene { margin: 0 6px; }
   .deep,
   .alone .stage { --scene: 156px; }

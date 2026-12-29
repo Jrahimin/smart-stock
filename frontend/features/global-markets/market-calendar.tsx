@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FoldButton } from "./fold-button";
 import type { AppLocale } from "@/lib/locale/app-locale";
 import { dateLabel, money, numeral, percent, type Point } from "./market-data";
 import { useMarketHistory } from "./queries";
@@ -30,6 +31,7 @@ export function MarketCalendar({
   local: boolean;
 }) {
   const bn = locale === "bn";
+  const [open, setOpen] = useState(false);
   const [showPrices, setShowPrices] = useState(false);
   const prices = useMarketHistory(showPrices ? localSlug ?? null : null, "all", "BDT");
   const months = new Map<string, Point[]>();
@@ -78,7 +80,7 @@ export function MarketCalendar({
     .sort((a, b) => b.change! - a.change!);
   const picked = periods.find((p) => p.key === selected);
   return (
-    <section className="gm-panel gm-feature gm-calendar">
+    <section className="gm-panel gm-feature gm-calendar gm-fold" data-open={open} id="market-months">
       <header className="gm-calendar-header">
         <div className="gm-calendar-heading">
           <h2>
@@ -86,6 +88,7 @@ export function MarketCalendar({
             {bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"}
           </h2>
           <p className="gm-note">{bn ? "চার্টে দেখতে মাস বেছে নিন" : "Select a month to view its chart"}</p>
+          <FoldButton controls="market-months" label={bn ? "মাসভিত্তিক বাজারচিত্র" : "Month by month"} onToggle={() => setOpen(!open)} open={open} />
         </div>
         <span className="gm-calendar-asset">{label}</span>
         <div className="gm-calendar-controls">

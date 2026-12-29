@@ -17,6 +17,7 @@ import {
 import {
   AnswerCard,
   BigAnswer,
+  HaveBlock,
   MoreSection,
   SavingsPage,
   SettingsLine,
@@ -177,6 +178,7 @@ export function RetirementToolWorkspace({ locale }: { locale: AppLocale }) {
           <h2>{copy.howTitle}</h2>
           <p>{copy.how(language.years(afterField.value))}</p>
         </section>
+        <HaveBlock locale={locale} text={copy.keepText} title={copy.keepTitle} />
       </MoreSection>
     </SavingsPage>
   );

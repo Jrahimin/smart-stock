@@ -21,8 +21,8 @@ and stores no preference. The code is `components/wealth-overview-guide.tsx`; th
 `dialogs/wealth-dialogs.ts`.
 
 1. **Slider** — drag it and see how much less a late start pays.
-2. **Questions** — pick DPS, FDR, Sanchayapatra or Tax.
-3. **Snapshot** — where saved money appears.
+2. **My Money** — the card where saved money appears.
+3. **Questions** — pick DPS, FDR, Sanchayapatra or another tool.
 
 The highlighted part stays usable. The cross, Escape or a tap on the dimmed page closes the
 tour at once, with no confirm step.

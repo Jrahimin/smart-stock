@@ -168,13 +168,13 @@ export function MoreSection({ children }: { children: ReactNode }) {
   return <div className={styles.more}>{children}</div>;
 }
 
-/** For someone who already has this: opens My Money with what was typed here. */
-export function HaveBlock({ locale, paper }: { locale: AppLocale; paper: CarriedPaper }) {
+/** For someone who already has this: opens My Money with what was typed here. A goal has no paper, only its own words. */
+export function HaveBlock({ locale, paper, text, title }: { locale: AppLocale; paper?: CarriedPaper; text?: string; title?: string }) {
   const copy = getWealthSavingsLanguage(locale).common;
   return (
     <section className={styles.save}>
-      <div><h2>{copy.haveTitle}</h2><p>{copy.haveText}</p></div>
-      <Link className={styles.primaryButton} href="/wealth/snapshot" onClick={() => carryPaper(paper)}>{copy.haveButton}<ArrowRight aria-hidden="true" size={16} /></Link>
+      <div><h2>{title ?? copy.haveTitle}</h2><p>{text ?? copy.haveText}</p></div>
+      <Link className={styles.primaryButton} href="/wealth/snapshot" onClick={paper ? () => carryPaper(paper) : undefined}>{copy.haveButton}<ArrowRight aria-hidden="true" size={16} /></Link>
     </section>
   );
 }

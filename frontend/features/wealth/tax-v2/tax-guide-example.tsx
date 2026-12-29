@@ -40,17 +40,17 @@ export function TaxGuideExample({ locale, base, request, date, playingAt, onPend
   const fullyShown = !!ready && playingAt !== null;
   useEffect(() => { if (fullyShown) onRevealed(); }, [fullyShown, onRevealed]);
   if (!slot || playingAt === null) return null;
-  const labels = [t("Extra investment", "অতিরিক্ত বিনিয়োগ"), t("Additional saving", "অতিরিক্ত সাশ্রয়"), t("Revised annual tax", "নতুন বার্ষিক কর")];
+  const labels = [t("Extra investment", "অতিরিক্ত বিনিয়োগ"), t("Additional saving", "অতিরিক্ত সাশ্রয়"), t("Revised annual tax", "নতুন বার্ষিক Tax")];
   const values = ready ? [scenario.eligible_increment, scenario.annual_saving!, scenario.breakdown.annual_liability!] : [];
   const rail = document.querySelector("[data-tax-tour-rail]");
   const slider = rail?.querySelector("input");
   const percent = Math.min(100, 100 * amount / Number(slider?.max || amount));
   return <>{createPortal(<section className="tax-guide-comparison">
-    <header><strong>{t("Example", "পরীক্ষামূলক হিসাব")}</strong>{ready && <span>{t("Current annual tax", "বর্তমান বার্ষিক কর")} · {taka(result!.base.annual_liability!, locale)}</span>}</header>
+    <header><strong>{t("Example", "পরীক্ষামূলক হিসাব")}</strong>{ready && <span>{t("Current annual tax", "বর্তমান বার্ষিক Tax")} · {taka(result!.base.annual_liability!, locale)}</span>}</header>
     {ready ? <dl>{values.map((value, i) => <div key={labels[i]}>
       <dt>{labels[i]}</dt><dd>{taka(value, locale)}</dd></div>)}</dl> :
       <p role="status">{pending ? t("Calculating example…", "উদাহরণের হিসাব চলছে…") : usableBase(base) && base?.rebate.potential_additional_tax_saving != null && !possible
-        ? t("Extra eligible investment gives no further tax saving with these figures.", "এই হিসাবে অতিরিক্ত রেয়াতযোগ্য বিনিয়োগে আর কর সাশ্রয় হবে না।")
+        ? t("Extra eligible investment gives no further tax saving with these figures.", "এই হিসাবে অতিরিক্ত রেয়াতযোগ্য বিনিয়োগে আর Tax সাশ্রয় হবে না।")
         : t("The example needs a current estimate and an available comparison.", "উদাহরণ দেখতে বর্তমান হিসাব ও তুলনার ফল প্রয়োজন।")}</p>}
   </section>, slot)}
     {ready && rail && <>{createPortal(<span aria-hidden="true" className="tax-guide-thumb"

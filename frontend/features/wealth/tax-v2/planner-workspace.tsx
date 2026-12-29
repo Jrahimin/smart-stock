@@ -42,7 +42,7 @@ export function TaxPlannerV2Workspace({ locale }: { locale: AppLocale }) {
   const owner = isAuthenticated ? user?.id ?? null : null;
   return <section className="wealth-tool-workspace wealth-tax-planner-workspace">
     <WealthSubNav locale={locale} />
-    {isLoading ? <p role="status">{translator(locale)("Preparing Tax Planner…", "কর পরিকল্পক প্রস্তুত হচ্ছে…")}</p> :
+    {isLoading ? <p role="status">{translator(locale)("Preparing Tax Planner…", "Tax Planner তৈরি হচ্ছে…")}</p> :
       <PlannerSession key={owner ?? "guest"} owner={owner} locale={locale} />}
   </section>;
 }
@@ -58,13 +58,13 @@ function PlannerSession({ owner, locale }: { owner: string | null; locale: AppLo
   return <CompactFieldHelp.Provider value={true}><div className={css.template + " " + look.look + " " + look.page}>
     <div className={look.backdrop} aria-hidden="true" />
     {!selected && <TaxHero locale={locale} />}
-    {query.isPending && <p role="status" className={css.notice}>{t("Loading published tax rules…", "প্রকাশিত করের নিয়ম লোড হচ্ছে…")}</p>}
+    {query.isPending && <p role="status" className={css.notice}>{t("Loading published tax rules…", "প্রকাশিত Tax-এর নিয়ম লোড হচ্ছে…")}</p>}
     {query.isError && (selected || !guide.run) && <div role="alert" className={css.notice + " " + css.stack}>
-      <p>{t("The published tax rules are unavailable. Try again before calculating.", "প্রকাশিত করের নিয়ম পাওয়া যাচ্ছে না। হিসাব করার আগে আবার চেষ্টা করুন।")}</p>
+      <p>{t("The published tax rules are unavailable. Try again before calculating.", "প্রকাশিত Tax-এর নিয়ম পাওয়া যাচ্ছে না। হিসাব করার আগে আবার চেষ্টা করুন।")}</p>
       <div className={css.row}><Button onClick={() => { void query.refetch(); }}>{t("Retry", "আবার চেষ্টা করুন")}</Button>
         </div>
     </div>}
-    {data && !selected && !query.isError && <p className={css.notice}>{t("No active tax rules are available.", "সক্রিয় করের নিয়ম পাওয়া যাচ্ছে না।")}</p>}
+    {data && !selected && !query.isError && <p className={css.notice}>{t("No active tax rules are available.", "সক্রিয় Tax-এর নিয়ম পাওয়া যাচ্ছে না।")}</p>}
     {!selected && <TaxPlannerGuide locale={locale} controller={guide} retrying={query.isFetching} retryRules={() => void query.refetch()} unavailable />}
     {data && selected && draft && <CurrentPlanner guide={guide} key={draft} owner={owner} locale={locale} config={data} selected={selected}
       configError={query.isError} facts={current}
@@ -288,7 +288,7 @@ function CurrentPlanner({ guide, owner, locale, config, selected, configError, f
   const shownBase = visibleResult?.base;
   const amountIn = (value?: string) => value && taka(value, locale);
   const tabs = [
-    { label: t("Profile", "পরিচয়"), note: t("Tax-free", "করমুক্ত"), value: amountIn(shownBase?.allowance) },
+    { label: t("Profile", "পরিচয়"), note: t("Tax-free", "Tax-free"), value: amountIn(shownBase?.allowance) },
     { label: t("Income", "আয়"), note: t("In a year", "বছরে"), value: amountIn(shownBase && sumMoney(shownBase.income.map((row) => row.entered_amount))) },
     { label: t("Investments", "Investment"), note: t("Counted", "ধরা হয়েছে"), value: amountIn(shownBase?.eligible_investment) },
   ];
@@ -331,24 +331,24 @@ function CurrentPlanner({ guide, owner, locale, config, selected, configError, f
     </form>
     {methodNotice && <p role="status" className={css.notice}>{t("Category comparison reset because the counted Investment method changed. Your entered contributions are kept.", "হিসাবে ধরা Investment-এর পদ্ধতি বদলানোয় শ্রেণিভিত্তিক তুলনা ফিরিয়ে নেওয়া হয়েছে। দেওয়া জমার তথ্য রাখা আছে।")}</p>}
     {(selected.identity.supports_settlement ? mode === "detailed" || adjustmentsOpen : facts.credits.length > 0) && <InfoDialog title={selected.identity.supports_settlement ? t("Tax already cut? See what is left to pay", "Tax আগে কাটা হয়েছে? কত বাকি দেখুন") : t("Previously entered payment records", "আগে দেওয়া পরিশোধের তথ্য")} open={adjustmentsOpen} hideTrigger={selected.identity.supports_settlement} onOpenChange={setAdjustmentsOpen}>
-      <CreditsStep {...formProps} entryLocked={!selected.identity.supports_settlement} />{adjustmentsOpen && validationNotice}{selected.identity.supports_settlement && <Button primary onClick={() => { setAdjustmentsOpen(false); runEstimate(true); }}>{t("Show what is left", "বাকি কর দেখান")}</Button>}
+      <CreditsStep {...formProps} entryLocked={!selected.identity.supports_settlement} />{adjustmentsOpen && validationNotice}{selected.identity.supports_settlement && <Button primary onClick={() => { setAdjustmentsOpen(false); runEstimate(true); }}>{t("Show what is left", "বাকি Tax দেখান")}</Button>}
     </InfoDialog>}
     {skipped.length > 0 && <p role="status" className={css.pendingEntries}>{t("Not counted yet: ", "এখনও হিসাবে ধরা হয়নি: ")}{skipped.map((path) => fieldName(path, locale)).join(", ")} <button type="button" onClick={() => edit(skipped[0])}>{t("Finish it", "পূরণ করুন")}</button></p>}
     </div>
     </div>
-    <div className={"wealth-tax-results-region " + look.strip} ref={snapshot} tabIndex={-1} role="region" aria-label={t("Current tax estimate", "বর্তমান করের হিসাব") + (visibleResult?.base.annual_liability != null ? ": " + taka(visibleResult.base.annual_liability, locale) : "")} data-guide="tax-planner-result" aria-busy={updating}>
+    <div className={"wealth-tax-results-region " + look.strip} ref={snapshot} tabIndex={-1} role="region" aria-label={t("Current tax estimate", "বর্তমান Tax-এর হিসাব") + (visibleResult?.base.annual_liability != null ? ": " + taka(visibleResult.base.annual_liability, locale) : "")} data-guide="tax-planner-result" aria-busy={updating}>
       <div className={look.tools}>{undo ? <button type="button" className={look.quiet} onClick={undoExample}>{t("Undo", "আগের তথ্য ফেরান")}</button>
           : JSON.stringify({ ...facts, scenario: null, scenarioConfirmed: false }) !== JSON.stringify({ ...blank, scenario: null, scenarioConfirmed: false }) && <button type="button" className={look.quiet} onClick={useExample}><span aria-hidden="true">↺ </span>{t("Back to example", "নমুনায় ফিরুন")}</button>}</div>
         <p role="status" className={look.srOnly}>{visibleResult && (updating || issue || current?.error) ? scenarioOnly ? t("Current estimate kept. The proposed comparison is updating or needs attention.", "বর্তমান হিসাব রাখা আছে। প্রস্তাবিত তুলনা হালনাগাদ হচ্ছে বা যাচাই প্রয়োজন।") : issue || current?.error ? t("Last calculated estimate · check the affected entry to update it.", "শেষ হিসাব করা ফল · হালনাগাদ করতে সংশ্লিষ্ট তথ্য যাচাই করুন।") : t("Updating estimate… Previous estimate shown until you pause typing.", "হিসাব হালনাগাদ হচ্ছে… লেখা থামানো পর্যন্ত আগের ফল দেখাবে।") : ""}</p>
         {!!current?.error && !apiIssue && visibleResult && <div role="alert" className={css.notice}><p>{scenarioOnly ? t("The proposed comparison is unavailable. Your current estimate is preserved.", "প্রস্তাবিত তুলনা পাওয়া যাচ্ছে না। বর্তমান হিসাব রাখা আছে।") : t("The estimate could not update. Your entries are preserved.", "হিসাব হালনাগাদ হয়নি। আপনার তথ্য রাখা আছে।")}</p><Button onClick={() => runEstimate()}>{t("Try again", "আবার চেষ্টা করুন")}</Button></div>}
         {visibleResult ? <PlannerResults result={visibleResult} rules={selected.rules} locale={locale} onEdit={(path) => edit(formPath(path))} conditional={conditional} presentation={presentation} /> : <>
           <TaxSnapshot locale={locale} rules={selected.rules} presentation={{ provenance }} />
-          <section className={look.stripBody} aria-label={t("Tax estimate", "কর হিসাব")}>
+          <section className={look.stripBody} aria-label={t("Tax estimate", "Tax হিসাব")}>
             {submitted && request && !current && !disabled ? <p role="status">{t("Calculating using the active published rules…", "সক্রিয় প্রকাশিত নিয়মে হিসাব হচ্ছে…")}</p> :
               current?.error && !apiIssue ? <div role="alert" className={css.notice + " " + css.stack}>
                 <p>{t("The estimate is unavailable. Your entries are preserved.", "হিসাব পাওয়া যাচ্ছে না। আপনার তথ্য থাকছে।")}</p>
                 <div><Button onClick={() => setAttempt((value) => value + 1)}>{t("Try again", "আবার চেষ্টা করুন")}</Button></div>
-              </div> : <p className={css.muted}>{t("Enter your facts to see the annual estimate and any available filing balance.", "বার্ষিক কর ও উপলভ্য দাখিলের বাকি কর দেখতে তথ্য দিন।")}</p>}
+              </div> : <p className={css.muted}>{t("Enter your facts to see the annual estimate and any available filing balance.", "বার্ষিক Tax ও উপলভ্য দাখিলের বাকি Tax দেখতে তথ্য দিন।")}</p>}
           </section></>}
     </div>
     <ScenarioForm {...formProps} asOf={config.as_of} calculate={() => runEstimate()} disabled={disabled || !comparable} base={comparable?.base} shown={visibleResult?.base} result={comparable} request={normalizedBase} pending={updating && !!facts.scenario} invalid={scenarioInvalid} checksOpen={checksOpen} onChecksOpen={setChecksOpen} />

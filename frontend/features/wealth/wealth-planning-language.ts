@@ -38,6 +38,8 @@ const en = {
     tableYears: "Years from now",
     tableNeed: "Save a month",
     tableHave: "Spend a month, today’s prices",
+    keepTitle: "What do you have so far?",
+    keepText: "Add your DPS, FDR or cash to My Money and see the total. This goal isn’t counted there.",
   },
   loan: {
     title: "What will I pay a month?",
@@ -138,6 +140,8 @@ const bn: WealthPlanningLanguage = {
     tableYears: "কত বছর পর",
     tableNeed: "মাসে জমাতে হবে",
     tableHave: "মাসে খরচ, আজকের দামে",
+    keepTitle: "এখন পর্যন্ত কত জমেছে?",
+    keepText: "আপনার DPS, FDR বা cash My Money-তে রাখুন, মোট কত দেখা যাবে। এই target সেখানে যোগ হবে না।",
   },
   loan: {
     title: "Loan নিলে মাসে কত দিতে হবে?",

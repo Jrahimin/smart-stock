@@ -120,7 +120,7 @@ describe("public planner", () => {
     const bn = locale === "bn";
     fireEvent.click(button(bn ? "বিস্তারিত" : "Detailed"));
     reveal(bn ? "বিশেষ পরিস্থিতি" : "Special circumstances");
-    fireEvent.change(screen.getByLabelText(bn ? "নতুন করদাতার ন্যূনতম করের যোগ্য?" : "Eligible for the new taxpayer minimum?"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText(bn ? "নতুন Taxpayer-এর ন্যূনতম Tax-এর যোগ্য?" : "Eligible for the new taxpayer minimum?"), { target: { value: "yes" } });
 
     for (const [key, names] of Object.entries(coverageNames)) if (key !== "other_part2_donation_claims") fireEvent.change(screen.getByLabelText(names[bn ? 1 : 0]), { target: { value: "no" } });
     fireEvent.click(button(bn ? "2. আয়" : "2. Income"));
@@ -133,7 +133,7 @@ describe("public planner", () => {
     fireEvent.click(await screen.findByRole("button", {name: bn ? "এই হিসাবের ধারণা" : "Assumptions behind this estimate"}));
     const card = screen.getByRole("tooltip");
     expect(card).toHaveTextContent(bn ? "আপনার দেওয়া যোগ্য মোট ধরে পরিকল্পনার হিসাব হয়েছে।" : "Treats your entered eligible total as a planning assumption.");
-    expect(card).not.toHaveTextContent(/regular taxpayer minimum|সাধারণ করদাতার ন্যূনতম|salary benefits|বেতন সুবিধা/);
+    expect(card).not.toHaveTextContent(/regular taxpayer minimum|সাধারণ Taxpayer-এর ন্যূনতম|salary benefits|বেতন সুবিধা/);
     expect(mocks.calculate.mock.lastCall![0].profile.new_taxpayer_floor).toBe("yes");
   });
 

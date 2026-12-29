@@ -21,10 +21,10 @@ const stopEnds = [6000, 14000, 21000] as const;
 const totalDuration = stopEnds[2];
 const captions = [
   ["Enter your yearly salary, including bonuses. Add any other income and eligible investments.", "বোনাসসহ বছরে মোট বেতন কত? এখানে লিখুন। অন্য আয় বা রেয়াতযোগ্য বিনিয়োগ থাকলে সেটাও যোগ করুন।"],
-  ["What changes if you invest more? Move the slider to see the difference in tax.", "আরও বিনিয়োগ করলে কী বদলায়? স্লাইডার সরিয়ে করের পার্থক্য দেখুন।"],
-  ["Follow your income, tax-free threshold and rebate to the final annual tax.", "আয়ের ছাড়, করমুক্ত সীমা আর রেয়াতের পর দেখুন আপনার বার্ষিক কর।"],
+  ["What changes if you invest more? Move the slider to see the difference in tax.", "আরও বিনিয়োগ করলে কী বদলায়? স্লাইডার সরিয়ে Tax-এর পার্থক্য দেখুন।"],
+  ["Follow your income, tax-free threshold and rebate to the final annual tax.", "আয়ের ছাড়, Tax-free সীমা আর রেয়াতের পর দেখুন আপনার বার্ষিক Tax।"],
 ] as const;
-const titles = [["Quick estimate", "দ্রুত হিসাব"], ["Investment simulator", "বিনিয়োগের তুলনা"], ["Tax Journey", "করের হিসাব"], ] as const;
+const titles = [["Quick estimate", "দ্রুত হিসাব"], ["Investment simulator", "বিনিয়োগের তুলনা"], ["Tax Journey", "Tax-এর হিসাব"], ] as const;
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -332,7 +332,7 @@ function Walkthrough({ locale, detailed, example, unavailable, onEstimate, retry
     setPaused(value => !value);
   }
   const actionLabel = finalStop ? t("Try my own estimate", "নিজের হিসাব করুন")
-    : stop === 0 ? t("Next: try the slider", "এরপর স্লাইডার দেখুন") : t("See how tax is calculated", "কর কীভাবে হলো দেখুন");
+    : stop === 0 ? t("Next: try the slider", "এরপর স্লাইডার দেখুন") : t("See how tax is calculated", "Tax কীভাবে হলো দেখুন");
 
   return <><TaxGuideExample locale={locale} base={base} request={request} date={date} onPending={setLoadingComparison} onRevealed={comparisonRevealed} playingAt={stop === 1 && !usingSlider ? elapsed - stopEnds[0] : null} />
     {previewSlot && createPortal(<section className="tax-quick-sample">
@@ -367,7 +367,7 @@ function Walkthrough({ locale, detailed, example, unavailable, onEstimate, retry
             }
           }}
           className="tour-speech" data-step="tax" aria-labelledby="tax-walk-title" data-waiting={finish || undefined}>
-          <header><img alt="" className="tour-portrait" src={guideCharacterAssetByPose.welcome} /><h2 aria-live="polite" ref={heading} tabIndex={-1} id="tax-walk-title">{unavailable ? t("Tax rules unavailable", "কর হিসাবের নিয়ম পাওয়া যাচ্ছে না") : t(title[0], title[1])}</h2>{!finish && !unavailable && <button type="button" className="tour-pause" onClick={togglePause}>
+          <header><img alt="" className="tour-portrait" src={guideCharacterAssetByPose.welcome} /><h2 aria-live="polite" ref={heading} tabIndex={-1} id="tax-walk-title">{unavailable ? t("Tax rules unavailable", "Tax হিসাবের নিয়ম পাওয়া যাচ্ছে না") : t(title[0], title[1])}</h2>{!finish && !unavailable && <button type="button" className="tour-pause" onClick={togglePause}>
                 {paused ? <Play size={14} /> : <Pause size={14} />}
                 {paused ? t("Resume", "চালিয়ে যান") : t("Pause", "বিরতি")}
               </button>}<button type="button" aria-label={t("Close guide", "গাইড বন্ধ করুন")} onClick={() => close()}><X size={16} /></button></header>

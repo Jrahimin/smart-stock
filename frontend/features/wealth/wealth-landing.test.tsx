@@ -58,15 +58,15 @@ it("changes the number with the slider and opens DPS on the same delay", () => {
   expect(peekCarried("dps")).toEqual({ amount: 10_000, delay: 1, years: 10 });
 });
 
-it.each(["bn", "en"] as const)("links the two large cards, the six tools and the smaller ones (%s)", (locale) => {
+it.each(["bn", "en"] as const)("links the three large cards, the six tools and the smaller ones (%s)", (locale) => {
   render(<WealthWorkspaceView locale={locale} />);
   const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
   expect(links).toEqual([
     "/wealth/tools/dps",
+    "/wealth/snapshot",
     "/wealth/global-markets#investment-time-machine", "/wealth/tools/tax-planner",
     "/wealth/tools/dps", "/wealth/tools/fdr", "/wealth/tools/sanchayapatra", "/tools/invest", "/wealth/tools/emi", "/wealth/tools/zakat",
     "/wealth/tools/retirement", "/wealth/tools/cagr", "/wealth/compare/dps-vs-fdr",
-    "/wealth/snapshot",
   ]);
   expect(document.body.textContent).not.toMatch(/কর(?=\s|$)|undefined|NaN/);
 });
@@ -96,15 +96,15 @@ it("shows the dollar rate with its poisha", () => {
   expect(screen.getByText("৳১২৪.৯৫")).toBeTruthy();
 });
 
-it("turns the bar at the foot into My Money for people who have some", () => {
+it("invites new visitors to My Money without an amount and shows returning ones their own", () => {
   const first = render(<WealthWorkspaceView locale="bn" />);
-  expect(screen.getByText("My Money শুরু করুন")).toBeTruthy();
+  expect(screen.getByRole("link", { name: /My Money/ }).textContent).toBe("My Moneyসব টাকা মিলিয়ে কত আছে, এক পাতায় দেখুনশুরু করুন");
   first.unmount();
   state.money = { holdings: [{}], totals: { have: 1_700_000 } };
   writeGuestFacts({ events: [], holdings: [newHolding("cash", "2026-12-26", { amount: 5000 })], places: [] });
   const guest = render(<WealthWorkspaceView locale="bn" />);
   expect(screen.getByText("৳১৭,০০,০০০")).toBeTruthy();
-  expect(screen.queryByText("My Money শুরু করুন")).toBeNull();
+  expect(screen.queryByText("শুরু করুন")).toBeNull();
   guest.unmount();
   window.localStorage.clear();
   state.auth = { isLoading: false, user: { id: "1" } };
@@ -118,8 +118,9 @@ it("keeps the tour shut until asked, runs three steps and closes in one tap", ()
   openTour();
   expect(screen.getByRole("dialog", { name: "এটা টেনে দেখুন" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "পরেরটা" }));
-  expect(screen.getByRole("dialog", { name: "একটা প্রশ্ন বেছে নিন" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "আপনার নিজের হিসাব এখানে" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "পরেরটা" }));
+  expect(screen.getByRole("dialog", { name: "একটা প্রশ্ন বেছে নিন" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "বুঝেছি" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   openTour();

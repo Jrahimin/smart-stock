@@ -96,7 +96,7 @@
 .words > small { color: var(--accent); font-size: 0.94rem; font-weight: 700; }
 .words > b { font-size: 1.14rem; font-weight: 700; line-height: 1.34; text-wrap: balance; }
 .prices { color: var(--soft); display: flex; flex-wrap: wrap; font-size: 0.9rem; gap: 2px 16px; }
-.prices > span { white-space: nowrap; }
+.prices strong { white-space: nowrap; }
 .prices strong { color: var(--gold-ink); font-size: 1.02rem; font-variant-numeric: tabular-nums; font-weight: 700; }
 .dollar { display: none; }
 .line { color: var(--soft); font-size: 0.92rem; line-height: 1.4; }
@@ -105,6 +105,33 @@
 .stage::before { background: radial-gradient(closest-side, var(--lamp), transparent); content: ""; inset: -34% -46%; position: absolute; z-index: -2; }
 .stage::after { background: radial-gradient(closest-side, var(--ground), transparent); bottom: -5%; content: ""; height: 15%; left: 8%; position: absolute; width: 84%; z-index: -1; }
 .featureArt { display: block; height: 100px; object-fit: contain; width: 100%; }
+
+/* My Money leads the row: the one card with a full button and a quiet green edge. */
+.money { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); grid-template-columns: minmax(0, 1fr) 124px; }
+.start {
+  align-items: center;
+  background: linear-gradient(180deg, #128061, #0a6349);
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 8px 16px -10px rgb(4 60 43 / 80%);
+  color: #fff;
+  display: inline-flex;
+  font-size: 0.96rem;
+  font-weight: 700;
+  gap: 7px;
+  justify-self: start;
+  margin-top: 5px;
+  min-height: 38px;
+  padding: 0 15px;
+}
+.money:hover .start { background: linear-gradient(180deg, #158f6d, #0b6e51); }
+.have { color: var(--accent); font-size: 1.4rem; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1.2; }
+/* A safe, a wallet and bangles on the gold ring from the My Money page. */
+.shelf { aspect-ratio: 1.3; }
+.shelf img { filter: drop-shadow(0 5px 5px rgb(0 0 0 / 28%)); height: auto; position: absolute; }
+.shelf i { border: 1.5px solid #cfa65a; border-radius: 50%; bottom: 0; box-shadow: 0 2px 0 #9b7631; height: 40%; inset-inline: -4%; position: absolute; }
+.shelf img:nth-of-type(1) { bottom: 22%; left: 0; width: 56%; }
+.shelf img:nth-of-type(2) { bottom: 30%; right: 0; width: 46%; }
+.shelf img:nth-of-type(3) { bottom: 3%; left: 34%; width: 46%; }
 
 .heading { font-size: 1.14rem; font-weight: 700; letter-spacing: normal; line-height: 1.35; margin: 2px 2px -4px; }
 .tools { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -131,24 +158,7 @@
 .more a { color: var(--soft); font-size: 0.88rem; font-weight: 600; padding: 6px 8px; text-decoration: none; }
 .more a:hover { color: var(--accent); }
 
-.snapshot {
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  color: inherit;
-  display: flex;
-  font-size: 0.93rem;
-  gap: 12px;
-  justify-content: space-between;
-  min-height: 46px;
-  padding: 4px 16px;
-  text-decoration: none;
-}
-.snapshot > span { flex: 1; font-weight: 600; min-width: 0; }
-.snapshot small { color: var(--soft); display: block; font-size: 0.82rem; font-weight: 500; }
-.snapshot strong { color: var(--accent); font-size: 1.1rem; font-weight: 700; white-space: nowrap; }
-.snapshot em { align-items: center; color: var(--accent); display: inline-flex; font-style: normal; font-weight: 700; gap: 6px; white-space: nowrap; }
-:is(.feature, .tools a, .snapshot):hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+:is(.feature, .tools a):hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 
 @container (min-width: 820px) {
   .stack { gap: 9px; grid-template-columns: minmax(0, 1fr) auto; }
@@ -173,20 +183,25 @@
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feature { grid-template-columns: minmax(0, 1fr) 132px; min-height: 122px; padding: 4px 18px 4px 20px; }
   .featureArt { height: 112px; }
+  /* Too narrow for three side by side, so My Money takes the row above the other two. */
+  .money { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 146px; }
   .dollar { display: inline; }
   /* The smaller tools sit beside the heading on a wide screen. */
   .stack > .heading { align-self: center; font-size: 1.04rem; grid-column: 1; grid-row: 3; margin: 0 2px -3px; }
   .stack > .more { align-self: center; grid-column: 2; grid-row: 3; margin: 0 -6px -3px 0; }
   .more a { padding-block: 0; }
   .tools { gap: 10px; grid-row: 4; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .snapshot { grid-row: 5; min-height: 36px; padding-block: 2px; }
 }
 
 @container (min-width: 1040px) {
   /* Room for each caption and its amount on one line. */
   .trees figcaption { align-items: baseline; display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: center; margin-top: 5px; }
-  .feature { grid-template-columns: minmax(0, 1fr) 132px; padding: 4px 14px 4px 20px; }
-  .words > b { font-size: 1.16rem; }
+  .features { grid-template-columns: 1.06fr 1fr 1fr; }
+  .feature { gap: 10px; grid-template-columns: minmax(0, 1fr) 100px; padding: 8px 14px 8px 18px; }
+  .money { grid-column: auto; grid-template-columns: minmax(0, 1fr) 118px; }
+  .featureArt { height: 96px; }
+  .dollar { display: none; }
+  .words > b { font-size: 1.08rem; }
   .tools a {
     align-content: center;
     align-items: center;
@@ -203,8 +218,10 @@
 
 /* Narrower than this, as with the sidebar open, the cards keep the smaller art and title above. */
 @container (min-width: 1140px) {
-  .feature { grid-template-columns: minmax(0, 1fr) 146px; padding: 4px 20px 4px 24px; }
-  .words > b { font-size: 1.28rem; }
+  .feature { grid-template-columns: minmax(0, 1fr) 112px; padding-left: 20px; }
+  .money { grid-template-columns: minmax(0, 1fr) 142px; }
+  .featureArt { height: 108px; }
+  .words > b { font-size: 1.14rem; }
   .tools a { gap: 9px; grid-template-columns: 50px minmax(0, 1fr); padding: 6px 8px 6px 10px; }
   .toolArt { height: 44px; }
 }
@@ -213,14 +230,11 @@
 @media (min-height: 715px) {
   @container (min-width: 1040px) {
     .stack { gap: 11px; }
-    .feature { grid-template-columns: minmax(0, 1fr) 172px; min-height: 146px; }
-    .featureArt { height: 134px; }
-    .words { gap: 6px; }
+    .feature { min-height: 146px; }
+    .words { gap: 5px; }
     .tools a { min-height: 72px; }
-    .snapshot { min-height: 42px; }
   }
   @container (min-width: 1140px) {
-    .words > b { font-size: 1.24rem; }
     .tools a { grid-template-columns: 60px minmax(0, 1fr); }
     .toolArt { height: 54px; }
   }
@@ -233,15 +247,16 @@
     .hero h1 { font-size: 1.85rem; }
     .less { font-size: 4.1rem; }
     .act { gap: 14px; }
-    .feature { grid-template-columns: minmax(0, 1fr) 215px; min-height: 182px; padding-left: 30px; }
-    .featureArt { height: 166px; }
-    .words { gap: 9px; }
+    .feature { min-height: 196px; }
+    .words { gap: 8px; }
     .stack > .heading { font-size: 1.16rem; }
     .tools a { min-height: 88px; }
-    .snapshot { min-height: 48px; }
   }
   @container (min-width: 1140px) {
-    .words > b { font-size: 1.44rem; }
+    .feature { grid-template-columns: minmax(0, 1fr) 128px; }
+    .money { grid-template-columns: minmax(0, 1fr) 156px; }
+    .featureArt { height: 126px; }
+    .words > b { font-size: 1.22rem; }
     .tools a { gap: 8px; grid-template-columns: 62px minmax(0, 1fr); padding-inline: 8px 4px; }
     .toolArt { height: 60px; }
     .tools b { font-size: 0.96rem; }

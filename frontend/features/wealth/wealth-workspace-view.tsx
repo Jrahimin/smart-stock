@@ -11,6 +11,7 @@ import { MarkedSlider, percentText } from "@/features/wealth/components/savings/
 import { fitText, HeroImage, SavingsPage, useCountUp } from "@/features/wealth/components/savings/savings-page";
 import savings from "@/features/wealth/components/savings/savings.module.css";
 import { useLandingPrices, useSavedMoney } from "@/features/wealth/hooks/use-wealth-landing";
+import { Thing } from "@/features/wealth/money/money-art";
 import { formatRate, formatTaka, localizeDigits } from "@/features/wealth/lib/wealth-formatters";
 import { buildLandingDelay, LANDING_DELAY, LANDING_EXAMPLE, LANDING_GOLD_BACK } from "@/features/wealth/view-models/wealth-landing-view-model";
 import { getWealthLandingCopy, type WealthLandingCopy } from "@/features/wealth/wealth-landing-language";
@@ -45,6 +46,7 @@ export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppL
         <DelayHero copy={copy} locale={locale} />
 
         <div className={styles.features}>
+          <MoneyCard copy={copy} locale={locale} />
           <MarketsCard copy={copy} locale={locale} />
           <TaxCard copy={copy} />
         </div>
@@ -61,10 +63,24 @@ export function WealthWorkspaceView({ locale = DEFAULT_LOCALE }: { locale?: AppL
         <nav aria-label={copy.more} className={styles.more}>
           {MORE_TOOLS.map((tool) => <Link href={tool.href} key={tool.href}>{tool.label}</Link>)}
         </nav>
-
-        <SnapshotBar copy={copy} locale={locale} />
       </div>
     </SavingsPage>
+  );
+}
+
+/** An invitation for new visitors, their own saved money for returning ones. Never an example amount. */
+function MoneyCard({ copy, locale }: SectionProps) {
+  const saved = useSavedMoney();
+  const text = copy.myMoney;
+  return (
+    <Link className={`${styles.feature} ${styles.money}`} data-guide="wealth-snapshot" href="/wealth/snapshot">
+      <span className={styles.words}>
+        <small>My Money</small>
+        {saved ? <><b>{text.have}</b><strong className={styles.have}>{formatTaka(saved.have, locale)}</strong></> : <b>{text.title}</b>}
+        <span className={styles.start}>{saved ? text.open : text.start}<ArrowRight aria-hidden="true" size={16} /></span>
+      </span>
+      <span className={`${styles.stage} ${styles.shelf}`}><i aria-hidden="true" /><Thing type="fdr" /><Thing type="cash" /><Thing type="gold" /></span>
+    </Link>
   );
 }
 
@@ -168,22 +184,5 @@ function DelayHero({ copy, locale }: SectionProps) {
         </p>
       </div>
     </section>
-  );
-}
-
-/** One bar at the foot of the page: an invitation for new visitors, the saved money for returning ones. */
-function SnapshotBar({ copy, locale }: SectionProps) {
-  const saved = useSavedMoney();
-  const text = copy.snapshot;
-  return (
-    <Link className={styles.snapshot} data-guide="wealth-snapshot" href="/wealth/snapshot">
-      {saved ? (
-        <>
-          <span>{text.saved}<small>{text.have}</small></span>
-          <strong>{formatTaka(saved.have, locale)}</strong>
-        </>
-      ) : <span>{text.ask}</span>}
-      <em>{saved ? text.open : text.make}<ArrowRight aria-hidden="true" size={16} /></em>
-    </Link>
   );
 }

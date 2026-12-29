@@ -513,7 +513,7 @@ export function HistoryPanel({
                     {locale === "bn" ? bn : en}
                   </button>
                 ))}
-              </div> : <div className="gm-history-filters">
+              </div> : <div className="gm-history-filters" data-custom={periodChoice === "custom"}>
                 <label>
                   <span>{bn ? "সময়" : "Period"}</span>
                   <select aria-label="Period" value={periodChoice} onChange={(e) => selectPreset(e.target.value)}>
@@ -532,9 +532,9 @@ export function HistoryPanel({
                     setMonth(""); setPeriod("all"); setPeriodChoice("custom"); setRange([start, end]); setRangeStart(null); setRangeEnd(null); setRangeError(false);
                   }} />
                 </div>
-                <label><span>{bn ? "শুরু" : "From"}</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
-                <label><span>{bn ? "শেষ" : "To"}</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
-                <button type="button" onClick={() => {
+                <label className="gm-own-dates"><span>{bn ? "শুরু" : "From"}</span><input ref={startInput} type="date" aria-label="Start date" value={rangeStart ?? ""} onChange={(e) => { setRangeStart(e.target.value); setRangeError(false); }} /></label>
+                <label className="gm-own-dates"><span>{bn ? "শেষ" : "To"}</span><input ref={endInput} type="date" aria-label="End date" value={rangeEnd ?? ""} onChange={(e) => { setRangeEnd(e.target.value); setRangeError(false); }} /></label>
+                <button className="gm-own-dates" type="button" onClick={() => {
                   const enteredStart = startInput.current?.value || "", enteredEnd = endInput.current?.value || "";
                   const start = enteredStart || earliest, end = enteredEnd || latest;
                   if ((!enteredStart && !enteredEnd) || !start || !end || start > end || start > today || end < earliest) { setRangeError(true); return; }

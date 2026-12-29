@@ -69,9 +69,9 @@ export function EstimateState({ locale, provenance = "personal", freshness = "cu
 export function entryAssumptions(locale: AppLocale, defaults: string[] = [], rules?: RulePack, asOf = "") {
   const t = translator(locale), onTime = rules && defaults.includes("filing.filing_date") ? onTimeFilingDate(rules) : "";
   return [
-    ...(onTime && asOf > onTime ? [t("The on-time date, " + dateLabel(onTime, locale) + ", has passed, so left to pay assumes you file today and includes the late charge.", "সময়মতো রিটার্ন দেওয়ার শেষ দিন " + dateLabel(onTime, locale) + " পার হয়েছে। তাই আজ রিটার্ন দেবেন ধরে দেরির বাড়তি করসহ দেখানো হয়েছে।")] : onTime ? [t("Left to pay assumes you file on time, by " + dateLabel(onTime, locale) + ".", dateLabel(onTime, locale) + "-এর মধ্যে রিটার্ন দেবেন ধরে বাকি কর দেখানো হয়েছে।")] : []),
-    ...(defaults.some((path) => path.startsWith("income.") && !path.endsWith("benefits_valuation_complete")) ? [t("Income you have not confirmed is taxed the usual way.", "যাচাই না করা আয়ে সাধারণ করের নিয়ম ধরা হয়েছে।")] : []),
-    ...(defaults.some((path) => path === "profile.first_return" || path === "credits_completeness" || path.startsWith("filing.") || path.startsWith("credits.")) ? [t("For what is left to pay, no first-return or other exception applies, and only the tax payments you entered count.", "বাকি করের হিসাবে প্রথম রিটার্ন বা অন্য ব্যতিক্রম নেই, আর শুধু আপনার দেওয়া কর পরিশোধ ধরা হয়েছে।")] : []),
+    ...(onTime && asOf > onTime ? [t("The on-time date, " + dateLabel(onTime, locale) + ", has passed, so left to pay assumes you file today and includes the late charge.", "সময়মতো রিটার্ন দেওয়ার শেষ দিন " + dateLabel(onTime, locale) + " পার হয়েছে। তাই আজ রিটার্ন দেবেন ধরে দেরির বাড়তি Tax-সহ দেখানো হয়েছে।")] : onTime ? [t("Left to pay assumes you file on time, by " + dateLabel(onTime, locale) + ".", dateLabel(onTime, locale) + "-এর মধ্যে রিটার্ন দেবেন ধরে বাকি Tax দেখানো হয়েছে।")] : []),
+    ...(defaults.some((path) => path.startsWith("income.") && !path.endsWith("benefits_valuation_complete")) ? [t("Income you have not confirmed is taxed the usual way.", "যাচাই না করা আয়ে সাধারণ Tax-এর নিয়ম ধরা হয়েছে।")] : []),
+    ...(defaults.some((path) => path === "profile.first_return" || path === "credits_completeness" || path.startsWith("filing.") || path.startsWith("credits.")) ? [t("For what is left to pay, no first-return or other exception applies, and only the tax payments you entered count.", "বাকি Tax-এর হিসাবে প্রথম রিটার্ন বা অন্য ব্যতিক্রম নেই, আর শুধু আপনার দেওয়া Tax পরিশোধ ধরা হয়েছে।")] : []),
   ];
 }
 
@@ -79,7 +79,7 @@ export function AssumptionNotes({ result, locale, defaults = [], rules, asOf }: 
   const t = translator(locale);
   const notes = [
     ...(defaults.some((path) => path.startsWith("coverage.")) ? [t("Unanswered special cases are assumed not to apply.", "উত্তর না দেওয়া বিশেষ পরিস্থিতি প্রযোজ্য নয় ধরা হয়েছে।")] : []),
-    ...(defaults.includes("profile.new_taxpayer_floor") ? [t("The regular taxpayer minimum is assumed.", "সাধারণ করদাতার ন্যূনতম কর ধরা হয়েছে।")] : []),
+    ...(defaults.includes("profile.new_taxpayer_floor") ? [t("The regular taxpayer minimum is assumed.", "সাধারণ Taxpayer-এর ন্যূনতম Tax ধরা হয়েছে।")] : []),
     ...(defaults.some((path) => path.endsWith("benefits_valuation_complete")) ? [t("Unconfirmed salary benefits are assumed included in gross pay.", "অনিশ্চিত বেতন সুবিধা মোট বেতনে অন্তর্ভুক্ত ধরা হয়েছে।")] : []),
     ...entryAssumptions(locale, defaults, rules, asOf),
     ...result.base.assumptions.map((note) => guidanceText(note, locale)),
@@ -92,7 +92,7 @@ export function TaxHero({ locale, identity }: { locale: AppLocale; identity?: Ye
   const t = translator(locale), [from, to] = identity?.assessment_year.split("-") ?? [];
   const digits = (value: string) => locale === "bn" ? value.replace(/\d/g, (digit) => "০১২৩৪৫৬৭৮৯"[Number(digit)]) : value;
   return <header className={css.hero} data-guide="tax-planner-year">
-    <div><span className={css.badge}>{t("Bangladesh", "বাংলাদেশ")}{from && " · " + t("Tax year ", "করবর্ষ ") + digits(from + "–" + to)}</span>
+    <div><span className={css.badge}>{t("Bangladesh", "বাংলাদেশ")}{from && " · " + t("Tax year ", "Tax বছর ") + digits(from + "–" + to)}</span>
       <h1 id="tax-planner-title">{getWealthToolsLanguage(locale).tax.title}</h1>
       <p>{t("Know your Tax. Keep more of it.", "Tax কত জানুন, কতটা বাঁচবে দেখুন।")}</p>
       <ul className={css.perks}><li>{t("No Tax forms", "Tax form লাগবে না")}</li><li>{t("No uploads", "কোনো upload নেই")}</li><li>{t("Plain language", "সহজ ভাষায়")}</li></ul></div>

@@ -12,7 +12,7 @@ import { DEFAULT_LOCALE, type AppLocale } from "@/lib/locale/app-locale";
 
 import styles from "./wealth-overview-guide.module.css";
 
-const TARGETS = ["wealth-delay", "wealth-questions", "wealth-snapshot"] as const;
+const TARGETS = ["wealth-delay", "wealth-snapshot", "wealth-questions"] as const;
 const POSES = ["point-right", "thinking", "farewell"] as const;
 const EDGE = 12;
 

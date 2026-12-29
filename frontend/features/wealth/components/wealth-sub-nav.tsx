@@ -87,7 +87,7 @@ export function WealthSubNav({ locale }: { locale?: AppLocale }) {
         <>
           <span aria-hidden="true" className="wealth-sub-nav-divider wealth-sub-nav-utilities-divider" />
           <div className="wealth-sub-nav-utilities">
-            {pathname === "/wealth" ? <WealthGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button wealth-sub-nav-guide-button-wide" locale={locale} /> : null}
+            {pathname === "/wealth" ? <WealthGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button" locale={locale} /> : null}
             {pathname === "/wealth/tools/tax-planner" ? <TaxPlannerGuideLauncher className="market-dashboard-guide-button wealth-sub-nav-guide-button" locale={locale} /> : null}
             <DashboardLocaleSwitcher ariaLabel={language.localeSwitcherAria} locale={locale} variant="compact" />
           </div>

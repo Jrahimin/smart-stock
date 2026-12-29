@@ -36,11 +36,11 @@ export function TaxJourney({ result, locale, rules, presentation, plan, extra }:
   const stages: { art: "earned" | "protected" | "tax"; title: string; visual: ReactNode; lines: ReactNode; end: [string, string]; stairs?: boolean }[] = [
     { art: "earned", title: t("What you earned", "কত আয় করেছেন"),
       visual: <><i className={css.kept} style={{ width: width(after, total) }} /><i className={css.takenOff} style={{ width: width(sumMoney([exempt, deductions]), total) }} /></>,
-      lines: <>{row(t("Total income", "মোট আয়"), total)}{hasMoney(exempt) && hasMoney(deductions) ? <>{row(t("Exempt income", "করমুক্ত আয়"), exempt, "−")}{row(t("Allowed deductions", "অনুমোদিত ছাড়"), deductions, "−", offHelp)}</> : row(t("Deductions", "আয়ের ছাড়"), sumMoney([exempt, deductions]), "−", offHelp)}</>,
+      lines: <>{row(t("Total income", "মোট আয়"), total)}{hasMoney(exempt) && hasMoney(deductions) ? <>{row(t("Exempt income", "Tax-free আয়"), exempt, "−")}{row(t("Allowed deductions", "অনুমোদিত ছাড়"), deductions, "−", offHelp)}</> : row(t("Deductions", "আয়ের ছাড়"), sumMoney([exempt, deductions]), "−", offHelp)}</>,
       end: [t("Left", "বাকি থাকে"), money(after)] },
-    { art: "protected", title: t("What stays protected", "কতটা করমুক্ত"),
+    { art: "protected", title: t("What stays protected", "কতটা Tax-free"),
       visual: <><i className={css.kept} style={{ width: width(taxed, total) }} /><i className={css.takenOff} style={{ width: width(taxFree, total) }} /></>,
-      lines: <>{row(t("After deductions", "ছাড়ের পর আয়"), after)}{row(t("Tax-free part", "করমুক্ত অংশ"), taxFree, "−", tip(t("About the tax-free part", "করমুক্ত অংশ সম্পর্কে"), t(`Your first ${money(b.allowance)} is Tax-free.`, `আপনার প্রথম ${money(b.allowance)} করমুক্ত।`)))}{special && row(t("Taxed at its own rate", "আলাদা হারের আয়"), b.special_rate_income)}</>,
+      lines: <>{row(t("After deductions", "ছাড়ের পর আয়"), after)}{row(t("Tax-free part", "Tax-free অংশ"), taxFree, "−", tip(t("About the tax-free part", "Tax-free অংশ সম্পর্কে"), t(`Your first ${money(b.allowance)} is Tax-free.`, `আপনার প্রথম ${money(b.allowance)} Tax-free।`)))}{special && row(t("Taxed at its own rate", "আলাদা হারের আয়"), b.special_rate_income)}</>,
       end: [t("Taxed amount", "Tax বসবে"), money(taxed)] },
     { art: "tax", title: t("Your Tax", "আপনার Tax"), stairs: true,
       visual: steps.map((rate, i) => <i key={i} className={reached.some((slab) => Number(slab.rate) === Number(rate)) ? css.lit : undefined} style={{ height: 14 + i * 3 }}>{number(Number(rate))}%</i>),
@@ -49,9 +49,9 @@ export function TaxJourney({ result, locale, rules, presentation, plan, extra }:
   ];
   return <section id="tax-journey" tabIndex={-1} className={css.journey} aria-label="Tax Journey">
     <header className={css.between + " " + css.journeyHead}><h2>{t("From income to Tax", "আয় থেকে Tax")}{state && <small>{state}</small>}</h2>
-      {available && hasMoney(total) && <span className={css.rate}>{t("Tax rate", "Tax-এর হার")} <b>{effectiveRate(b, locale)}{planned && " → " + effectiveRate(plan!, locale)}</b> <TaxInfoTooltip ariaLabel={t("About the effective rate", "এই হার সম্পর্কে")}>{t("Annual Tax as a share of your income before the personal tax-free limit.", "ব্যক্তিগত করমুক্ত সীমার আগের আয়ের কত ভাগ বার্ষিক Tax।")}{topRate > 0 && " " + t(`Your income reaches the ${number(topRate)}% step. Each rate applies only to the money inside its step.`, `আপনার আয় ${number(topRate)}% ধাপ পর্যন্ত গেছে। প্রতি ধাপের হার শুধু সেই ধাপের টাকায় বসে।`)}</TaxInfoTooltip></span>}
+      {available && hasMoney(total) && <span className={css.rate}>{t("Tax rate", "Tax-এর হার")} <b>{effectiveRate(b, locale)}{planned && " → " + effectiveRate(plan!, locale)}</b> <TaxInfoTooltip ariaLabel={t("About the effective rate", "এই হার সম্পর্কে")}>{t("Annual Tax as a share of your income before the personal tax-free limit.", "ব্যক্তিগত Tax-free সীমার আগের আয়ের কত ভাগ বার্ষিক Tax।")}{topRate > 0 && " " + t(`Your income reaches the ${number(topRate)}% step. Each rate applies only to the money inside its step.`, `আপনার আয় ${number(topRate)}% ধাপ পর্যন্ত গেছে। প্রতি ধাপের হার শুধু সেই ধাপের টাকায় বসে।`)}</TaxInfoTooltip></span>}
     </header>
-    <div className={css.stages} role="region" aria-label={t("Tax journey steps", "করের হিসাবের ধাপ")}>{stages.map((stage) => <article key={stage.art} className={css.stage}>
+    <div className={css.stages} role="region" aria-label={t("Tax journey steps", "Tax-এর হিসাবের ধাপ")}>{stages.map((stage) => <article key={stage.art} className={css.stage}>
       <header><Art name={stage.art} /><h3>{stage.title}</h3></header>
       <div className={css.visual + (stage.stairs ? " " + css.stairs : "")} aria-hidden="true">{stage.visual}</div>
       <div className={css.lines}>{stage.lines}</div>

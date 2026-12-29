@@ -16564,7 +16564,7 @@ button {
 
 /* The phone header already carries this page's guide button. */
 @media (max-width: 1023px) {
-  .wealth-sub-nav-guide-button.wealth-sub-nav-guide-button-wide {
+  .wealth-sub-nav-guide-button.wealth-sub-nav-guide-button {
     display: none;
   }
 }

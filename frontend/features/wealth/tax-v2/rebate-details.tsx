@@ -20,7 +20,7 @@ export function rebateLimitLabels(base: TaxBreakdown, locale: AppLocale) {
     [base.rebate.statutory_cap, t("Statutory cap", "আইনি সর্বোচ্চ সীমা")],
   ];
   const labels = limits.filter(([amount]) => sameAmount(amount, base.rebate.entitlement)).map(([, label]) => label);
-  if (base.minimum_tax_binding) labels.push(t("Minimum tax floor", "ন্যূনতম কর"));
+  if (base.minimum_tax_binding) labels.push(t("Minimum tax floor", "ন্যূনতম Tax"));
   return labels;
 }
 
@@ -31,13 +31,13 @@ export function RebateDetails({ base, rules, locale, align = "end", visualHint }
   return <TaxInfoTooltip align={align} ariaLabel={t("How your rebate is calculated", "রেয়াত কীভাবে হিসাব হয়")} panelClassName="wealth-tax-info-popover--wide">
     <p className="wealth-tax-breakdown-title">{t("How your rebate is calculated", "রেয়াত কীভাবে হিসাব হয়")}</p>
     <div className="wealth-tax-breakdown-lines">
-      <p className="wealth-tax-breakdown-intro">{t("The backend applies the lowest statutory limit, then checks the usable reduction and minimum tax.", "ব্যাকএন্ডে প্রযোজ্য সর্বনিম্ন আইনি সীমা, ব্যবহারযোগ্য কর হ্রাস ও ন্যূনতম কর যাচাই হয়।")}</p>
+      <p className="wealth-tax-breakdown-intro">{t("The backend applies the lowest statutory limit, then checks the usable reduction and minimum tax.", "ব্যাকএন্ডে প্রযোজ্য সর্বনিম্ন আইনি সীমা, ব্যবহারযোগ্য Tax হ্রাস ও ন্যূনতম Tax যাচাই হয়।")}</p>
       <p><span>{t("Rebate income base", "রেয়াতের আয়ের ভিত্তি")}</span><strong>{amount(base.rebate_income_base)}</strong></p>
       <p><span>{t("Income limit", "আয়ভিত্তিক সীমা")}{rules && " · " + rules.rebate.income_rate + "%"}</span><strong>{amount(base.rebate.income_limit)}</strong></p>
       <p><span>{t("Investment limit", "বিনিয়োগভিত্তিক সীমা")}{rules && " · " + rules.rebate.investment_rate + "%"}</span><strong>{amount(base.rebate.investment_limit)}</strong></p>
       <p><span>{t("Statutory cap", "আইনি সর্বোচ্চ সীমা")}</span><strong>{amount(base.rebate.statutory_cap)}</strong></p>
       <p className="wealth-tax-breakdown-result"><span>{t("Statutory entitlement", "আইনি প্রাপ্য রেয়াত")}</span><strong>{amount(base.rebate.entitlement)}</strong></p>
-      <p className="wealth-tax-breakdown-result"><span>{t("Usable tax reduction", "ব্যবহারযোগ্য কর হ্রাস")}</span><strong>{amount(base.rebate.effective_tax_reduction)}</strong></p>
+      <p className="wealth-tax-breakdown-result"><span>{t("Usable tax reduction", "ব্যবহারযোগ্য Tax হ্রাস")}</span><strong>{amount(base.rebate.effective_tax_reduction)}</strong></p>
       <p className="wealth-tax-breakdown-limiter"><span>{t("Current limiting rules", "বর্তমান সীমাবদ্ধতার নিয়ম")}</span><strong>{rebateLimitLabels(base, locale).join(" · ")}</strong></p>
     </div>
     {visualHint && <p>{visualHint}</p>}

@@ -36,12 +36,11 @@ const english = {
     zakat: "Amount to give",
   },
   more: "More tools",
-  snapshot: {
-    ask: "When does your DPS or FDR pay, and how much?",
-    make: "Start My Money",
-    saved: "My Money",
+  myMoney: {
+    title: "See all your money together, on one page",
+    start: "Get started",
     have: "What you have today",
-    open: "Open My Money",
+    open: "Open",
   },
 };
 
@@ -83,12 +82,11 @@ const bangla: WealthLandingCopy = {
     zakat: "কত দিতে হবে?",
   },
   more: "আরও হিসাব",
-  snapshot: {
-    ask: "DPS, FDR-এর টাকা কবে, কত পাবেন?",
-    make: "My Money শুরু করুন",
-    saved: "My Money",
+  myMoney: {
+    title: "সব টাকা মিলিয়ে কত আছে, এক পাতায় দেখুন",
+    start: "শুরু করুন",
     have: "আজ আপনার যা আছে",
-    open: "My Money খুলুন",
+    open: "খুলে দেখুন",
   },
 };
 

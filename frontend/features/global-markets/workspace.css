@@ -2364,3 +2364,32 @@ html[lang="bn"] .gm-workspace h1 {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
+
+/* Long sections wait behind their heading on phones; wider screens always show them. */
+.gm-fold-button { display: none; }
+@media (max-width: 700px) {
+  .gm-workspace .gm-fold > header { position: relative; }
+  .gm-fold[data-open="false"] > :not(header),
+  .gm-fold[data-open="false"] :is(.gm-calendar-asset, .gm-calendar-controls) { display: none; }
+  .gm-fold :is(.gm-calendar-heading, header > div) { padding-inline-end: 44px; }
+  .gm-fold .gm-calendar-heading { position: relative; }
+  .gm-workspace .gm-fold-button {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: var(--wealth-accent-muted);
+    display: flex;
+    inset: 0;
+    justify-content: flex-end;
+    min-height: 0;
+    padding: 0 6px;
+    position: absolute;
+    width: 100%;
+  }
+  .gm-fold-button svg { transition: transform 0.2s; }
+  .gm-fold[data-open="true"] .gm-fold-button svg { transform: rotate(180deg); }
+  .gm-history-filters:not([data-custom="true"]) .gm-own-dates { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm-fold-button svg { transition: none; }
+}

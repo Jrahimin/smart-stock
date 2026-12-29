@@ -28,8 +28,8 @@ describe("QA repair guardrails", () => {
     expect(screen.getByText(/Excluded from this estimate|এই হিসাব থেকে বাদ/)).toHaveTextContent(selected.identity.income_period_start);
     view.unmount();
     render(<CreditsStep facts={facts} change={change} selected={selected} locale={locale} />);
-    expect(screen.getByRole("button", { name: locale === "en" ? "Add tax payment" : "কর পরিশোধ যোগ করুন" })).toBeDisabled();
-    expect(screen.getByText(/Annual planning only|শুধু বার্ষিক কর পরিকল্পনা/)).toBeVisible();
+    expect(screen.getByRole("button", { name: locale === "en" ? "Add tax payment" : "Tax পরিশোধ যোগ করুন" })).toBeDisabled();
+    expect(screen.getByText(/Annual planning only|শুধু বার্ষিক Tax পরিকল্পনা/)).toBeVisible();
   });
 
   it("warns before adding a review-only source and preserves expense qualification on amount edits", () => {
@@ -126,7 +126,7 @@ describe("restored tax presentation", () => {
     expect(container).not.toHaveTextContent("৳");
     expect(container.querySelector('img[src="/wealth/tax-hero/tax-investment-folio.webp"]')).toHaveAttribute("alt", "");
     rerender(<TaxHero locale="bn" identity={selected.identity} />);
-    expect(screen.getByText("বাংলাদেশ · করবর্ষ ২০২৭–২৮")).toBeVisible();
+    expect(screen.getByText("বাংলাদেশ · Tax বছর ২০২৭–২৮")).toBeVisible();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tax Planner");
   });
   it.each(cases)("reconciles the journey at eligible investment $eligible", (item) => {
@@ -319,7 +319,7 @@ it("keeps every everyday source open in its own place, and fills or empties it w
   const order = ["বেসরকারি চাকরি", "ভাড়া থেকে আয়", "ব্যবসা বা পেশার আয়", "ব্যাংক সুদ", "সরকারি চাকরি", "বেসরকারি চাকরি"];
   expect(names()).toEqual(order);
   // A source that expects an already taxable figure says so, so a gross amount is not typed by mistake.
-  expect(within(screen.getByRole("article",{name:"ব্যবসা বা পেশার আয়"})).getByRole("textbox",{name:"বছরের করযোগ্য অঙ্ক"})).toHaveValue("১,০০,০০০");
+  expect(within(screen.getByRole("article",{name:"ব্যবসা বা পেশার আয়"})).getByRole("textbox",{name:"বছরের Taxable অঙ্ক"})).toHaveValue("১,০০,০০০");
   const rent = screen.getByRole("textbox",{name:"বছরের মোট ভাড়া"});
   rent.focus();
   fireEvent.change(rent,{target:{value:"2"}});

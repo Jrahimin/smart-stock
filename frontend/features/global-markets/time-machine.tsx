@@ -5,6 +5,7 @@ import { normalizeMoneyInput } from "@/features/wealth/lib/normalize-money-input
 import { alignedDates } from "./discovery-math";
 import { wholeTaka, percent } from "./market-data";
 import { useMarketHistory } from "./queries";
+import { FoldButton } from "./fold-button";
 import { MarketArt } from "./market-art";
 
 const amountStep = 50000;
@@ -254,10 +255,21 @@ function useLandOnTool(tool: RefObject<HTMLElement | null>, ready: boolean, aske
 export function TimeMachine({ locale }: { locale: AppLocale }) {
   const bn = locale === "bn";
   const tool = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(() => Boolean(peekCarried("gold")));
+  // A link to this tool opens it, whether it comes from another page or from this one.
+  useEffect(() => {
+    const show = () => {
+      if (window.location.hash === `#${tool.current?.id}`) setOpen(true);
+    };
+    show();
+    window.addEventListener("hashchange", show);
+    return () => window.removeEventListener("hashchange", show);
+  }, []);
   return (
     <section
       ref={tool}
-      className="gm-panel gm-feature gm-machine"
+      className="gm-panel gm-feature gm-machine gm-fold"
+      data-open={open}
       id="investment-time-machine"
       aria-labelledby="gm-machine-heading"
     >
@@ -272,6 +284,7 @@ export function TimeMachine({ locale }: { locale: AppLocale }) {
               ? "একই টাকা সোনা, রুপা আর ডলারে দিলে আজ কত হতো, দেখে নিন।"
               : "See what the same amount would be worth today in gold, silver, and the US dollar."}
           </p>
+          <FoldButton controls="investment-time-machine" label={bn ? "আগে টাকা দিলে এখন কত হতো?" : "What if you had invested earlier?"} onToggle={() => setOpen(!open)} open={open} />
         </div>
       </header>
       <HistoricalValues locale={locale} tool={tool} />

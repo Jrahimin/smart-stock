@@ -40,13 +40,13 @@ export function TaxSnapshot({ result, locale, conditional: hasDefaults = false, 
   const parts: [string, string][] = !available || !leftToPay && !(covered && hasMoney(credits)) ? [] : [
     [t("Annual", "বার্ষিক"), m(annual!)],
     ...(hasMoney(credits) ? [[t("cut", "কাটা"), "− " + m(credits)] as [string, string]] : []),
-    ...(leftToPay && hasMoney(adjustment) ? [late ? [t("late charge", "দেরির কর"), "+ " + m(adjustment)] as [string, string] : [t("early filing", "আগে দেওয়ার ছাড়"), "− " + m(adjustment)] as [string, string]] : []),
+    ...(leftToPay && hasMoney(adjustment) ? [late ? [t("late charge", "দেরির Tax"), "+ " + m(adjustment)] as [string, string] : [t("early filing", "আগে দেওয়ার ছাড়"), "− " + m(adjustment)] as [string, string]] : []),
     ...(covered && base!.excess_credits && hasMoney(base!.excess_credits) ? [[t("extra cut", "বেশি কাটা"), m(base!.excess_credits)] as [string, string]] : []),
   ];
-  const note = answer.unresolved ? t("What is left cannot be worked out until the facts below are reviewed.", "নিচের তথ্য যাচাই না করা পর্যন্ত বাকি কর হিসাব করা যাবে না।")
+  const note = answer.unresolved ? t("What is left cannot be worked out until the facts below are reviewed.", "নিচের তথ্য যাচাই না করা পর্যন্ত বাকি Tax হিসাব করা যাবে না।")
     : covered ? [
       base!.excess_credits && hasMoney(base!.excess_credits) ? t("The extra is not a refund approval.", "বেশি কাটা মানেই ফেরতের অনুমোদন নয়।") : "",
-      late ? t("Filing late can still add a charge, so check with NBR.", "দেরিতে রিটার্ন দিলে বাড়তি কর লাগতে পারে, NBR থেকে জেনে নিন।") : "",
+      late ? t("Filing late can still add a charge, so check with NBR.", "দেরিতে রিটার্ন দিলে বাড়তি Tax লাগতে পারে, NBR থেকে জেনে নিন।") : "",
     ].filter(Boolean).join(" ")
     : leftToPay && late ? asOf <= onTime && base!.section_173_balance
       ? t("File by " + dateLabel(onTime, locale) + " and it is " + m(base!.section_173_balance) + ".", dateLabel(onTime, locale) + "-এর মধ্যে দিলে " + m(base!.section_173_balance) + "।")
