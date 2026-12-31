@@ -7,6 +7,7 @@ import { requiredMonthlyForTarget } from "@/features/wealth/lib/net-savings-math
 import { parseSavingsNumber, yearStops } from "@/features/wealth/lib/savings-input";
 import { formatTaka } from "@/features/wealth/lib/wealth-formatters";
 import {
+  milestoneMonth,
   buildDpsDelayStory,
   buildDpsVsFdrStory,
   buildFdrStory,
@@ -160,5 +161,14 @@ describe("slider stops", () => {
     expect(yearStops(0, 10)).toEqual([0, 1, 3, 5, 7, 10]);
     expect(yearStops(0, 2)).toEqual([0, 1, 2]);
     expect(yearStops(0, 30)).toEqual([0, 3, 7, 10, 15, 20, 25, 30]);
+  });
+});
+
+describe("milestone months", () => {
+  it("counts from Bangladesh's month, already January while UTC is still in December", () => {
+    const now = new Date("2026-12-31T23:13:00Z");
+    expect(milestoneMonth(75, "en", now)).toBe("April 2033");
+    expect(milestoneMonth(0, "bn", now)).toBe("জানুয়ারি ২০২৭");
+    expect(milestoneMonth(null, "en", now)).toBeNull();
   });
 });

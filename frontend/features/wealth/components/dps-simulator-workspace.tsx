@@ -32,7 +32,7 @@ import styles from "@/features/wealth/components/savings/savings.module.css";
 import { requiredMonthlyForTarget, todaysPrice } from "@/features/wealth/lib/net-savings-math";
 import { yearStops } from "@/features/wealth/lib/savings-input";
 import { formatLocalNumber, formatTaka } from "@/features/wealth/lib/wealth-formatters";
-import { buildDpsDelayStory, buildDpsTotals, monthsToReach } from "@/features/wealth/view-models/savings-view-model";
+import { buildDpsDelayStory, buildDpsTotals, milestoneMonth, monthsToReach } from "@/features/wealth/view-models/savings-view-model";
 import { getWealthSavingsLanguage } from "@/features/wealth/wealth-savings-language";
 import type { AppLocale } from "@/lib/locale/app-locale";
 
@@ -233,7 +233,7 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
               {MILESTONES.map((value) => (
                 <tr key={value}>
                   <th scope="row">{copy.milestones[value]}</th>
-                  <td>{milestoneDate(monthsToReach(value, { monthly, annualRate, taxRate }), locale) ?? copy.beyond}</td>
+                  <td>{milestoneMonth(monthsToReach(value, { monthly, annualRate, taxRate }), locale) ?? copy.beyond}</td>
                 </tr>
               ))}
             </tbody>
@@ -246,11 +246,4 @@ export function DpsSimulatorWorkspace({ locale }: { locale: AppLocale }) {
       </MoreSection>
     </SavingsPage>
   );
-}
-
-function milestoneDate(months: number | null, locale: AppLocale) {
-  if (months === null) return null;
-  const now = new Date();
-  const date = new Date(now.getFullYear(), now.getMonth() + months, 1);
-  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { month: "long", year: "numeric" }).format(date);
 }

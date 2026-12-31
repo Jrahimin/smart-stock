@@ -7,6 +7,8 @@ import {
   todaysPrice,
   wholeMonths,
 } from "@/features/wealth/lib/net-savings-math";
+import { dayParts, dhakaDay } from "@/features/wealth/money/money-format";
+import type { AppLocale } from "@/lib/locale/app-locale";
 
 export type PayoutType = "maturity" | "monthly" | "quarterly" | "yearly";
 export const PAYOUT_MONTHS: Record<Exclude<PayoutType, "maturity">, 1 | 3 | 12> = { monthly: 1, quarterly: 3, yearly: 12 };
@@ -48,6 +50,14 @@ export function monthsToReach(target: number, { monthly, annualRate, taxRate }: 
     if (netDpsValue(monthly, annualRate, month / 12, taxRate) >= target) return month;
   }
   return null;
+}
+
+/** The month a milestone is reached, counted on Bangladesh's calendar so the server and the browser name the same one. */
+export function milestoneMonth(months: number | null, locale: AppLocale, now = new Date()) {
+  if (months === null) return null;
+  const [year, month] = dayParts(dhakaDay(now.toISOString()));
+  const date = new Date(Date.UTC(year, month - 1 + months, 1));
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 export function buildFdrStory({
