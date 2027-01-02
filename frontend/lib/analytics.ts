@@ -12,6 +12,8 @@ export function reportsToMeta(pathname: string) {
 
 /** Which calculator a page holds, and the part of the page that counts as using it. */
 export function calculatorOnPage(pathname: string): { name: string; area: string } | null {
+  // The capture listener sees the old selection, so only an inactive stop changes the delay.
+  if (pathname === "/wealth") return { name: "wealth_delay", area: 'main [data-guide="wealth-delay"] :is(input[type="range"], span[data-current="false"])' };
   if (pathname === "/tools/invest") return { name: "invest", area: "main" };
   if (pathname === "/wealth/global-markets") return { name: "gold", area: "main .gm-zone-personal" };
   const name = /^\/wealth\/(?:tools|compare)\/([\w-]+)$/.exec(pathname)?.[1];

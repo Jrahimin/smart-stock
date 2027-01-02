@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { VisitTracking } from "@/components/analytics/visit-tracking";
+import { frontendConfig } from "@/lib/frontend-config";
 import { OPEN_WEALTH_GUIDE_EVENT } from "@/features/guide/components/wealth-guide-launcher";
 import { clearCarried, peekCarried } from "@/features/wealth/components/savings/savings-carry";
 import { newHolding, writeGuestFacts } from "@/features/wealth/money/money-facts";
@@ -9,6 +11,7 @@ import { buildLandingDelay } from "@/features/wealth/view-models/wealth-landing-
 import { WealthWorkspaceView } from "@/features/wealth/wealth-workspace-view";
 
 vi.mock("next/font/local", () => ({ default: () => ({ className: "font" }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/wealth" }));
 vi.mock("@/features/wealth/components/wealth-sub-nav", () => ({ WealthSubNav: () => null }));
 const state = vi.hoisted(() => ({
   auth: { isLoading: false, user: null as unknown },
@@ -45,6 +48,36 @@ it("shows the advertised number first, with trees whose area matches the money",
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("৩ বছর দেরি করলে কত কম পাবেন?");
   expect(screen.getAllByText("৳৭,৯১,০৫১").length).toBeGreaterThan(0);
   expect(screen.getByText("উদাহরণ: মাসে ৳১০,০০০, ১০ বছর, ১০% profit, ট্যাক্স বাদে")).toBeTruthy();
+});
+
+it.each(["range", "stop"])("counts the first delay change via %s without sending the value", (method) => {
+  const dataLayer: Array<ArrayLike<unknown>> = [];
+  const fbq = vi.fn();
+  vi.stubGlobal("dataLayer", dataLayer);
+  vi.stubGlobal("fbq", fbq);
+  const { gaMeasurementId, metaPixelId } = frontendConfig;
+  try {
+    Object.assign(frontendConfig, { gaMeasurementId: "G-TEST", metaPixelId: "123" });
+    render(<><VisitTracking /><main><WealthWorkspaceView locale="bn" /></main></>);
+    const slider = screen.getByRole("slider");
+    const initialStop = screen.getByText("৩", { selector: "span[data-current=true]" });
+    fireEvent.focus(slider);
+    fireEvent.click(slider);
+    fireEvent.click(initialStop);
+    expect(dataLayer).toEqual([]);
+    expect(fbq.mock.calls).toEqual([["track", "PageView"]]);
+
+    if (method === "range") fireEvent.input(slider, { target: { value: "5" } });
+    else fireEvent.click(screen.getByText("৫", { selector: "span[data-current=false]" }));
+    expect((slider as HTMLInputElement).value).toBe("5");
+    expect(dataLayer).toHaveLength(1);
+    fireEvent.input(slider, { target: { value: "6" } });
+    fireEvent.click(initialStop);
+    expect(dataLayer.map(entry => Array.from(entry))).toEqual([["event", "calculator_used", { calculator: "wealth_delay" }]]);
+    expect(fbq.mock.calls).toEqual([["track", "PageView"], ["trackCustom", "CalculatorUsed", { calculator: "wealth_delay" }]]);
+  } finally {
+    Object.assign(frontendConfig, { gaMeasurementId, metaPixelId });
+  }
 });
 
 it("changes the number with the slider and opens DPS on the same delay", () => {

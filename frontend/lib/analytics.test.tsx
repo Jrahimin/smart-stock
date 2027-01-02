@@ -52,6 +52,46 @@ it("counts a calculator once per page visit and never sends what was typed", () 
   expect(google()[1]).toEqual(["event", "calculator_used", { calculator: "fdr" }]);
 });
 
+it("keeps Wealth slider visits separate from DPS and ignores unrelated controls", () => {
+  const landing = () => {
+    at.path = "/wealth";
+    return <><VisitTracking /><main>
+      <input type="range" aria-label="other" />
+      <button aria-pressed="false">Guide</button>
+      <div data-guide="wealth-delay"><input type="range" aria-label="delay" /></div>
+    </main></>;
+  };
+  const view = render(landing());
+  fireEvent.input(view.getByLabelText("other"), { target: { value: "2" } });
+  fireEvent.click(view.getByText("Guide"));
+  const delay = view.getByLabelText("delay");
+  fireEvent.keyDown(delay, { key: "ArrowRight" });
+  expect(google()).toEqual([]);
+  expect(meta()).toEqual([["track", "PageView"]]);
+  // jsdom does not implement the native range input's keyboard default action.
+  fireEvent.input(delay, { target: { value: "4" } });
+  view.rerender(landing());
+  fireEvent.input(view.getByLabelText("delay"), { target: { value: "5" } });
+  view.rerender(show("/wealth/tools/dps"));
+  expect(google()).toHaveLength(1);
+  fireEvent.input(view.getByLabelText("amount"), { target: { value: "98765" } });
+  view.rerender(landing());
+  fireEvent.input(view.getByLabelText("delay"), { target: { value: "1" } });
+  const names = ["wealth_delay", "dps", "wealth_delay"];
+  expect(google()).toEqual(names.map(calculator => ["event", "calculator_used", { calculator }]));
+  expect(meta()).toEqual(names.flatMap(calculator => [["track", "PageView"], ["trackCustom", "CalculatorUsed", { calculator }]]));
+});
+
+it.each([["G-TEST", ""], ["", "123"], ["", ""]])("respects the configured Wealth destinations (%s, %s)", (ga, pixel) => {
+  frontendConfig.gaMeasurementId = ga;
+  frontendConfig.metaPixelId = pixel;
+  at.path = "/wealth";
+  const view = render(<><VisitTracking /><main><div data-guide="wealth-delay"><input type="range" /></div></main></>);
+  fireEvent.input(view.getByRole("slider"), { target: { value: "5" } });
+  expect(google()).toEqual(ga ? [["event", "calculator_used", { calculator: "wealth_delay" }]] : []);
+  expect(meta()).toEqual(pixel ? [["track", "PageView"], ["trackCustom", "CalculatorUsed", { calculator: "wealth_delay" }]] : []);
+});
+
 it("counts only the gold calculators on Global Markets, not its chart", () => {
   const view = render(show("/wealth/global-markets"));
   fireEvent.click(view.getByText("Yearly"));
